@@ -1,15 +1,57 @@
 import { useState, useRef, useEffect } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { saveLocalUpdate } from '../lib/db';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import api from '../lib/api';
+import {
+  getEventPack,
+  getAllEventPacks,
+  applyPackUpdate,
+  saveGateRoster,
+  getGateRoster,
+  recordLocalCheckin,
+} from '../lib/db';
+import { verifyCompactQR } from '../lib/verify';
 
 export default function QRScannerPage() {
   const toast = useToast();
+  const { user, isOrganizer } = useAuth();
+  const isOnline = useOnlineStatus();
+
+  // Mode: 'general' or 'gate'
+  const [scannerMode, setScannerMode] = useState('general');
+
+  // Gate mode state
+  const [savedPacks, setSavedPacks] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState('');
+  const [gateRoster, setGateRoster] = useState(null);
+  const [downloadingRoster, setDownloadingRoster] = useState(false);
+
+  // Scanner state
   const [scanning, setScanning] = useState(false);
-  const [result, setResult] = useState(null);
+  const [scanOutcome, setScanOutcome] = useState(null);
   const [manualInput, setManualInput] = useState('');
-  const scannerRef = useRef(null);
+  const [processing, setProcessing] = useState(false);
+
   const scannerInstance = useRef(null);
+
+  // Load saved packs for Gate Mode selection
+  useEffect(() => {
+    getAllEventPacks().then((packs) => {
+      setSavedPacks(packs);
+      if (packs.length > 0 && !selectedEventId) {
+        setSelectedEventId(packs[0].eventId || packs[0].event?._id);
+      }
+    });
+  }, [selectedEventId]);
+
+  // Load local gate roster when event changes
+  useEffect(() => {
+    if (selectedEventId) {
+      getGateRoster(selectedEventId).then((r) => setGateRoster(r || null));
+    }
+  }, [selectedEventId]);
 
   useEffect(() => {
     return () => {
@@ -19,9 +61,26 @@ export default function QRScannerPage() {
     };
   }, []);
 
+  const handleDownloadRoster = async () => {
+    if (!selectedEventId) return;
+    setDownloadingRoster(true);
+    try {
+      const res = await api.get(`/organizer/events/${selectedEventId}/roster`);
+      if (res.data.success) {
+        await saveGateRoster(res.data.data);
+        setGateRoster(res.data.data);
+        toast.success('Gate Roster Downloaded', `${res.data.data.count} attendees saved for offline check-in.`);
+      }
+    } catch (err) {
+      toast.error('Download Failed', err.response?.data?.message || 'Could not download gate roster.');
+    } finally {
+      setDownloadingRoster(false);
+    }
+  };
+
   const startScanner = () => {
     setScanning(true);
-    setResult(null);
+    setScanOutcome(null);
     setTimeout(() => {
       scannerInstance.current = new Html5QrcodeScanner(
         'qr-reader',
@@ -30,10 +89,10 @@ export default function QRScannerPage() {
       );
       scannerInstance.current.render(
         async (decodedText) => {
-          await handleScannedData(decodedText);
+          await processScannedText(decodedText);
           stopScanner();
         },
-        (err) => {}
+        () => {}
       );
     }, 100);
   };
@@ -46,150 +105,501 @@ export default function QRScannerPage() {
     setScanning(false);
   };
 
-  const handleScannedData = async (text) => {
-    try {
-      const data = JSON.parse(text);
-      setResult(data);
+  const processScannedText = async (text) => {
+    setProcessing(true);
+    setScanOutcome(null);
 
-      if (data.type === 'event-update') {
-        await saveLocalUpdate({
-          operationId: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : (`op-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`),
-          eventId: data.eventId,
-          scheduleItemId: data.scheduleItemId,
-          changes: data.changes,
-          description: data.description,
-          validFrom: data.validFrom,
-          scannedAt: new Date().toISOString(),
-        });
-        toast.success('Event Update Applied!', data.description || 'Schedule updated locally.');
-      } else if (data.type === 'ticket') {
-        toast.success('Ticket Scanned!', `Entry pass for ${data.userName}`);
+    try {
+      const rawText = text.trim();
+
+      // Check if signed compact format: payloadB64.sigB64
+      if (rawText.includes('.')) {
+        // Try decoding payload first to read eventId
+        const [payloadB64] = rawText.split('.');
+        let payloadObj = null;
+        try {
+          let b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          payloadObj = JSON.parse(atob(b64));
+        } catch {
+          setScanOutcome({
+            valid: false,
+            type: 'unknown',
+            reason: 'Malformed QR payload: could not decode JSON.',
+          });
+          setProcessing(false);
+          return;
+        }
+
+        const targetEventId = payloadObj.eventId || selectedEventId;
+
+        // Retrieve public key from local downloaded Event Pack
+        const cachedPack = await getEventPack(targetEventId);
+        const publicKeyPem = cachedPack?.publicKey;
+
+        if (!publicKeyPem) {
+          setScanOutcome({
+            valid: false,
+            type: payloadObj.t || payloadObj.type || 'unknown',
+            reason: `Offline verification key not found for event ${targetEventId}. Please download the Event Pack first.`,
+          });
+          setProcessing(false);
+          return;
+        }
+
+        // Verify cryptographic signature with WebCrypto
+        const verification = await verifyCompactQR(rawText, publicKeyPem);
+        if (!verification.valid) {
+          setScanOutcome({
+            valid: false,
+            type: payloadObj.t || payloadObj.type || 'unknown',
+            reason: verification.reason || 'Cryptographic signature verification failed (tampered data).',
+          });
+          setProcessing(false);
+          return;
+        }
+
+        const data = verification.payload;
+
+        // ── Case A: Ticket QR ───────────────────────────────────────────────
+        if (data.t === 'ticket' || data.type === 'ticket') {
+          // Expiry check
+          if (data.exp && data.exp < Math.floor(Date.now() / 1000)) {
+            setScanOutcome({
+              valid: false,
+              type: 'ticket',
+              reason: 'Ticket QR has expired.',
+              data,
+            });
+            setProcessing(false);
+            return;
+          }
+
+          // In Gate Mode: verify against offline roster and record check-in
+          if (scannerMode === 'gate') {
+            if (selectedEventId && String(data.eventId) !== String(selectedEventId)) {
+              setScanOutcome({
+                valid: false,
+                type: 'ticket',
+                reason: `Event mismatch! Ticket is for event ${data.eventId}, but gate is set to ${selectedEventId}.`,
+                data,
+              });
+              setProcessing(false);
+              return;
+            }
+
+            const rosterItem = gateRoster?.roster?.find((r) => r.ticketId === data.tid);
+            const attendeeName = rosterItem?.attendeeName || 'Registered Attendee';
+
+            // Record check-in in local IndexedDB
+            const checkinResult = await recordLocalCheckin(data.eventId, data.tid, attendeeName);
+
+            if (checkinResult.duplicate) {
+              setScanOutcome({
+                valid: false,
+                type: 'ticket',
+                duplicate: true,
+                attendeeName,
+                ticketId: data.tid,
+                reason: checkinResult.message,
+                data,
+              });
+            } else {
+              setScanOutcome({
+                valid: true,
+                type: 'ticket',
+                attendeeName,
+                ticketId: data.tid,
+                message: `✅ Check-in Recorded for ${attendeeName}`,
+                data,
+              });
+              toast.success('Check-in Recorded!', attendeeName);
+            }
+          } else {
+            // General Attendee mode verification
+            setScanOutcome({
+              valid: true,
+              type: 'ticket',
+              ticketId: data.tid,
+              message: 'Valid signed ticket pass.',
+              data,
+            });
+          }
+        }
+
+        // ── Case B: Event Update QR ─────────────────────────────────────────
+        else if (data.t === 'update' || data.type === 'event-update') {
+          // Expiry check
+          if (data.expiresAt && data.expiresAt < Math.floor(Date.now() / 1000)) {
+            setScanOutcome({
+              valid: false,
+              type: 'update',
+              reason: 'Update QR code has expired.',
+              data,
+            });
+            setProcessing(false);
+            return;
+          }
+
+          try {
+            await applyPackUpdate(data.eventId, data);
+            setScanOutcome({
+              valid: true,
+              type: 'update',
+              newVersion: data.newVersion,
+              message: `✅ Update applied locally! Pack bumped to v${data.newVersion}.`,
+              data,
+            });
+            toast.success('Update Applied!', `Pack updated to v${data.newVersion}`);
+          } catch (updateErr) {
+            setScanOutcome({
+              valid: false,
+              type: 'update',
+              reason: updateErr.message,
+              data,
+            });
+          }
+        } else {
+          setScanOutcome({
+            valid: true,
+            type: data.t || data.type || 'custom',
+            message: 'Signed QR payload verified.',
+            data,
+          });
+        }
       } else {
-        toast.info('QR Scanned', 'Data received.');
+        // Fallback: legacy uncompacted JSON or plain string
+        try {
+          const parsed = JSON.parse(rawText);
+          setScanOutcome({
+            valid: false,
+            type: parsed.type || 'legacy',
+            reason: 'Unsigned legacy QR format. Cryptographic signature is missing.',
+            data: parsed,
+          });
+        } catch {
+          setScanOutcome({
+            valid: false,
+            type: 'text',
+            reason: 'Unsigned text data. Cryptographic signature is missing.',
+            rawText,
+          });
+        }
       }
-    } catch {
-      toast.error('Invalid QR', 'Could not parse QR code data.');
+    } catch (err) {
+      setScanOutcome({
+        valid: false,
+        type: 'error',
+        reason: err.message || 'Error processing QR code.',
+      });
+    } finally {
+      setProcessing(false);
     }
   };
 
   const handleManualSubmit = async (e) => {
     e.preventDefault();
     if (!manualInput.trim()) return;
-    await handleScannedData(manualInput.trim());
+    await processScannedText(manualInput.trim());
   };
 
-  const QR_ICONS = { ticket: '🎟️', 'event-update': '📢', default: '🔍' };
-  const QR_COLORS = { ticket: '#10b981', 'event-update': '#f59e0b', default: '#6366f1' };
-
   return (
-    <div className="animate-fade-in">
-      <div className="page-header">
-        <h1 className="page-title">📷 QR Scanner</h1>
-        <p className="page-subtitle">Scan QR tickets or event update codes</p>
+    <div className="animate-fade-in" style={{ maxWidth: '640px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
+      {/* Header */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+          📷 QR Scanner & Pass Verification
+        </h1>
+        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+          Offline-first cryptographic verification for entry tickets and live event schedule updates.
+        </p>
       </div>
 
-      <div className="container" style={{ paddingBottom: 'var(--sp-8)', maxWidth: 540 }}>
-        {/* Camera Scanner */}
-        <div className="card" style={{ marginBottom: 'var(--sp-5)' }}>
-          <h2 className="section-card-title" style={{ marginBottom: 'var(--sp-4)' }}>📷 Camera Scan</h2>
-          {!scanning ? (
-            <button id="start-scanner-btn" className="btn btn-primary btn-full btn-lg" onClick={startScanner}>
-              Start Camera Scanner
-            </button>
-          ) : (
-            <>
-              <div id="qr-reader" style={{ width: '100%', borderRadius: 'var(--radius-md)', overflow: 'hidden' }} />
-              <button className="btn btn-danger btn-full mt-4" onClick={stopScanner}>Stop Scanner</button>
-            </>
-          )}
-        </div>
+      {/* Mode Switcher */}
+      <div
+        style={{
+          display: 'flex',
+          background: '#f1f5f9',
+          padding: '4px',
+          borderRadius: '10px',
+          marginBottom: '1.5rem',
+          gap: '4px',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setScannerMode('general');
+            setScanOutcome(null);
+          }}
+          style={{
+            flex: 1,
+            padding: '8px 12px',
+            borderRadius: '8px',
+            border: 'none',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            background: scannerMode === 'general' ? '#ffffff' : 'transparent',
+            color: scannerMode === 'general' ? '#0f172a' : '#64748b',
+            boxShadow: scannerMode === 'general' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+          }}
+        >
+          🔍 General Verification
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setScannerMode('gate');
+            setScanOutcome(null);
+          }}
+          style={{
+            flex: 1,
+            padding: '8px 12px',
+            borderRadius: '8px',
+            border: 'none',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            background: scannerMode === 'gate' ? '#ffffff' : 'transparent',
+            color: scannerMode === 'gate' ? '#2563eb' : '#64748b',
+            boxShadow: scannerMode === 'gate' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+          }}
+        >
+          🎟️ Gate Mode (Staff/Volunteer)
+        </button>
+      </div>
 
-        {/* Manual Input */}
-        <div className="card" style={{ marginBottom: 'var(--sp-5)' }}>
-          <h2 className="section-card-title" style={{ marginBottom: 'var(--sp-4)' }}>⌨️ Manual Input</h2>
-          <form onSubmit={handleManualSubmit}>
-            <div className="form-group">
-              <textarea id="manual-qr-input" className="form-control" rows={4}
-                placeholder='Paste QR JSON payload here...'
-                value={manualInput}
-                onChange={e => setManualInput(e.target.value)}
-              />
-            </div>
-            <button id="manual-qr-submit" type="submit" className="btn btn-secondary btn-full">
-              Process QR Data
-            </button>
-          </form>
-        </div>
+      {/* Gate Mode Controls */}
+      {scannerMode === 'gate' && (
+        <div
+          style={{
+            background: '#eff6ff',
+            border: '1px solid #bfdbfe',
+            borderRadius: '12px',
+            padding: '1.25rem',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
+            <span style={{ fontSize: '1.25rem' }}>🛡️</span>
+            <strong style={{ fontSize: '0.95rem', color: '#1e40af' }}>Gate Check-in Mode</strong>
+          </div>
+          <p style={{ fontSize: '0.8rem', color: '#1e3a8a', lineHeight: 1.4, marginBottom: '1rem' }}>
+            Verify attendee tickets offline with zero internet. Download the roster prior to the event; scans will check
+            against the local list, flag duplicates, and automatically queue check-in sync events.
+          </p>
 
-        {/* Result */}
-        {result && (
-          <div className="qr-result animate-slide-up">
-            <div className="qr-result-icon" style={{ color: QR_COLORS[result.type] || QR_COLORS.default }}>
-              {QR_ICONS[result.type] || QR_ICONS.default}
-            </div>
-            <div className="qr-result-type">
-              <span className="badge" style={{
-                background: `${QR_COLORS[result.type] || QR_COLORS.default}18`,
-                color: QR_COLORS[result.type] || QR_COLORS.default,
-              }}>
-                {result.type?.toUpperCase() || 'QR DATA'}
-              </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '4px' }}>
+                Select Event:
+              </label>
+              <select
+                value={selectedEventId}
+                onChange={(e) => setSelectedEventId(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.85rem',
+                  background: '#ffffff',
+                }}
+              >
+                {savedPacks.map((p) => {
+                  const eid = p.eventId || p.event?._id;
+                  return (
+                    <option key={eid} value={eid}>
+                      {p.event?.name || eid} (v{p.packVersion})
+                    </option>
+                  );
+                })}
+              </select>
             </div>
 
-            {result.type === 'ticket' && (
-              <div className="qr-result-data">
-                <div className="qr-data-row"><span>Name</span><strong>{result.userName}</strong></div>
-                <div className="qr-data-row"><span>Event</span><strong>{result.eventName}</strong></div>
-                <div className="qr-data-row"><span>Issued</span><strong>{new Date(result.issuedAt).toLocaleString()}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                {gateRoster ? (
+                  <span>
+                    ✅ Roster cached: <strong>{gateRoster.count} attendees</strong>
+                  </span>
+                ) : (
+                  <span style={{ color: '#b45309' }}>⚠️ No roster saved locally</span>
+                )}
               </div>
-            )}
-            {result.type === 'event-update' && (
-              <div className="qr-result-data">
-                <div className="qr-data-row"><span>Event</span><strong>{result.eventName}</strong></div>
-                <div className="qr-data-row"><span>Description</span><strong>{result.description}</strong></div>
-                {result.changes && Object.entries(result.changes).map(([k, v]) => (
-                  <div key={k} className="qr-data-row"><span>{k}</span><strong>{String(v)}</strong></div>
-                ))}
-                <div className="qr-data-row"><span>Version</span><strong>{result.updateVersion}</strong></div>
-                <div className="qr-update-notice">✅ Applied locally to your schedule</div>
-              </div>
-            )}
+
+              {isOnline && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleDownloadRoster}
+                  disabled={downloadingRoster || !selectedEventId}
+                >
+                  {downloadingRoster ? 'Downloading...' : '📥 Download Offline Roster'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Camera Scanner Card */}
+      <div
+        style={{
+          background: 'var(--color-surface, #ffffff)',
+          borderRadius: 'var(--radius-md, 12px)',
+          border: '1px solid var(--color-border, #e2e8f0)',
+          padding: '1.5rem',
+          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem' }}>
+          📷 Camera Scan
+        </h2>
+
+        {!scanning ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={startScanner}
+            style={{ width: '100%', padding: '0.875rem' }}
+          >
+            Start Camera Scanner
+          </button>
+        ) : (
+          <div>
+            <div id="qr-reader" style={{ width: '100%', borderRadius: '8px', overflow: 'hidden' }} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={stopScanner}
+              style={{ width: '100%', marginTop: '1rem' }}
+            >
+              Stop Scanner
+            </button>
           </div>
         )}
       </div>
 
-      <style>{`
-        .qr-result {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border-glow);
-          border-radius: var(--radius-xl);
-          padding: var(--sp-6);
-          text-align: center;
-        }
-        .qr-result-icon { font-size: 3rem; margin-bottom: var(--sp-3); }
-        .qr-result-type { margin-bottom: var(--sp-4); }
-        .qr-result-data { text-align: left; }
-        .qr-data-row {
-          display: flex;
-          justify-content: space-between;
-          padding: var(--sp-2) 0;
-          border-bottom: 1px solid var(--color-border);
-          font-size: 0.875rem;
-        }
-        .qr-data-row span { color: var(--color-text-muted); }
-        .qr-data-row strong { color: var(--color-text-primary); }
-        .qr-update-notice {
-          margin-top: var(--sp-4);
-          padding: var(--sp-3) var(--sp-4);
-          background: rgba(16,185,129,0.1);
-          border: 1px solid rgba(16,185,129,0.3);
-          border-radius: var(--radius-md);
-          color: var(--color-success);
-          font-size: 0.875rem;
-          font-weight: 600;
-        }
-        .section-card-title { font-family: var(--font-display); font-size: 1rem; font-weight: 700; }
-      `}</style>
+      {/* Manual Input (Accessibility & Testing) */}
+      <div
+        style={{
+          background: 'var(--color-surface, #ffffff)',
+          borderRadius: 'var(--radius-md, 12px)',
+          border: '1px solid var(--color-border, #e2e8f0)',
+          padding: '1.5rem',
+          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
+          ⌨️ Manual Paste (Testing & Accessibility)
+        </h2>
+        <form onSubmit={handleManualSubmit}>
+          <textarea
+            rows={3}
+            value={manualInput}
+            onChange={(e) => setManualInput(e.target.value)}
+            placeholder="Paste compact signed QR string (payload.signature) or QR text..."
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              fontSize: '0.85rem',
+              fontFamily: 'monospace',
+              marginBottom: '0.75rem',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            className="btn btn-secondary"
+            disabled={processing || !manualInput.trim()}
+            style={{ width: '100%' }}
+          >
+            {processing ? 'Verifying Signature...' : 'Verify & Process QR'}
+          </button>
+        </form>
+      </div>
+
+      {/* Verification Result Card */}
+      {scanOutcome && (
+        <div
+          role="alert"
+          style={{
+            background: scanOutcome.valid ? '#ecfdf5' : '#fef2f2',
+            border: `1px solid ${scanOutcome.valid ? '#a7f3d0' : '#fecaca'}`,
+            borderRadius: '12px',
+            padding: '1.5rem',
+            animation: 'fadeIn 0.3s ease-in',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '0.75rem' }}>
+            <span style={{ fontSize: '1.75rem' }}>
+              {scanOutcome.valid ? (scanOutcome.type === 'ticket' ? '🎟️' : '📢') : '❌'}
+            </span>
+            <div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: '1.1rem',
+                  color: scanOutcome.valid ? '#065f46' : '#991b1b',
+                }}
+              >
+                {scanOutcome.valid
+                  ? scanOutcome.duplicate
+                    ? '⚠️ Duplicate Check-in'
+                    : '✅ Verified Authentic'
+                  : '❌ Invalid / Rejected QR'}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: scanOutcome.valid ? '#047857' : '#b91c1c' }}>
+                Type: {scanOutcome.type.toUpperCase()} • ECDSA P-256 WebCrypto
+              </div>
+            </div>
+          </div>
+
+          <p style={{ fontSize: '0.9rem', color: '#1f2937', marginBottom: '1rem', lineHeight: 1.5 }}>
+            {scanOutcome.message || scanOutcome.reason}
+          </p>
+
+          {/* Detailed payload inspect */}
+          {scanOutcome.data && (
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.7)',
+                padding: '0.875rem',
+                borderRadius: '8px',
+                fontSize: '0.8rem',
+                fontFamily: 'monospace',
+                overflowX: 'auto',
+                color: '#334155',
+              }}
+            >
+              <div>
+                <strong>Event ID:</strong> {scanOutcome.data.eventId}
+              </div>
+              {scanOutcome.data.tid && (
+                <div>
+                  <strong>Ticket ID:</strong> {scanOutcome.data.tid}
+                </div>
+              )}
+              {scanOutcome.data.newVersion && (
+                <div>
+                  <strong>New Pack Version:</strong> v{scanOutcome.data.newVersion}
+                </div>
+              )}
+              {scanOutcome.attendeeName && (
+                <div>
+                  <strong>Attendee:</strong> {scanOutcome.attendeeName}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

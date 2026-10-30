@@ -863,3 +863,60 @@ input, textarea, select {
   align-items: center;
   gap: var(--sp-4);
 }
+
+
+/* ============================================================
+   Accessibility (a11y) Enhancements & Motion Safety
+   ============================================================ */
+
+/* High-contrast focus rings for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--color-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Respect user reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 360px Ultra-compact Mobile Viewport Guard */
+@media (max-width: 380px) {
+  html {
+    font-size: 14px;
+  }
+  .container,
+  .main-content {
+    padding-left: var(--sp-2, 8px) !important;
+    padding-right: var(--sp-2, 8px) !important;
+  }
+}
+
+/* Screen-reader utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

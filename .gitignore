@@ -40,3 +40,9 @@ Thumbs.db
 .cache/
 .parcel-cache/
 .eslintcache
+server/storage/
+storage/
+
+.keys/
+server/.keys/
+*.pem

@@ -105,6 +105,19 @@ export default function EventPackPage() {
     );
   }
 
+  if (!pack) {
+    return (
+      <div className="empty-state" style={{ textAlign: 'center', padding: '5rem 1rem' }}>
+        <div className="empty-state-icon" style={{ fontSize: '3rem' }}>📦</div>
+        <div className="empty-state-title" style={{ fontSize: '1.5rem', fontWeight: 800 }}>Event Pack Not Available</div>
+        <p style={{ color: 'var(--text-secondary)' }}>This event pack is not accessible, is restricted, or does not exist.</p>
+        <Link to="/events" className="btn btn-outline btn-sm" style={{ marginTop: '1rem', display: 'inline-block' }}>
+          ← Browse Available Events
+        </Link>
+      </div>
+    );
+  }
+
   const event = pack?.event || {};
   const scheduleCount = event.schedule?.length || 0;
   const zonesCount = pack?.zones?.length || 0;

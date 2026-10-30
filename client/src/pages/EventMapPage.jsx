@@ -1,227 +1,466 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
 import { getEventPack } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import EmptyState from '../organizer/components/EmptyState';
+import SkeletonLoader from '../organizer/components/SkeletonLoader';
 
-const STATUS_CONFIG = {
-  normal:   { color: '#10b981', bg: 'rgba(16,185,129,0.15)', label: 'Normal' },
-  warning:  { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', label: 'Warning' },
-  critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', label: 'Critical' },
-};
+// Leaflet default marker icons for Vite
+const venueIcon = L.icon({
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+});
+
+// Map Controller for programmatically jumping to coordinates
+function MapController({ targetCoords }) {
+  const map = useMap();
+  useEffect(() => {
+    if (targetCoords) {
+      map.flyTo([targetCoords.lat, targetCoords.lng], 16, { duration: 1 });
+    }
+  }, [targetCoords, map]);
+  return null;
+}
 
 export default function EventMapPage() {
   const { id } = useParams();
   const isOnline = useOnlineStatus();
-  const { user, isOrganizer } = useAuth();
-  const toast = useToast();
+
+  const [event, setEvent] = useState(null);
   const [zones, setZones] = useState([]);
+  const [subEvents, setSubEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState(null);
-  const [updatingZone, setUpdatingZone] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+
+  // Jump-to state
+  const [selectedLocation, setSelectedLocation] = useState(null);
 
   useEffect(() => {
-    const load = async () => {
-      const cached = await getEventPack(id);
-      if (cached?.zones) setZones(cached.zones);
+    let mounted = true;
+
+    const loadMapData = async () => {
+      setLoading(true);
+      setNotFound(false);
+
+      let eventData = null;
+      let zoneList = [];
+      let subEventList = [];
+
+      // Check offline pack first
+      try {
+        const cached = await getEventPack(id);
+        if (mounted && cached?.event) {
+          eventData = cached.event;
+          zoneList = cached.zones || [];
+          subEventList = cached.subEvents || [];
+        }
+      } catch {
+        // IDB lookup failed
+      }
+
       if (isOnline) {
         try {
-          const res = await api.get(`/zones?eventId=${id}`);
-          setZones(res.data.data);
-        } catch {}
+          const [eventRes, zoneRes, subRes] = await Promise.all([
+            api.get(`/events/${id}`),
+            api.get(`/zones?eventId=${id}`).catch(() => ({ data: { data: [] } })),
+            api.get(`/events/${id}/sub-events`).catch(() => ({ data: { data: [] } })),
+          ]);
+
+          if (mounted && eventRes.data.success) {
+            eventData = eventRes.data.data;
+            zoneList = zoneRes.data.data || [];
+            subEventList = subRes.data.data || [];
+          }
+        } catch (err) {
+          if (mounted && err.response?.status === 404 && !eventData) {
+            setNotFound(true);
+          }
+        }
+      } else if (!eventData && mounted) {
+        setNotFound(true);
       }
-      setLoading(false);
+
+      if (mounted) {
+        setEvent(eventData);
+        setZones(zoneList);
+        setSubEvents(subEventList);
+        setLoading(false);
+      }
     };
-    load();
+
+    loadMapData();
+    return () => {
+      mounted = false;
+    };
   }, [id, isOnline]);
 
-  const handleStatusChange = async (zoneId, newStatus) => {
-    setUpdatingZone(zoneId);
-    try {
-      const res = await api.patch(`/zones/${zoneId}`, { status: newStatus, reason: 'Manual update' });
-      setZones(prev => prev.map(z => z._id === zoneId ? res.data.data : z));
-      toast.success('Zone Updated', `Status changed to ${newStatus}`);
-    } catch (err) {
-      toast.error('Error', err.response?.data?.message || 'Update failed');
-    } finally {
-      setUpdatingZone(null);
+  // Aggregate all locations that have valid coordinates
+  const markers = useMemo(() => {
+    const list = [];
+
+    // Main Venue
+    if (event?.venue?.lat && event?.venue?.lng) {
+      list.push({
+        id: 'venue-main',
+        title: typeof event.venue === 'object' ? event.venue.name : event.venue,
+        category: 'Main Venue',
+        lat: Number(event.venue.lat),
+        lng: Number(event.venue.lng),
+        address: event.venue?.address || '',
+      });
     }
-  };
 
-  if (loading) return <div className="empty-state"><div className="spinner spinner-lg" /></div>;
+    // Zones
+    if (Array.isArray(zones)) {
+      for (const z of zones) {
+        if (z.coordinates?.lat && z.coordinates?.lng) {
+          list.push({
+            id: `zone-${z._id}`,
+            title: z.name,
+            category: `Zone (${z.status})`,
+            lat: Number(z.coordinates.lat),
+            lng: Number(z.coordinates.lng),
+            description: z.description,
+            status: z.status,
+          });
+        }
+      }
+    }
 
-  // Default positions if not set
-  const defaultPositions = [
-    { x: 5, y: 5, width: 35, height: 40 },
-    { x: 45, y: 5, width: 50, height: 40 },
-    { x: 5, y: 50, width: 40, height: 45 },
-    { x: 50, y: 50, width: 45, height: 45 },
-  ];
+    // Sub-events
+    if (Array.isArray(subEvents)) {
+      for (const s of subEvents) {
+        if (s.coordinates?.lat && s.coordinates?.lng) {
+          list.push({
+            id: `sub-${s._id}`,
+            title: s.title,
+            category: `Session: ${s.venueName || 'Room'}`,
+            lat: Number(s.coordinates.lat),
+            lng: Number(s.coordinates.lng),
+            description: s.description,
+          });
+        }
+      }
+    }
+
+    return list;
+  }, [event, zones, subEvents]);
+
+  // Default center
+  const defaultCenter = useMemo(() => {
+    if (markers.length > 0) {
+      return [markers[0].lat, markers[0].lng];
+    }
+    return [28.6139, 77.209]; // Default Delhi coords
+  }, [markers]);
+
+  if (loading) {
+    return (
+      <div style={{ maxWidth: '1000px', margin: '2rem auto', padding: '0 1rem' }}>
+        <SkeletonLoader count={4} type="row" />
+      </div>
+    );
+  }
+
+  if (notFound || !event) {
+    return (
+      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+        <EmptyState
+          icon="🗺️"
+          title="Map Not Available"
+          description="The venue map for this event cannot be accessed or does not exist."
+          action={
+            <Link to="/events" className="btn btn-primary btn-sm">
+              Discover Other Events
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const venueName = typeof event.venue === 'object' ? event.venue?.name : event.venue;
+  const venueAddress = typeof event.venue === 'object' ? event.venue?.address : '';
 
   return (
-    <div className="animate-fade-in">
-      <div className="page-header">
-        <h1 className="page-title">🗺️ Venue Map</h1>
-        <p className="page-subtitle">{isOnline ? 'Live zone status' : 'Offline — last cached status'}</p>
-      </div>
+    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
+      {/* Header & Back Link */}
+      <div style={{ marginBottom: '1.25rem' }}>
+        <Link
+          to={`/events/${id}`}
+          style={{ fontSize: '0.85rem', color: '#2563eb', textDecoration: 'none', fontWeight: 600 }}
+        >
+          ← Back to Event Details
+        </Link>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+              🗺️ Campus & Venue Map
+            </h1>
+            <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+              Find auditorium halls, registration desks, hackathon labs, and food zones.
+            </p>
+          </div>
 
-      <div className="container" style={{ paddingBottom: 'var(--sp-8)' }}>
-        {/* Legend */}
-        <div className="map-legend">
-          {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-            <div key={key} className="legend-item">
-              <div className="legend-dot" style={{ background: cfg.color }} />
-              <span>{cfg.label}</span>
-            </div>
-          ))}
+          {event.venue?.lat && event.venue?.lng && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${event.venue.lat},${event.venue.lng}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>🧭</span>
+              <span>Open in Navigation App ↗</span>
+            </a>
+          )}
         </div>
-
-        {/* Zone Map */}
-        {zones.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-icon">🗺️</div>
-            <div className="empty-state-title">No zones configured</div>
-          </div>
-        ) : (
-          <>
-            <div className="zone-map" style={{ height: 500 }}>
-              <div className="map-grid-bg" />
-              {zones.map((zone, i) => {
-                const pos = zone.position?.x !== undefined ? zone.position : defaultPositions[i % 4];
-                const cfg = STATUS_CONFIG[zone.status] || STATUS_CONFIG.normal;
-                return (
-                  <div
-                    key={zone._id}
-                    className={`zone-block ${zone.status}`}
-                    style={{
-                      left: `${pos.x}%`,
-                      top: `${pos.y}%`,
-                      width: `${pos.width}%`,
-                      height: `${pos.height}%`,
-                      background: cfg.bg,
-                      borderColor: cfg.color,
-                      color: cfg.color,
-                    }}
-                    onClick={() => setSelected(zone)}
-                  >
-                    <div className="zone-block-icon">
-                      {zone.status === 'critical' ? '🚨' : zone.status === 'warning' ? '⚠️' : '✅'}
-                    </div>
-                    <div className="zone-block-name">{zone.name}</div>
-                    <div className="zone-block-status">{cfg.label}</div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Zone List */}
-            <div className="zones-list">
-              {zones.map(zone => (
-                <div key={zone._id} className={`zone-list-item ${zone.status}`}>
-                  <div className="zone-list-dot" style={{ background: STATUS_CONFIG[zone.status]?.color }} />
-                  <div className="zone-list-info">
-                    <div className="zone-list-name">{zone.name}</div>
-                    <div className="zone-list-desc">{zone.description}</div>
-                  </div>
-                  <div className="zone-list-right">
-                    <span className="badge" style={{
-                      background: STATUS_CONFIG[zone.status]?.bg,
-                      color: STATUS_CONFIG[zone.status]?.color,
-                    }}>
-                      {STATUS_CONFIG[zone.status]?.label}
-                    </span>
-                    {isOrganizer && isOnline && (
-                      <div className="zone-status-buttons">
-                        {['normal', 'warning', 'critical'].map(s => (
-                          <button
-                            key={s}
-                            className={`btn btn-sm ${zone.status === s ? 'btn-secondary' : 'btn-ghost'}`}
-                            onClick={() => handleStatusChange(zone._id, s)}
-                            disabled={updatingZone === zone._id}
-                          >
-                            {s}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
       </div>
 
-      {/* Zone Detail Modal */}
-      {selected && (
-        <div className="modal-overlay" onClick={() => setSelected(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="modal-title" style={{ margin: 0 }}>
-                {selected.name}
-                <span className="badge" style={{
-                  marginLeft: 'var(--sp-3)',
-                  background: STATUS_CONFIG[selected.status]?.bg,
-                  color: STATUS_CONFIG[selected.status]?.color,
-                }}>
-                  {STATUS_CONFIG[selected.status]?.label}
-                </span>
-              </h3>
-              <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>✕</button>
-            </div>
-            <p style={{ color: 'var(--color-text-secondary)', marginBottom: 'var(--sp-4)' }}>{selected.description}</p>
-            <div className="zone-detail-stats">
-              <div className="zone-stat"><span>Capacity</span><strong>{selected.capacity}</strong></div>
-              <div className="zone-stat"><span>Volunteers</span><strong>{selected.assignedVolunteers?.length || 0}</strong></div>
-            </div>
-          </div>
+      {/* Jump to Location Toolbar */}
+      {markers.length > 0 && (
+        <div
+          style={{
+            background: 'var(--color-surface, #ffffff)',
+            borderRadius: 'var(--radius-md, 12px)',
+            border: '1px solid var(--color-border, #e2e8f0)',
+            padding: '0.75rem 1rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <label htmlFor="jump-location-select" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569' }}>
+            Jump to Location:
+          </label>
+          <select
+            id="jump-location-select"
+            value={selectedLocation ? `${selectedLocation.lat},${selectedLocation.lng}` : ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val) {
+                const [lat, lng] = val.split(',').map(Number);
+                setSelectedLocation({ lat, lng });
+              }
+            }}
+            style={{
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: '1px solid #cbd5e1',
+              fontSize: '0.85rem',
+              background: '#ffffff',
+              maxWidth: '300px',
+            }}
+          >
+            <option value="">-- Choose Venue or Zone --</option>
+            {markers.map((m) => (
+              <option key={m.id} value={`${m.lat},${m.lng}`}>
+                {m.title} ({m.category})
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
-      <style>{`
-        .map-legend {
-          display: flex;
-          gap: var(--sp-5);
-          margin-bottom: var(--sp-4);
-        }
-        .legend-item { display: flex; align-items: center; gap: var(--sp-2); font-size: 0.8rem; font-weight: 600; }
-        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
-        .map-grid-bg {
-          position: absolute;
-          inset: 0;
-          background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-                            linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-          background-size: 40px 40px;
-        }
-        .zone-block-icon { font-size: 1.5rem; }
-        .zone-block-name { font-weight: 700; font-size: 0.85rem; }
-        .zone-block-status { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; }
-        .zones-list { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-5); }
-        .zone-list-item {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-lg);
-          padding: var(--sp-4) var(--sp-5);
-          display: flex;
-          align-items: center;
-          gap: var(--sp-4);
-          transition: all var(--transition-fast);
-        }
-        .zone-list-item.critical { border-color: rgba(239,68,68,0.3); }
-        .zone-list-item.warning  { border-color: rgba(245,158,11,0.3); }
-        .zone-list-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-        .zone-list-info { flex: 1; }
-        .zone-list-name { font-weight: 600; font-size: 0.95rem; }
-        .zone-list-desc { font-size: 0.8rem; color: var(--color-text-muted); }
-        .zone-list-right { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-        .zone-status-buttons { display: flex; gap: var(--sp-1); }
-        .zone-detail-stats { display: flex; gap: var(--sp-6); }
-        .zone-stat { display: flex; flex-direction: column; gap: 2px; }
-        .zone-stat span { font-size: 0.75rem; color: var(--color-text-muted); }
-        .zone-stat strong { font-size: 1.25rem; font-weight: 700; }
-      `}</style>
+      {/* Map View or Clean Missing-Coordinates Fallback */}
+      {markers.length === 0 ? (
+        <div
+          style={{
+            background: 'var(--color-surface, #ffffff)',
+            borderRadius: 'var(--radius-md, 12px)',
+            border: '1px solid var(--color-border, #e2e8f0)',
+            padding: '2.5rem 1.5rem',
+            textAlign: 'center',
+            marginBottom: '2rem',
+          }}
+        >
+          <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>📍</div>
+          <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
+            Venue Location: {venueName || 'To Be Announced'}
+          </h2>
+          {venueAddress ? (
+            <p style={{ fontSize: '0.95rem', color: '#475569', maxWidth: '500px', margin: '0 auto 1rem', lineHeight: 1.5 }}>
+              {venueAddress}
+            </p>
+          ) : (
+            <p style={{ fontSize: '0.9rem', color: '#64748b', maxWidth: '500px', margin: '0 auto 1rem' }}>
+              GPS coordinates were not pinned for this venue. Please consult physical signage or campus volunteers.
+            </p>
+          )}
+
+          {event.venue?.mapUrl && (
+            <div>
+              <a
+                href={event.venue.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary btn-sm"
+              >
+                View Directions Link ↗
+              </a>
+            </div>
+          )}
+        </div>
+      ) : !isOnline ? (
+        /* Offline Fallback: Static cached location view */
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            padding: '1.5rem',
+            marginBottom: '2rem',
+          }}
+        >
+          <div
+            style={{
+              background: '#fef3c7',
+              border: '1px solid #fde68a',
+              borderRadius: '8px',
+              padding: '0.75rem 1rem',
+              marginBottom: '1.25rem',
+              color: '#92400e',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+            }}
+          >
+            ⚡ Map tiles unavailable offline — viewing saved campus locations and coordinates.
+          </div>
+
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
+            Saved Campus Coordinates
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {markers.map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  padding: '1rem',
+                  borderRadius: '8px',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '1rem' }}>{m.title}</div>
+                <div style={{ fontSize: '0.8rem', color: '#4f46e5', fontWeight: 600 }}>{m.category}</div>
+                <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '4px' }}>
+                  Coordinates: {m.lat}, {m.lng}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        /* Online Interactive React-Leaflet Map */
+        <div
+          style={{
+            height: '480px',
+            borderRadius: 'var(--radius-lg, 18px)',
+            overflow: 'hidden',
+            border: '1px solid var(--color-border, #e2e8f0)',
+            marginBottom: '2rem',
+            boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
+          }}
+        >
+          <MapContainer
+            center={defaultCenter}
+            zoom={15}
+            scrollWheelZoom={true}
+            style={{ height: '100%', width: '100%' }}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            <MapController targetCoords={selectedLocation} />
+
+            {markers.map((m) => (
+              <Marker key={m.id} position={[m.lat, m.lng]} icon={venueIcon}>
+                <Popup>
+                  <div style={{ padding: '4px' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{m.title}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#4f46e5', fontWeight: 600 }}>{m.category}</div>
+                    {m.address && <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>{m.address}</div>}
+                    {m.description && <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>{m.description}</div>}
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
+          </MapContainer>
+        </div>
+      )}
+
+      {/* Campus Zones Legend */}
+      {zones.length > 0 && (
+        <div
+          style={{
+            background: 'var(--color-surface, #ffffff)',
+            borderRadius: 'var(--radius-md, 12px)',
+            border: '1px solid var(--color-border, #e2e8f0)',
+            padding: '1.5rem',
+          }}
+        >
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem' }}>
+            Campus Zones & Area Legend
+          </h2>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+            {zones.map((zone) => {
+              const statusColors = {
+                active: { bg: '#dcfce7', text: '#15803d' },
+                busy: { bg: '#fef3c7', text: '#b45309' },
+                evacuated: { bg: '#fee2e2', text: '#b91c1c' },
+                closed: { bg: '#f1f5f9', text: '#64748b' },
+              };
+              const col = statusColors[zone.status] || statusColors.active;
+
+              return (
+                <div
+                  key={zone._id}
+                  style={{
+                    padding: '1rem',
+                    borderRadius: '8px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>{zone.name}</strong>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        background: col.bg,
+                        color: col.text,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {zone.status}
+                    </span>
+                  </div>
+
+                  {zone.description && (
+                    <p style={{ fontSize: '0.8rem', color: '#475569', margin: '4px 0' }}>
+                      {zone.description}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

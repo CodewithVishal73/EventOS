@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocket } from '../context/SocketContext';
 import { format } from 'date-fns';
+import { addToSyncQueue } from '../lib/db';
 
 const STATUS_FLOW = ['reported', 'assigned', 'accepted', 'on-the-way', 'arrived', 'resolved'];
 const NEXT_ACTION = {
@@ -47,9 +48,9 @@ export default function MyAssignmentsPage() {
   useEffect(() => {
     if (!socket) return;
     const handler = (incident) => {
-      setIncidents(prev =>
-        prev.some(i => i._id === incident._id)
-          ? prev.map(i => i._id === incident._id ? incident : i)
+      setIncidents((prev) =>
+        prev.some((i) => i._id === incident._id)
+          ? prev.map((i) => (i._id === incident._id ? incident : i))
           : [incident, ...prev]
       );
     };
@@ -60,9 +61,29 @@ export default function MyAssignmentsPage() {
   const handleStatusUpdate = async (incident) => {
     const action = NEXT_ACTION[incident.status];
     if (!action) return;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const opId = `inc_stat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      await addToSyncQueue({
+        operationId: opId,
+        entityType: 'incident',
+        action: 'status',
+        entityId: incident._id,
+        eventId: incident.event?._id || incident.event,
+        payload: { status: action.next },
+        clientTimestamp: new Date().toISOString(),
+        label: `Incident ${action.next.toUpperCase()}: ${incident.title}`,
+      });
+      setIncidents((prev) =>
+        prev.map((i) => (i._id === incident._id ? { ...i, status: action.next, offlineQueued: true } : i))
+      );
+      toast.info('Queued Offline 📦', 'Status update queued. It will sync when reconnected.');
+      return;
+    }
+
     try {
       const res = await api.patch(`/incidents/${incident._id}/status`, { status: action.next });
-      setIncidents(prev => prev.map(i => i._id === incident._id ? res.data.data : i));
+      setIncidents((prev) => prev.map((i) => (i._id === incident._id ? res.data.data : i)));
       toast.success('Status Updated', `Incident is now: ${action.next.toUpperCase()}`);
     } catch (err) {
       toast.error('Error', err.response?.data?.message || 'Update failed');
@@ -83,16 +104,24 @@ export default function MyAssignmentsPage() {
     );
   };
 
-  if (loading) return <div className="empty-state"><div className="spinner spinner-lg" /></div>;
+  if (loading) {
+    return (
+      <div className="empty-state">
+        <div className="spinner spinner-lg" />
+      </div>
+    );
+  }
 
-  const activeIncidents  = incidents.filter(i => !['resolved', 'cancelled'].includes(i.status));
-  const resolvedIncidents = incidents.filter(i => ['resolved', 'cancelled'].includes(i.status));
+  const activeIncidents = incidents.filter((i) => !['resolved', 'cancelled'].includes(i.status));
+  const resolvedIncidents = incidents.filter((i) => ['resolved', 'cancelled'].includes(i.status));
 
   return (
     <div className="animate-fade-in">
       <div className="page-header">
         <h1 className="page-title">📋 My Assignments</h1>
-        <p className="page-subtitle">{activeIncidents.length} active • {resolvedIncidents.length} completed</p>
+        <p className="page-subtitle">
+          {activeIncidents.length} active • {resolvedIncidents.length} completed
+        </p>
       </div>
 
       <div className="container" style={{ paddingBottom: 'var(--sp-8)' }}>
@@ -108,7 +137,7 @@ export default function MyAssignmentsPage() {
               <>
                 <h2 className="section-header">Active Assignments</h2>
                 <div className="assignments-list">
-                  {activeIncidents.map(incident => (
+                  {activeIncidents.map((incident) => (
                     <div key={incident._id} className={`assignment-card ${incident.priority}`}>
                       <div className="assignment-header">
                         <div>
@@ -120,18 +149,31 @@ export default function MyAssignmentsPage() {
                           </div>
                         </div>
                         <div className="flex gap-2 items-center">
-                          <span className="badge" style={{
-                            background: `${PRIORITY_CONFIG[incident.priority]?.color || '#6b7280'}18`,
-                            color: PRIORITY_CONFIG[incident.priority]?.color || '#6b7280',
-                          }}>
+                          <span
+                            className="badge"
+                            style={{
+                              background: `${PRIORITY_CONFIG[incident.priority]?.color || '#6b7280'}18`,
+                              color: PRIORITY_CONFIG[incident.priority]?.color || '#6b7280',
+                            }}
+                          >
                             {PRIORITY_CONFIG[incident.priority]?.label}
                           </span>
                           <span className="badge badge-primary">{incident.type}</span>
                         </div>
                       </div>
 
-                      <div className="assignment-status-label">
-                        Status: <strong style={{ color: 'var(--color-primary)' }}>{incident.status.toUpperCase()}</strong>
+                      <div className="assignment-status-label flex items-center gap-2">
+                        <span>
+                          Status: <strong style={{ color: 'var(--color-primary)' }}>{incident.status.toUpperCase()}</strong>
+                        </span>
+                        {incident.offlineQueued && (
+                          <span
+                            className="badge"
+                            style={{ background: '#fef3c7', color: '#92400e', fontSize: '0.75rem' }}
+                          >
+                            ⏳ Offline Queued
+                          </span>
+                        )}
                       </div>
 
                       <StatusProgress status={incident.status} />
@@ -160,7 +202,7 @@ export default function MyAssignmentsPage() {
               <>
                 <h2 className="section-header mt-8">Completed</h2>
                 <div className="assignments-list">
-                  {resolvedIncidents.map(incident => (
+                  {resolvedIncidents.map((incident) => (
                     <div key={incident._id} className="assignment-card resolved">
                       <div className="assignment-header">
                         <div>

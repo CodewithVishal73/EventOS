@@ -2,32 +2,30 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const ICONS = {
-  home:       { icon: '🏠', label: 'Home',       path: '/' },
-  events:     { icon: '🎪', label: 'Events',     path: '/events' },
-  scan:       { icon: '📷', label: 'Scan',       path: '/scan' },
-  ticket:     { icon: '🎟️', label: 'Ticket',    path: '/my-ticket' },
-  report:     { icon: '🚨', label: 'Report',     path: '/report-incident' },
-  assign:     { icon: '📋', label: 'Tasks',      path: '/assignments' },
-  dashboard:  { icon: '📊', label: 'Command',    path: '/dashboard' },
+  home: { icon: '🏠', label: 'Home', path: '/' },
+  events: { icon: '🎪', label: 'Events', path: '/events' },
+  ticket: { icon: '🎟️', label: 'Passes', path: '/my-tickets' },
+  profile: { icon: '👤', label: 'Profile', path: '/profile' },
+  volunteer: { icon: '🤝', label: 'Volunteer', path: '/assignments' },
+  command: { icon: '⚡', label: 'Ops', path: '/organizer/dashboard' },
 };
 
 export default function BottomNav() {
-  const { user } = useAuth();
+  const { user, organizerUser } = useAuth();
 
-  let navItems = [ICONS.home, ICONS.events, ICONS.scan];
-  if (!user) {
-    navItems = [ICONS.home, ICONS.events, ICONS.scan];
-  } else if (user.role === 'organizer' || user.role === 'admin') {
-    navItems = [ICONS.home, ICONS.events, ICONS.scan, ICONS.report, ICONS.dashboard];
-  } else if (user.role === 'volunteer') {
-    navItems = [ICONS.home, ICONS.events, ICONS.scan, ICONS.report, ICONS.assign];
-  } else {
-    navItems = [ICONS.home, ICONS.events, ICONS.scan, ICONS.ticket, ICONS.report];
+  let navItems = [ICONS.home, ICONS.events];
+  if (user) {
+    navItems = [ICONS.home, ICONS.events, ICONS.ticket, ICONS.profile];
+    if (user.isVolunteer) {
+      navItems.push(ICONS.volunteer);
+    }
+  } else if (organizerUser) {
+    navItems = [ICONS.home, ICONS.events, ICONS.command];
   }
 
   return (
     <nav className="bottom-nav">
-      {navItems.map(item => (
+      {navItems.map((item) => (
         <NavLink
           key={item.path}
           to={item.path}
@@ -68,6 +66,7 @@ export default function BottomNav() {
           color: var(--color-text-secondary);
           transition: all var(--transition-fast);
           flex: 1;
+          text-decoration: none;
         }
         .bottom-nav-item:hover { color: var(--color-text-primary); }
         .bottom-nav-item.active { color: var(--color-primary); font-weight: 700; }

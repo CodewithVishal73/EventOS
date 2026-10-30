@@ -4,23 +4,69 @@ import api from '../lib/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  // Attendee state
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('eventos_user')); } catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem('eventos_user'));
+    } catch {
+      return null;
+    }
   });
+
+  // Organizer state
+  const [organizerUser, setOrganizerUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('eventos_organizer_user'));
+    } catch {
+      return null;
+    }
+  });
+
   const [loading, setLoading] = useState(true);
 
+  // Validate active sessions on load
   useEffect(() => {
-    const token = localStorage.getItem('eventos_token');
-    if (token) {
-      api.get('/auth/me')
-        .then(res => setUser(res.data.user))
-        .catch(() => { localStorage.removeItem('eventos_token'); localStorage.removeItem('eventos_user'); })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
+    const attendeeToken = localStorage.getItem('eventos_token');
+    const orgToken = localStorage.getItem('eventos_organizer_token');
+
+    const promises = [];
+
+    if (attendeeToken) {
+      promises.push(
+        api
+          .get('/auth/me')
+          .then((res) => {
+            setUser(res.data.user);
+            localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
+          })
+          .catch(() => {
+            localStorage.removeItem('eventos_token');
+            localStorage.removeItem('eventos_user');
+            setUser(null);
+          })
+      );
     }
+
+    if (orgToken) {
+      promises.push(
+        api
+          .get('/organizer/auth/me')
+          .then((res) => {
+            setOrganizerUser(res.data.user);
+            localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
+          })
+          .catch(() => {
+            localStorage.removeItem('eventos_organizer_token');
+            localStorage.removeItem('eventos_organizer_user');
+            setOrganizerUser(null);
+          })
+      );
+    }
+
+    Promise.allSettled(promises).finally(() => setLoading(false));
   }, []);
 
+  // Attendee authentication
   const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     localStorage.setItem('eventos_token', res.data.token);
@@ -34,7 +80,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('eventos_token', res.data.token);
     localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
     setUser(res.data.user);
-    return res.data.user;
+    return res.data;
   }, []);
 
   const logout = useCallback(() => {
@@ -43,12 +89,49 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const isOrganizer = user?.role === 'organizer' || user?.role === 'admin';
-  const isVolunteer = user?.role === 'volunteer';
-  const isAdmin = user?.role === 'admin';
+  // Organizer authentication
+  const organizerLogin = useCallback(async (email, password) => {
+    const res = await api.post('/organizer/auth/login', { email, password });
+    localStorage.setItem('eventos_organizer_token', res.data.token);
+    localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
+    setOrganizerUser(res.data.user);
+    return res.data.user;
+  }, []);
+
+  const organizerLogout = useCallback(() => {
+    localStorage.removeItem('eventos_organizer_token');
+    localStorage.removeItem('eventos_organizer_user');
+    setOrganizerUser(null);
+  }, []);
+
+  const setOrganizerFromInvite = useCallback((token, userDoc) => {
+    localStorage.setItem('eventos_organizer_token', token);
+    localStorage.setItem('eventos_organizer_user', JSON.stringify(userDoc));
+    setOrganizerUser(userDoc);
+  }, []);
+
+  const isOrganizer = organizerUser?.role === 'organizer' || organizerUser?.role === 'admin';
+  const isAdmin = organizerUser?.role === 'admin';
+  const isAffiliated = Boolean(user?.college);
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, isOrganizer, isVolunteer, isAdmin }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        setUser,
+        organizerUser,
+        loading,
+        login,
+        register,
+        logout,
+        organizerLogin,
+        organizerLogout,
+        setOrganizerFromInvite,
+        isOrganizer,
+        isAdmin,
+        isAffiliated,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

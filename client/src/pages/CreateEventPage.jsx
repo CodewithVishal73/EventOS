@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 
 export default function CreateEventPage() {
   const navigate = useNavigate();
-  const { toast } = useToast();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -90,7 +90,7 @@ export default function CreateEventPage() {
         schedule: processedSchedule
       };
 
-      const res = await api.post('/events', payload);
+      const res = await api.post('/organizer/events', payload);
       if (res.data.success) {
         toast.success('Event published successfully!');
         navigate(`/events/${res.data.data._id}`);

@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,7 +21,7 @@ export default function LoginPage() {
     try {
       const user = await login(form.email, form.password);
       toast.success('Welcome back!', `Logged in as ${user.name}`);
-      navigate(user.role === 'organizer' || user.role === 'admin' ? '/dashboard' : '/events');
+      navigate('/events');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please check your credentials.');
     } finally {
@@ -39,20 +39,24 @@ export default function LoginPage() {
             <Link to="/" className="el-auth-logo">
               <span className="el-auth-logo-badge">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2"/>
-                  <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb"/>
+                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
+                  <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb" />
                 </svg>
               </span>
-              <span>Event<span className="el-auth-logo-accent">OS</span></span>
+              <span>
+                Event<span className="el-auth-logo-accent">OS</span>
+              </span>
             </Link>
 
-            <h1 className="el-auth-title">Sign in to your account</h1>
-            <p className="el-auth-subtitle">Enter your email and password to continue</p>
+            <h1 className="el-auth-title">Attendee Sign In</h1>
+            <p className="el-auth-subtitle">Sign in to view your tickets, schedules, and college event passes</p>
 
             {error && (
               <div className="el-auth-error">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
                 <span>{error}</span>
               </div>
@@ -60,13 +64,13 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} className="el-auth-form">
               <div className="form-group">
-                <label className="form-label" htmlFor="login-email">Email</label>
+                <label className="form-label" htmlFor="login-email">Email Address</label>
                 <input
                   id="login-email"
                   name="email"
                   type="email"
                   className="form-control"
-                  placeholder="admin@college.ac.in"
+                  placeholder="student@college.edu"
                   value={form.email}
                   onChange={handleChange}
                   required
@@ -76,7 +80,7 @@ export default function LoginPage() {
               <div className="form-group">
                 <div className="flex items-center justify-between">
                   <label className="form-label" htmlFor="login-password">Password</label>
-                  <span className="el-auth-forgot">Forgot password?</span>
+                  <Link to="/forgot-password" className="el-auth-forgot">Forgot password?</Link>
                 </div>
                 <div className="el-password-input-wrapper">
                   <input
@@ -106,55 +110,71 @@ export default function LoginPage() {
                 className="btn btn-primary btn-full el-auth-submit-btn"
                 disabled={loading}
               >
-                {loading ? <><span className="spinner" /> Signing In...</> : 'Sign In'}
+                {loading ? <><span className="spinner" /> Signing In...</> : 'Sign In as Attendee'}
               </button>
             </form>
 
             <div className="el-auth-footer">
               Don't have an account? <Link to="/register" className="el-auth-link">Sign Up</Link>
-            </div>
-
-            {/* Quick Demo Login Preset Pills */}
-            <div className="el-demo-box">
-              <div className="el-demo-heading">⚡ Quick Demo One-Click Fill:</div>
-              <div className="el-demo-pills">
-                <button
-                  type="button"
-                  className="el-demo-btn"
-                  onClick={() => setForm({ email: 'organizer@eventos.io', password: 'password123' })}
-                >
-                  👑 Organizer
-                </button>
-                <button
-                  type="button"
-                  className="el-demo-btn"
-                  onClick={() => setForm({ email: 'priya@eventos.io', password: 'password123' })}
-                >
-                  🦺 Volunteer
-                </button>
-                <button
-                  type="button"
-                  className="el-demo-btn"
-                  onClick={() => setForm({ email: 'attendee@eventos.io', password: 'password123' })}
-                >
-                  🎟️ Attendee
-                </button>
+              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #f1f5f9' }}>
+                <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Are you an event staff or college organizer? </span>
+                <Link to="/organizer/login" className="el-auth-link" style={{ fontWeight: 700 }}>
+                  Organizer Portal Sign In →
+                </Link>
               </div>
             </div>
+
+            {/* Quick Demo Login Preset Pills - DEV only */}
+            {import.meta.env.DEV && (
+              <div className="el-demo-box">
+                <div className="el-demo-heading">⚡ Demo Attendee One-Click Fill:</div>
+                <div className="el-demo-pills">
+                  <button
+                    type="button"
+                    className="el-demo-btn"
+                    onClick={() => setForm({ email: 'student@apex.example', password: 'password123' })}
+                  >
+                    🏛️ Apex (Aarav)
+                  </button>
+                  <button
+                    type="button"
+                    className="el-demo-btn"
+                    onClick={() => setForm({ email: 'student@b.example', password: 'password123' })}
+                  >
+                    🏛️ Beacon (Pooja)
+                  </button>
+                  <button
+                    type="button"
+                    className="el-demo-btn"
+                    onClick={() => setForm({ email: 'personal@gmail.example', password: 'password123' })}
+                  >
+                    🌐 Personal (Rohan)
+                  </button>
+                  <button
+                    type="button"
+                    className="el-demo-btn"
+                    onClick={() => setForm({ email: 'organizer@apex.example', password: 'password123' })}
+                    title="Dual-Portal Login with single account"
+                  >
+                    👑 Dual Portal (Organizer)
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right Art Banner Column (EventLedger Artwork) */}
+        {/* Right Art Banner Column */}
         <div className="el-auth-banner-column">
           <div className="el-auth-gradient-art" />
           <div className="el-auth-quote-card">
             <div className="el-quote-mark">“</div>
             <p className="el-quote-text">
-              The most powerful event management and gate ops platform we've ever used. Completely saved our annual fest when cell towers went down.
+              The most resilient event management and gate operations platform we’ve ever used. Offline packs saved our entire hackathon when cell towers dropped.
             </p>
             <div className="el-quote-author">
               <div className="el-author-name">Dr. Rajeshwari Sengupta</div>
-              <div className="el-author-title">Dean of Student Affairs, Top Tier Engineering University</div>
+              <div className="el-author-title">Dean of Student Affairs, Premier Technical Institute</div>
             </div>
           </div>
         </div>
@@ -180,8 +200,6 @@ export default function LoginPage() {
             display: none !important;
           }
         }
-
-        /* Left Column */
         .el-auth-form-column {
           display: flex;
           align-items: center;
@@ -221,7 +239,6 @@ export default function LoginPage() {
           color: #64748b;
           margin-bottom: 2rem;
         }
-
         .el-auth-error {
           display: flex;
           align-items: center;
@@ -234,7 +251,6 @@ export default function LoginPage() {
           font-size: 0.85rem;
           margin-bottom: 1.5rem;
         }
-
         .el-password-input-wrapper {
           position: relative;
         }
@@ -250,7 +266,6 @@ export default function LoginPage() {
           opacity: 0.6;
         }
         .el-password-toggle:hover { opacity: 1; }
-
         .el-auth-forgot {
           font-size: 0.8rem;
           color: #2563eb;
@@ -258,7 +273,6 @@ export default function LoginPage() {
           font-weight: 500;
         }
         .el-auth-forgot:hover { text-decoration: underline; }
-
         .el-auth-submit-btn {
           margin-top: 1rem;
           padding: 0.85rem;
@@ -266,7 +280,6 @@ export default function LoginPage() {
           font-weight: 700;
           border-radius: var(--radius-md);
         }
-
         .el-auth-footer {
           text-align: center;
           font-size: 0.9rem;
@@ -278,10 +291,8 @@ export default function LoginPage() {
           font-weight: 600;
         }
         .el-auth-link:hover { text-decoration: underline; }
-
-        /* Demo Presets */
         .el-demo-box {
-          margin-top: 2rem;
+          margin-top: 1.5rem;
           padding: 14px;
           background: #f8fafc;
           border: 1px dashed #cbd5e1;
@@ -314,8 +325,6 @@ export default function LoginPage() {
           border-color: #93c5fd;
           color: #1d4ed8;
         }
-
-        /* Right Banner Column */
         .el-auth-banner-column {
           position: relative;
           background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 40%, #06b6d4 100%);

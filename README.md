@@ -1,186 +1,238 @@
-# ⚡ EventOS — College Event Management & Operations Platform
+# EventOS — Offline-First College Event Management Platform
 
-> **Run the Fest. Not the Spreadsheet.**  
-> An all-in-one, offline-first event operations operating system built for universities, campus festivals, and high-density student events.
-
-[![MERN Stack](https://img.shields.io/badge/Stack-MERN-blue?style=flat-square)](https://react.dev/)
-[![Offline First](https://img.shields.io/badge/Architecture-Offline--First-emerald?style=flat-square)](#offline-first-architecture)
-[![License: MIT](https://img.shields.io/badge/License-MIT-purple?style=flat-square)](LICENSE)
+EventOS is an offline-first event management and operations platform designed for universities, campus festivals, hackathons, and technical conferences. It provides a dual-portal architecture that separates public student discovery from authenticated organizer operations, backed by cryptographic offline event packs, a real-time incident dispatch command center, and an immutable audit trail.
 
 ---
 
-## 🌟 Overview
+## 🌟 Key Capabilities by Portal
 
-During large campus fests and cultural nights, cellular networks regularly crash under crowd density. Most ticketing apps become unresponsive, spreadsheets corrupt, and gates experience long bottlenecks.
+### 1. Attendee Portal (`/`, `/events`, `/my-tickets`)
+- **Campus & Public Event Discovery**: Browse events with server-side full-text search, category tags, date ranges, and an institutional "My College Only" toggle available to verified students.
+- **Strict Privacy & 404 Protection**: Hidden events, drafts, and events belonging to other colleges return `404 Not Found` (never 403), preventing data leakage.
+- **Signed Offline Event Pack**: One-click download of the complete event snapshot (schedule, venue zones, FAQs, rules, contacts, announcements) cached in IndexedDB. Works completely offline with zero internet connectivity.
+- **Cryptographic Digital Passes**: Compact signed QR tickets (< 350 characters) verified offline on device using WebCrypto and ECDSA P-256 public keys.
+- **Incident Reporting**: Real-time reporting with location tags and priority levels, masked volunteer phone privacy, and offline queuing.
 
-**EventOS** solves this with an architectural design inspired by **[EventLedger](https://www.eventledger.me/)**:
-- **0% Downtime**: Attendees download complete offline **Event Packs** (schedule, venues, passes) cached in IndexedDB.
-- **Sub-Second Gate Check-in**: Volunteers verify digital QR passes locally on device in **0.18s** even with zero internet.
-- **Deterministic Auto-Sync**: Turnstile admissions and incident reports made offline queue up and sync automatically once reconnected.
-- **Real-Time Command Center**: Organizers get live turnstile streams, zone density indicators, and incident dispatch over WebSockets.
+### 2. Organizer Command Center (`/organizer/*`)
+- **Workspace Navigation & Role-Based Tabs**: Granular access control based on user's assigned role in the event (`owner`, `editor`, `ops`, `volunteer`, `viewer`).
+- **6-Step Creation Wizard**: Step-by-step event authoring with type-based presets (Fest, Hackathon, Conference), interactive Leaflet GPS pin picker, and a pre-publish validation checklist.
+- **Real-Time Operations Command Center**: Live WebSocket incident feed with sound alerts, volunteer suggestions ranked by zone proximity and workload, and a 5-stage transition state machine (`reported` -> `assigned` -> `accepted` -> `on-the-way` -> `arrived` -> `resolved`).
+- **Venue & Campus Zone Management**: Monitor crowd density and zone statuses (`normal`, `warning`, `critical`) with chronological status history.
+- **Append-Only Security Audit Log**: Immutable record of all mutations with field-level before/after diffs, IP hashing, secret scrubbing, and CSV export. Mongoose pre-hooks prohibit any database updates or deletions.
+- **Post-Event Analytics**: Pure SVG telemetry dashboards reporting registration velocity, gate check-in peak hours, average/median response times, and volunteer workload.
 
----
-
-## 🚀 Key Features
-
-### 1. 🎫 Digital Pass & Registration Engine
-* **Tamper-Proof QR Passes**: Cryptographically verified tickets preventing screenshot cloning.
-* **Custom Registration Forms**: Team registrations, individual RSVPs, and ticket tiers.
-* **Instant Wallet / Pass View**: Attendees keep access passes offline on mobile devices.
-
-### 2. ⚡ Fast Gate Scanner (0.18s Check-in)
-* Built-in camera turnstile scanner powered by `html5-qrcode`.
-* Local validation against cached attendee lists with immediate visual audio feedback.
-* Instant check-in timestamps recorded offline.
-
-### 3. 🚨 Incident Response & Campus Map
-* Zone-based campus mapping with status alerts (Normal, Warning, Critical).
-* Rapid reporting with category tagging (Crowd Congestion, Medical, Gate Issue, Security).
-* Direct volunteer assignment and dispatch workflow with real-time status tracking.
-
-### 4. 📊 Command Center & Live Analytics
-* Real-time metrics counters: Total Registrations, Live Check-ins, Admitted Percentages.
-* Live Gate Turnstile Stream showing real-time entry logs.
-* Zone capacity monitors and volunteer status overview.
+### 3. Volunteer Field Experience (`/volunteer`, `/assignments`)
+- **Duty Dashboard**: Live assignment list, one-click state progression (`Accept` -> `On The Way` -> `Arrive` -> `Resolve`), and personal availability toggling (`available`, `busy`, `offline`).
 
 ---
 
 ## 🛠️ Technology Stack
 
 | Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, Vite, React Router v7, Vanilla CSS (EventLedger Design System) |
-| **Offline Storage** | Service Worker, IndexedDB (`idb`), LocalStorage |
-| **Hardware / QR** | `html5-qrcode`, `qrcode` generator |
-| **Backend API** | Node.js, Express.js |
-| **Database** | MongoDB & Mongoose ODM |
-| **Real-Time** | Socket.IO (WebSockets) |
-| **Security** | JWT (JSON Web Tokens), bcryptjs, role-based access control |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 8, React Router v7, Vanilla CSS (Design Tokens, Dark/Light accents) |
+| **Offline & PWA** | `vite-plugin-pwa` (Workbox Service Worker), IndexedDB (`idb`), WebCrypto API |
+| **Hardware & Maps** | `html5-qrcode`, `qrcode`, Leaflet & `react-leaflet` |
+| **Backend API** | Node.js (ES Modules), Express 4 |
+| **Database** | MongoDB 7 & Mongoose 8 (Compound & Text Indexes) |
+| **Real-Time Dispatch**| Socket.IO (Authenticated rooms: `event:${id}`, `event:${id}:ops`) |
+| **Security & Crypto** | ECDSA P-256 (`node:crypto` + WebCrypto), bcryptjs, jsonwebtoken, Helmet (CSP), express-rate-limit, Zod |
+| **Testing & Quality**| Vitest, Supertest, mongodb-memory-server, @testing-library/react, oxlint |
 
 ---
 
-## 📂 Project Structure
+## 📋 Roles & Permissions Matrix
 
-```
-MERN EVENTS OS/
-├── client/                     # Frontend Vite + React application
-│   ├── public/                 # Static assets, manifest.json, sw.js
-│   ├── src/
-│   │   ├── components/         # Navbar, BottomNav, OfflineBanner, Layout
-│   │   ├── context/            # AuthContext, SocketContext, ToastContext
-│   │   ├── hooks/              # useOnlineStatus, useSyncQueue
-│   │   ├── lib/                # api.js (Axios), db.js (IndexedDB wrapper)
-│   │   ├── pages/              # Discover, HomePage, Scanner, Dashboard, etc.
-│   │   ├── index.css           # EventLedger-inspired architectural design tokens
-│   │   └── main.jsx            # Entry point & PWA Service Worker register
-│   └── package.json
-│
-├── server/                     # Backend Node.js + Express API
-│   ├── src/
-│   │   ├── config/             # MongoDB connection & env setup
-│   │   ├── controllers/        # Auth, Event, Ticket, Incident, Zone, Sync
-│   │   ├── middleware/         # Auth verification, role checks, error handling
-│   │   ├── models/             # User, Event, Ticket, Incident, Zone schemas
-│   │   ├── routes/             # REST API endpoint definitions
-│   │   ├── services/           # Socket.io live broadcaster
-│   │   ├── seed.js             # Initial database demo seed data
-│   │   └── server.js           # Server bootstrap
-│   └── package.json
-│
-├── .gitignore                  # Global git ignore configuration
-└── README.md                   # Project documentation
-```
+Account roles (`User.role`): `attendee`, `organizer`, `admin`.  
+*Note: A verified college email does NOT grant organizer status. Organizers are assigned by administrators or secure invite tokens.*
+
+Event Staff Roles (`EventStaff.role`):
+
+| Permission | Owner | Editor | Ops | Volunteer | Viewer | Admin |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `event:edit` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `event:publish` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `event:visibility` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `schedule:manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `content:manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `staff:manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| `incident:view` | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| `incident:assign` | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| `incident:update` | ✅ | ❌ | ✅ | ✅ *(own)* | ❌ | ✅ |
+| `zone:manage` | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| `volunteer:manage` | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| `checkin:scan` | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| `audit:view` | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `analytics:view` | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ |
 
 ---
 
-## ⚡ Quick Start Guide
+## 🔒 Visibility & Security Rules
 
-### Prerequisites
-* [Node.js](https://nodejs.org/) (v18 or higher recommended)
-* [MongoDB](https://www.mongodb.com/) (Local instance or MongoDB Atlas URI)
+- **Visibility Matrix**:
+  - `public`: Visible to everyone in published, live, or completed states.
+  - `college`: Visible only to authenticated attendees whose verified email domain matches the hosting `College`.
+  - `private`: Visible only to event staff and users on the explicit invite whitelist.
+  - `draft`: Visible only to authorized event staff.
+- **Zero Information Leakage**: Requests for hidden events return `404 Not Found`.
+- **Append-Only Audit**: Mutation logs cannot be edited or deleted. Mongoose pre-hooks strictly abort any `update` or `delete` query on the `AuditLog` collection.
+- **Secret Scrubbing**: Passwords, tokens, private keys, and authorization headers are recursively stripped before writing audit logs or emitting structured logs.
 
-### 1. Clone & Setup Repository
+---
+
+## ⚙️ Environment Variables
+
+### Server (`server/.env`)
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `PORT` | HTTP Server port | `5000` |
+| `NODE_ENV` | Environment mode (`development` \| `production` \| `test`) | `development` |
+| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/eventos` |
+| `JWT_SECRET` | Secret key for signing JWTs (min 32 characters in prod) | `super_secret_jwt_key_at_least_32_chars` |
+| `JWT_EXPIRES_IN` | Token expiration duration | `7d` |
+| `CLIENT_URL` | Allowed origin for CORS & WebSockets | `http://localhost:5173` |
+| `APP_BASE_URL` | Application root URL for email verification links | `http://localhost:5173` |
+| `SMTP_HOST` | Outgoing SMTP mail server | `smtp.mailtrap.io` |
+| `SMTP_PORT` | SMTP port | `587` |
+| `SMTP_USER` | SMTP username | `username` |
+| `SMTP_PASS` | SMTP password | `password` |
+| `MAIL_FROM` | Sender address for system emails | `"EventOS <no-reply@eventos.io>"` |
+| `EVENT_SIGNING_PRIVATE_KEY`| PEM ECDSA P-256 private key for signing packs and QR | *(Generated via `npm run gen:keys`)* |
+| `EVENT_SIGNING_PUBLIC_KEY` | PEM ECDSA P-256 public key for verification | *(Generated via `npm run gen:keys`)* |
+| `EVENT_SIGNING_KEY_ID` | Identifier for current signing key | `key-2026-v1` |
+
+### Client (`client/.env`)
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `VITE_API_URL` | Backend API URL (omit to use Vite proxy in dev) | `http://localhost:5000` |
+
+---
+
+## 🚀 Quick Start Guide
+
+### 1. Prerequisites
+- Node.js >= 20.0.0
+- MongoDB 7.0 running locally or via Docker
+
+### 2. Installation
 ```bash
-git clone <your-github-repo-url>
-cd "MERN EVENTS OS"
-```
+# Clone the repository
+git clone <repository-url>
+cd EventOS_MERN
 
-### 2. Configure Backend Server
-```bash
+# Install server dependencies
 cd server
 npm install
-```
 
-Create a `.env` file inside `server/` (or copy from `.env.example`):
-```env
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/eventos
-JWT_SECRET=your_super_secret_jwt_key_change_in_production
-JWT_EXPIRES_IN=7d
-CLIENT_URL=http://localhost:5173
-NODE_ENV=development
-```
-
-Seed initial sample data (Fest, Gates, Passes & Demo Accounts):
-```bash
-npm run seed
-```
-
-Start backend development server:
-```bash
-npm run dev
-```
-Server will run on `http://localhost:5000`.
-
----
-
-### 3. Configure Frontend Client
-In a separate terminal:
-```bash
-cd client
+# Install client dependencies
+cd ../client
 npm install
-npm run dev
 ```
-Client will run on `http://localhost:5173`.
+
+### 3. Generate Signing Keys
+```bash
+npm --prefix server run gen:keys
+```
+
+### 4. Seed Development Database
+```bash
+# Non-destructive demo seed (safe for development; idempotently upserts demo accounts & events)
+npm --prefix server run seed:demo
+
+# Or bootstrap/promote an admin user via CLI:
+npm --prefix server run create-admin <email>
+```
+
+#### Demo Credentials (`password123` for all demo accounts)
+| Email | Role | College / Affiliation | Notes |
+| :--- | :--- | :--- | :--- |
+| `admin@apex.example` | Admin | Apex University | Full system administrative privileges |
+| `organizer@apex.example` | Organizer | Apex University | Apex University events owner / editor |
+| `organizer@b.example` | Organizer | Beacon Institute | Beacon Institute events organizer |
+| `student@apex.example` | Attendee | Apex University | Verified institutional student |
+| `student@b.example` | Attendee | Beacon Institute | Verified institutional student |
+| `personal@gmail.example` | Attendee | Independent | Public attendee (Gmail domain) |
+
+*Single-Account Dual Portal*: Organizers and admins can also sign in to the attendee portal (`/login`) with `aud: 'attendee'` to register for events or scan tickets. Attendees can request an upgrade to organizer status via their profile page or `/organizer/signup`.
+
+### 5. Start Development Servers
+```bash
+# Terminal 1: Backend API (port 5000)
+npm --prefix server run dev
+
+# Terminal 2: Frontend Client (port 5173)
+npm --prefix client run dev
+```
+
+Visit `http://localhost:5173` in your browser.
 
 ---
 
-## 👥 Demo Accounts (Pre-configured)
+## 🧪 Testing & Verification
 
-Use these one-click credentials on the Login page:
+The test suite covers end-to-end integration, security regressions, cryptographic offline verification, and state machine validation.
 
-| Role | Email | Password | Access Capabilities |
-|---|---|---|---|
-| 👑 **Organizer** | `organizer@eventos.io` | `password123` | Event creation, Command Center, Incident Dispatch, Zone Config |
-| 🦺 **Volunteer** | `priya@eventos.io` | `password123` | Gate Scanner, Turnstile Verification, Incident Tasks |
-| 🎟️ **Attendee** | `attendee@eventos.io` | `password123` | Event Discovery, Ticket Wallet, Incident Reporting |
+```bash
+# Run server test suite (132 tests across 13 suites)
+npm --prefix server test
 
----
+# Run client test suite (57 tests across 12 suites)
+npm --prefix client test
 
-## 📡 API Endpoints Summary
+# Run client linter (oxlint)
+npm --prefix client run lint
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/auth/register` | Register new user account |
-| `POST` | `/api/auth/login` | Authenticate user & get JWT |
-| `GET` | `/api/events` | List all events (supports query filters) |
-| `POST` | `/api/events` | Create new event *(Organizer only)* |
-| `GET` | `/api/events/:id/pack` | Export full offline Event Pack |
-| `POST` | `/api/tickets/scan` | Verify & check-in ticket QR pass |
-| `GET` | `/api/incidents` | Fetch live incidents for an event |
-| `POST` | `/api/incidents` | Report a campus incident |
-| `POST` | `/api/sync` | Replay & batch sync offline queued actions |
+# Build client production bundle (PWA service worker + route code splitting)
+npm --prefix client run build
+```
 
 ---
 
-## 🎨 UI & Aesthetics
+## 📁 Project Directory Structure
 
-The UI follows the clean, precision engineering style of **[EventLedger](https://www.eventledger.me/)**:
-* **Canvas**: Subtle architectural engineering grid pattern with ambient radial gradients.
-* **Palette**: High-contrast Slate-900 typography, Electric Blue (`#2563eb`), Indigo (`#4f46e5`), and Mint / Emerald (`#10b981`).
-* **Visuals**: Realistic simulated gate turnstiles, holographic digital QR passes, and responsive split-screen authentication screens.
+```
+EventOS_MERN/
+├── client/                           # React 19 + Vite Frontend Application
+│   ├── public/                       # PWA manifest, favicons, static redirects
+│   ├── src/
+│   │   ├── components/               # Navbar, BottomNav, OfflineBanner, Layout
+│   │   ├── context/                  # AuthContext, ToastContext, SocketContext
+│   │   ├── hooks/                    # useSyncQueue
+│   │   ├── lib/                      # api.js, db.js (IndexedDB), verify.js (WebCrypto)
+│   │   ├── organizer/                # Organizer Portal (Dashboard, Wizard, Workspace Tabs)
+│   │   │   └── pages/workspace/      # TabOverview, TabAudit, TabAnalytics, TabOperations
+│   │   ├── pages/                    # Attendee pages (EventsPage, EventDetailPage, Schedule)
+│   │   └── App.jsx                   # Lazy-loaded route architecture
+│   └── vite.config.js                # Vite PWA & manualChunks code splitting
+├── server/                           # Express + Mongoose Backend Application
+│   ├── scripts/                      # Key generator, data migration, demo scripts
+│   ├── src/
+│   │   ├── config/                   # env.js, permissions.js, db.js
+│   │   ├── controllers/              # event, incident, audit, analytics, auth, sync
+│   │   ├── middleware/               # auth, permission, requestLogger
+│   │   ├── models/                   # AuditLog, Event, Incident, User, College, Zone
+│   │   ├── routes/                   # auth, event, organizerEvent, incident, me, admin
+│   │   ├── services/                 # eventAccess, incidentWorkflow, auditLog, signing
+│   │   ├── socket/                   # socketHandlers, io
+│   │   ├── validators/               # Zod validation schemas
+│   │   ├── app.js                    # Express app definition & middleware pipeline
+│   │   └── server.js                 # HTTP listener & graceful shutdown handlers
+│   └── tests/                        # Vitest server test suites
+├── docs/                             # Documentation & Audit Artifacts
+│   ├── API.md                        # Complete endpoint reference
+│   ├── ARCHITECTURE.md               # Mermaid system diagrams
+│   ├── DEPLOYMENT.md                 # Production deployment blueprint
+│   ├── SECURITY_REVIEW.md            # Route audit & vulnerability assessment
+│   ├── DEMO_SCRIPT.md                # 10-minute presentation guide
+│   └── QA_RESULTS.md                 # Test execution records
+├── docker-compose.yml                # Local container configuration (MongoDB + Dev services)
+└── README.md                         # Project documentation
+```
 
 ---
 
-## 📄 License
-This project is licensed under the [MIT License](LICENSE).
+## ⚠️ Known Limitations & Out of Scope
+
+- **Email Delivery**: In development mode without active SMTP credentials, verification links and tokens are logged to server console.
+- **Camera Scanning**: Hardware camera turnstile scanning requires an HTTPS origin or `localhost` (browser security constraint).
+- **Out of Scope**: Per project guidelines, AI crowd prediction, peer-to-peer device mesh networking, and social feed integrations are strictly excluded in favor of deterministic offline-first reliability.

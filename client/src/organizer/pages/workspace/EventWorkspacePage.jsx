@@ -1,0 +1,286 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import api from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
+import Tabs from '../../components/Tabs';
+import SkeletonLoader from '../../components/SkeletonLoader';
+import EmptyState from '../../components/EmptyState';
+import EventSwitcher from '../../components/EventSwitcher';
+
+// Workspace Tabs
+import TabOverview from './TabOverview';
+import TabDetails from './TabDetails';
+import TabSchedule from './TabSchedule';
+import TabVenueZones from './TabVenueZones';
+import TabAnnouncements from './TabAnnouncements';
+import TabFaqs from './TabFaqs';
+import TabContacts from './TabContacts';
+import TabDocuments from './TabDocuments';
+import TabStaff from './TabStaff';
+import TabUpdates from './TabUpdates';
+import TabRegistrations from './TabRegistrations';
+import TabOperations from './TabOperations';
+import TabAnalytics from './TabAnalytics';
+import TabAudit from './TabAudit';
+
+export default function EventWorkspacePage() {
+  const { id: eventId } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { isAdmin } = useAuth();
+
+  const [event, setEvent] = useState(null);
+  const [userRole, setUserRole] = useState('');
+  const [permissions, setPermissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorStatus, setErrorStatus] = useState(null); // 404 | 403 | 500
+
+  const [activeTab, setActiveTab] = useState('overview');
+
+  const fetchEventData = async () => {
+    setLoading(true);
+    setErrorStatus(null);
+    try {
+      const res = await api.get(`/organizer/events/${eventId}`);
+      if (res.data.success) {
+        setEvent(res.data.data);
+        setUserRole(res.data.userRole || (isAdmin ? 'admin' : 'viewer'));
+        setPermissions(res.data.permissions || []);
+      }
+    } catch (err) {
+      const status = err.response?.status || 500;
+      setErrorStatus(status);
+      if (status === 404) {
+        toast.error('Event not found or inaccessible');
+      } else if (status === 403) {
+        toast.error('You do not have permission to manage this event');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (eventId) {
+      fetchEventData();
+    }
+  }, [eventId]);
+
+  if (loading) {
+    return (
+      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem 1rem' }}>
+        <SkeletonLoader count={4} type="row" />
+      </div>
+    );
+  }
+
+  if (errorStatus === 404) {
+    return (
+      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+        <EmptyState
+          icon="🔍"
+          title="Event Not Found"
+          description="The event you are trying to view does not exist or belongs to another college institution."
+          action={
+            <Link to="/organizer/dashboard" className="btn btn-primary btn-sm">
+              Back to Dashboard
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (errorStatus === 403) {
+    return (
+      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+        <EmptyState
+          icon="🔒"
+          title="Access Forbidden"
+          description="You are not authorized to manage this event. Only assigned staff members or institution administrators can access this workspace."
+          action={
+            <Link to="/organizer/dashboard" className="btn btn-primary btn-sm">
+              Back to Dashboard
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!event) return null;
+
+  // Build tabs based on permissions
+  const availableTabs = [
+    { id: 'overview', label: 'Overview', icon: '📊' },
+    { id: 'details', label: 'Details', icon: '✏️' },
+    { id: 'schedule', label: 'Schedule', icon: '📅' },
+    { id: 'venue', label: 'Venue & Zones', icon: '🗺️' },
+    { id: 'announcements', label: 'Announcements', icon: '📢' },
+    { id: 'faqs', label: 'FAQs', icon: '❓' },
+    { id: 'contacts', label: 'Contacts', icon: '📞' },
+    { id: 'documents', label: 'Documents', icon: '📁' },
+    // Staff tab shown only if staff:manage or admin
+    ...(permissions.includes('staff:manage') || isAdmin
+      ? [{ id: 'staff', label: 'Staff', icon: '👥' }]
+      : []),
+    { id: 'registrations', label: 'Registrations', icon: '🎟️' },
+    { id: 'updates', label: 'Updates', icon: '📜' },
+    { id: 'operations', label: 'Operations', icon: '🚨' },
+    ...(permissions.includes('analytics:view') || isAdmin
+      ? [{ id: 'analytics', label: 'Analytics', icon: '📈' }]
+      : []),
+    ...(permissions.includes('audit:view') || isAdmin
+      ? [{ id: 'audit', label: 'Audit Log', icon: '📋' }]
+      : []),
+  ];
+
+  return (
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '1.25rem 1rem 4rem' }}>
+      {/* Top Workspace Bar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+          marginBottom: '1rem',
+          paddingBottom: '0.75rem',
+          borderBottom: '1px solid var(--color-border, #e2e8f0)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => navigate('/organizer/dashboard')}
+            style={{ fontSize: '0.8rem', padding: '4px 8px' }}
+          >
+            ← All Events
+          </button>
+          <EventSwitcher currentEventId={event._id} />
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+            Logged in as <strong>{userRole}</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Tabs Bar */}
+      <Tabs
+        tabs={availableTabs}
+        activeTab={activeTab}
+        onTabChange={(tabId) => setActiveTab(tabId)}
+      />
+
+      {/* Active Tab Panel */}
+      <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+        {activeTab === 'overview' && (
+          <TabOverview
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefresh={fetchEventData}
+          />
+        )}
+        {activeTab === 'details' && (
+          <TabDetails
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefresh={fetchEventData}
+          />
+        )}
+        {activeTab === 'schedule' && (
+          <TabSchedule
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'venue' && (
+          <TabVenueZones
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+          />
+        )}
+        {activeTab === 'announcements' && (
+          <TabAnnouncements
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'faqs' && (
+          <TabFaqs
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'contacts' && (
+          <TabContacts
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'documents' && (
+          <TabDocuments
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'staff' && (
+          <TabStaff
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'registrations' && (
+          <TabRegistrations
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+          />
+        )}
+        {activeTab === 'updates' && <TabUpdates event={event} />}
+        {(activeTab === 'operations' || activeTab === 'incidents') && (
+          <TabOperations
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+          />
+        )}
+        {activeTab === 'analytics' && (
+          <TabAnalytics
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+          />
+        )}
+        {activeTab === 'audit' && (
+          <TabAudit
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+

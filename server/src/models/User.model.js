@@ -1,22 +1,69 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-const userSchema = new mongoose.Schema({
-  name: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, minlength: 6 },
-  role: {
-    type: String,
-    enum: ['attendee', 'volunteer', 'organizer', 'admin'],
-    default: 'attendee',
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    password: {
+      type: String,
+      required: true,
+      minlength: 8,
+    },
+    role: {
+      type: String,
+      enum: ['attendee', 'organizer', 'admin'],
+      default: 'attendee',
+    },
+    organizerStatus: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
+    college: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      default: null,
+      index: true,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    phone: {
+      type: String,
+      trim: true,
+    },
+    avatar: {
+      type: String,
+    },
+    registeredEvents: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Event',
+    }],
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
   },
-  phone: { type: String, trim: true },
-  avatar: { type: String },
-  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  isActive: { type: Boolean, default: true },
-}, { timestamps: true });
+  { timestamps: true }
+);
 
-// Hash password before saving
+// Hash password before saving if modified
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   this.password = await bcrypt.hash(this.password, 12);

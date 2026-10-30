@@ -2,21 +2,47 @@ import axios from 'axios';
 
 const api = axios.create({ baseURL: '/api' });
 
-// Attach JWT token to every request
+// Attach appropriate JWT token based on route namespace
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('eventos_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  const isOrganizerRoute =
+    config.url?.startsWith('/organizer') ||
+    config.url?.startsWith('/admin') ||
+    config.url?.startsWith('organizer') ||
+    config.url?.startsWith('admin');
+
+  const token = isOrganizerRoute
+    ? localStorage.getItem('eventos_organizer_token') || localStorage.getItem('eventos_token')
+    : localStorage.getItem('eventos_token');
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
   return config;
 });
 
-// Handle 401 globally
+// Handle 401 globally per audience namespace
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('eventos_token');
-      localStorage.removeItem('eventos_user');
-      window.location.href = '/login';
+      const configUrl = err.config?.url || '';
+      const isOrganizerRoute = configUrl.includes('/organizer') || configUrl.includes('/admin');
+
+      if (isOrganizerRoute) {
+        const hadToken = !!localStorage.getItem('eventos_organizer_token');
+        localStorage.removeItem('eventos_organizer_token');
+        localStorage.removeItem('eventos_organizer_user');
+        if (hadToken) {
+          window.location.replace('/organizer/login');
+        }
+      } else {
+        const hadToken = !!localStorage.getItem('eventos_token');
+        localStorage.removeItem('eventos_token');
+        localStorage.removeItem('eventos_user');
+        if (hadToken) {
+          window.location.replace('/login');
+        }
+      }
     }
     return Promise.reject(err);
   }

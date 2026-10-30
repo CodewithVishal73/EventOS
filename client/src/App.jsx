@@ -1,78 +1,244 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { SocketProvider } from './context/SocketContext';
 
 import Layout from './components/Layout';
+import OrganizerLayout from './components/OrganizerLayout';
 import OfflineBanner from './components/OfflineBanner';
+import ReloadPrompt from './components/ReloadPrompt';
 
-// Pages
+// Attendee Core Eager Pages
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import EventsPage from './pages/EventsPage';
-import EventDetailPage from './pages/EventDetailPage';
-import SchedulePage from './pages/SchedulePage';
-import EventMapPage from './pages/EventMapPage';
-import MyTicketPage from './pages/MyTicketPage';
-import QRScannerPage from './pages/QRScannerPage';
-import ReportIncidentPage from './pages/ReportIncidentPage';
-import MyAssignmentsPage from './pages/MyAssignmentsPage';
-import OrganizerDashboard from './pages/OrganizerDashboard';
-import IncidentDetailPage from './pages/IncidentDetailPage';
-import CreateEventPage from './pages/CreateEventPage';
-import EventPackPage from './pages/EventPackPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
 
-function ProtectedRoute({ children, roles }) {
+// Attendee Lazy-loaded Pages (Code Splitting)
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
+const SchedulePage = lazy(() => import('./pages/SchedulePage'));
+const EventInfoPage = lazy(() => import('./pages/EventInfoPage'));
+const MyTicketPage = lazy(() => import('./pages/MyTicketPage'));
+const QRScannerPage = lazy(() => import('./pages/QRScannerPage'));
+const ReportIncidentPage = lazy(() => import('./pages/ReportIncidentPage'));
+const IncidentDetailPage = lazy(() => import('./pages/IncidentDetailPage'));
+const EventPackPage = lazy(() => import('./pages/EventPackPage'));
+const VolunteerPortalPage = lazy(() => import('./pages/VolunteerPortalPage'));
+const MyReportsPage = lazy(() => import('./pages/MyReportsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+
+// Lazy-load heavy map component
+const EventMapPage = lazy(() => import('./pages/EventMapPage'));
+
+// Organizer Pages (Lazy Loaded)
+const OrganizerLoginPage = lazy(() => import('./pages/organizer/OrganizerLoginPage'));
+const OrganizerSignupPage = lazy(() => import('./pages/organizer/OrganizerSignupPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const AcceptInvitePage = lazy(() => import('./pages/organizer/AcceptInvitePage'));
+const AdminCollegesPage = lazy(() => import('./pages/organizer/AdminCollegesPage'));
+const DashboardPage = lazy(() => import('./organizer/pages/DashboardPage'));
+const EventWizardPage = lazy(() => import('./organizer/pages/wizard/EventWizardPage'));
+const EventWorkspacePage = lazy(() => import('./organizer/pages/workspace/EventWorkspacePage'));
+const LegacyOrganizerOps = lazy(() => import('./pages/OrganizerDashboard'));
+
+function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100dvh' }}>
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100dvh' }}>
+        <div className="spinner spinner-lg" />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+function PageFallback() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', padding: '2rem' }}>
       <div className="spinner spinner-lg" />
     </div>
   );
-  if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
-  return children;
 }
 
 function AppRoutes() {
   return (
     <>
       <OfflineBanner />
-      <Routes>
-        <Route path="/login"    element={<LoginPage />} />
+      <ReloadPrompt />
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+        {/* Attendee Auth */}
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        {/* Organizer Auth */}
+        <Route path="/organizer/login" element={<OrganizerLoginPage />} />
+        <Route path="/organizer/signup" element={<OrganizerSignupPage />} />
+        <Route path="/organizer/forgot-password" element={<ForgotPasswordPage isOrganizer />} />
+        <Route path="/organizer/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/organizer/accept-invite" element={<AcceptInvitePage />} />
+
+        {/* Organizer Portal (guarded by OrganizerLayout) */}
+        <Route path="/organizer" element={<OrganizerLayout />}>
+          <Route index element={<Navigate to="/organizer/dashboard" replace />} />
+          <Route
+            path="dashboard"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="events/new"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <EventWizardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="events/:id"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <EventWorkspacePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="events/:id/:tab"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <EventWorkspacePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="ops"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <LegacyOrganizerOps />
+              </Suspense>
+            }
+          />
+          <Route path="admin/colleges" element={<AdminCollegesPage />} />
+        </Route>
+
+        {/* Public & Attendee Routes */}
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="/events" element={<EventsPage />} />
-          <Route path="/events/create" element={
-            <ProtectedRoute roles={['organizer','admin']}><CreateEventPage /></ProtectedRoute>
-          } />
           <Route path="/events/:id" element={<EventDetailPage />} />
           <Route path="/events/:id/schedule" element={<SchedulePage />} />
-          <Route path="/events/:id/map" element={<EventMapPage />} />
-          <Route path="/events/:id/pack" element={
-            <ProtectedRoute><EventPackPage /></ProtectedRoute>
-          } />
-          <Route path="/my-ticket" element={
-            <ProtectedRoute><MyTicketPage /></ProtectedRoute>
-          } />
+          <Route
+            path="/events/:id/map"
+            element={
+              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
+                <EventMapPage />
+              </Suspense>
+            }
+          />
+          <Route path="/events/:id/info" element={<EventInfoPage />} />
+          <Route
+            path="/events/:id/report"
+            element={
+              <ProtectedRoute>
+                <ReportIncidentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events/:id/pack"
+            element={
+              <ProtectedRoute>
+                <EventPackPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-tickets"
+            element={
+              <ProtectedRoute>
+                <MyTicketPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/my-ticket" element={<Navigate to="/my-tickets" replace />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/scan" element={<QRScannerPage />} />
-          <Route path="/report-incident" element={
-            <ProtectedRoute><ReportIncidentPage /></ProtectedRoute>
-          } />
-          <Route path="/assignments" element={
-            <ProtectedRoute roles={['volunteer','organizer','admin']}><MyAssignmentsPage /></ProtectedRoute>
-          } />
-          <Route path="/dashboard" element={
-            <ProtectedRoute roles={['organizer','admin']}><OrganizerDashboard /></ProtectedRoute>
-          } />
-          <Route path="/incidents/:id" element={
-            <ProtectedRoute><IncidentDetailPage /></ProtectedRoute>
-          } />
+          <Route
+            path="/report-incident"
+            element={
+              <ProtectedRoute>
+                <ReportIncidentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-reports"
+            element={
+              <ProtectedRoute>
+                <MyReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/volunteer"
+            element={
+              <ProtectedRoute>
+                <VolunteerPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/volunteer/:eventId"
+            element={
+              <ProtectedRoute>
+                <VolunteerPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/assignments"
+            element={
+              <ProtectedRoute>
+                <VolunteerPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/incidents/:id"
+            element={
+              <ProtectedRoute>
+                <IncidentDetailPage />
+              </ProtectedRoute>
+            }
+          />
         </Route>
+
+        {/* Legacy route redirects */}
+        <Route path="/dashboard" element={<Navigate to="/organizer/dashboard" replace />} />
+        <Route path="/events/create" element={<Navigate to="/organizer/events/new" replace />} />
+
+        {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   );
 }

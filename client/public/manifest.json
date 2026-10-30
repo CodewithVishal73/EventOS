@@ -1,18 +1,31 @@
 {
   "short_name": "EventOS",
-  "name": "EventOS — Offline-First Event Operations System",
-  "description": "Offline-first event operations, live coordination, and incident response platform.",
+  "name": "EventOS — College Event Management & Offline Operations",
+  "description": "Offline-first college event operations, digital cryptographic QR passes, and incident dispatch platform.",
   "icons": [
     {
-      "src": "/eventos-icon.svg",
-      "type": "image/svg+xml",
-      "sizes": "192x192 512x512",
-      "purpose": "any maskable"
+      "src": "/pwa-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/",
-  "background_color": "#0f0e17",
-  "theme_color": "#6366f1",
+  "background_color": "#0f172a",
+  "theme_color": "#4f46e5",
   "display": "standalone",
-  "orientation": "portrait-primary"
+  "orientation": "portrait-primary",
+  "categories": ["education", "events", "productivity"]
 }
