@@ -104,17 +104,35 @@ export default function HomePage() {
 
             <div className="el-hero-actions">
               <Link to="/events" className="btn btn-primary btn-lg el-btn-main">
-                Start Creating Free <span className="el-arrow">↗</span>
+                Explore Events <span className="el-arrow">↗</span>
               </Link>
-              <Link to="/events" className="btn btn-secondary btn-lg el-btn-sub">
-                Explore Live Fests <span className="el-chevron">›</span>
-              </Link>
-              {isOrganizer && (
-                <Link to="/dashboard" className="btn btn-secondary btn-lg el-btn-sub">
-                  ⚡ Command Center
+              {!user ? (
+                <Link to="/register" className="btn btn-secondary btn-lg el-btn-sub">
+                  🎓 Register with College Email <span className="el-chevron">›</span>
+                </Link>
+              ) : !user.college ? (
+                <Link to="/profile" className="btn btn-secondary btn-lg el-btn-sub">
+                  🎓 Link College Email <span className="el-chevron">›</span>
+                </Link>
+              ) : isOrganizer ? (
+                <Link to="/organizer/dashboard" className="btn btn-secondary btn-lg el-btn-sub">
+                  ⚡ Organizer Portal <span className="el-chevron">›</span>
+                </Link>
+              ) : (
+                <Link to="/my-tickets" className="btn btn-secondary btn-lg el-btn-sub">
+                  🎫 My Passes <span className="el-chevron">›</span>
                 </Link>
               )}
             </div>
+
+            {!user && (
+              <div style={{ marginTop: "1.25rem", padding: "0.85rem 1.15rem", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "10px", fontSize: "0.875rem", color: "#1e40af", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                <span style={{ fontSize: "1.25rem" }}>🎓</span>
+                <div>
+                  <strong>College Student?</strong> Register with your official college email domain to unlock exclusive campus-only fests, inter-college hackathons, and offline event passes.
+                </div>
+              </div>
+            )}
 
             <div className="el-social-proof">
               <span>⚡ <strong>50+</strong> College Fests</span>

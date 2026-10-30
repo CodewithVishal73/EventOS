@@ -30,9 +30,10 @@ export default function ReportIncidentPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
+  const [zones, setZones] = useState([]);
   const [form, setForm] = useState({
     event: '', type: 'medical', priority: 'medium',
-    title: '', description: '', location: '', zoneName: '',
+    title: '', description: '', location: '', zoneName: '', zone: '',
   });
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -40,6 +41,16 @@ export default function ReportIncidentPage() {
   useEffect(() => {
     api.get('/events').then(res => setEvents(res.data.data)).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (form.event) {
+      api.get(`/zones?eventId=${form.event}`)
+        .then(res => setZones(res.data.data || []))
+        .catch(() => setZones([]));
+    } else {
+      setZones([]);
+    }
+  }, [form.event]);
 
   const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
 
@@ -87,8 +98,12 @@ export default function ReportIncidentPage() {
           : 'Incident saved locally. It will be synced when you reconnect.'}
       </div>
       <div className="flex gap-3 mt-6">
-        <button className="btn btn-secondary" onClick={() => setSubmitted(false)}>Report Another</button>
-        <button className="btn btn-primary" onClick={() => navigate('/events')}>Back to Events</button>
+        <button className="btn btn-primary" onClick={() => navigate('/my-reports')}>
+          Track in My Reports →
+        </button>
+        <button className="btn btn-secondary" onClick={() => setSubmitted(false)}>
+          Report Another
+        </button>
       </div>
     </div>
   );
@@ -122,8 +137,28 @@ export default function ReportIncidentPage() {
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="incident-zone">Zone</label>
-                <input id="incident-zone" name="zoneName" className="form-control"
-                  placeholder="e.g. Zone A" value={form.zoneName} onChange={handleChange} />
+                {zones.length > 0 ? (
+                  <select
+                    id="incident-zone"
+                    name="zone"
+                    className="form-control form-control-select"
+                    value={form.zone}
+                    onChange={(e) => {
+                      const selected = zones.find(z => z._id === e.target.value);
+                      setForm(prev => ({ ...prev, zone: e.target.value, zoneName: selected?.name || '' }));
+                    }}
+                  >
+                    <option value="">-- Select Venue Zone --</option>
+                    {zones.map(z => (
+                      <option key={z._id} value={z._id}>
+                        {z.name} ({z.status})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input id="incident-zone" name="zoneName" className="form-control"
+                    placeholder="e.g. Zone A" value={form.zoneName} onChange={handleChange} />
+                )}
               </div>
             </div>
           </div>

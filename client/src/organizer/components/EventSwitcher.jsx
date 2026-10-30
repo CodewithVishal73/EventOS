@@ -1,0 +1,80 @@
+import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import api from '../../lib/api';
+
+export default function EventSwitcher({ currentEventId = '' }) {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const params = useParams();
+
+  const activeId = currentEventId || params.id || '';
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchEvents = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get('/organizer/events');
+        if (mounted && res.data.success) {
+          setEvents(res.data.data);
+        }
+      } catch {
+        // Silently fail if cannot load switcher
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    fetchEvents();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (events.length === 0) return null;
+
+  return (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+      <label htmlFor="event-switcher-select" className="sr-only" style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 }}>
+        Switch Event
+      </label>
+      <select
+        id="event-switcher-select"
+        value={activeId}
+        disabled={loading}
+        onChange={(e) => {
+          const val = e.target.value;
+          if (val === 'all') {
+            navigate('/organizer/dashboard');
+          } else if (val === 'new') {
+            navigate('/organizer/events/new');
+          } else if (val) {
+            navigate(`/organizer/events/${val}`);
+          }
+        }}
+        style={{
+          padding: '4px 8px',
+          borderRadius: '6px',
+          border: '1px solid #cbd5e1',
+          background: '#ffffff',
+          color: '#0f172a',
+          fontSize: '0.8rem',
+          fontWeight: 600,
+          cursor: 'pointer',
+          maxWidth: '220px',
+        }}
+      >
+        <option value="all">📂 All Events</option>
+        <optgroup label="Switch Workspace">
+          {events.map((ev) => (
+            <option key={ev._id} value={ev._id}>
+              {ev.name} ({ev.status})
+            </option>
+          ))}
+        </optgroup>
+        <option value="new">➕ Create New Event...</option>
+      </select>
+    </div>
+  );
+}
+

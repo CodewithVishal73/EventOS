@@ -5,5 +5,5 @@ import { protect, authorize } from '../middleware/auth.middleware.js';
 const router = Router();
 router.post('/ticket', protect, generateTicketQR);
 router.post('/update', protect, authorize('organizer', 'admin'), generateUpdateQR);
-router.post('/validate', validateQR);
+router.post('/validate', protect, validateQR);
 export default router;

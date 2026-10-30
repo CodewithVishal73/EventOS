@@ -1,16 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useSocket } from '../context/SocketContext';
-
-const ROLE_COLORS = {
-  admin: '#ec4899',
-  organizer: '#6366f1',
-  volunteer: '#10b981',
-  attendee: '#9d9ab4',
-};
+import SyncStatus from './SyncStatus';
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, organizerUser, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -24,38 +17,67 @@ export default function Navbar() {
         <Link to="/" className="navbar-logo">
           <span className="navbar-logo-badge">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2"/>
-              <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb"/>
+              <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
+              <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb" />
             </svg>
           </span>
-          <span className="navbar-logo-text">Event<span className="navbar-logo-accent">OS</span></span>
+          <span className="navbar-logo-text">
+            Event<span className="navbar-logo-accent">OS</span>
+          </span>
         </Link>
 
         <nav className="navbar-links">
-          <Link to="/events" className="navbar-link">Discover</Link>
-          <Link to="/schedule" className="navbar-link">Schedule</Link>
-          {user?.role === 'organizer' || user?.role === 'admin' ? (
-            <Link to="/dashboard" className="navbar-link">Command Center</Link>
-          ) : null}
-          {user?.role === 'volunteer' || user?.role === 'organizer' || user?.role === 'admin' ? (
-            <Link to="/assignments" className="navbar-link">Assignments</Link>
-          ) : null}
-          <Link to="/scan" className="navbar-link">Gate Scanner</Link>
+          <Link to="/events" className="navbar-link">
+            Discover
+          </Link>
+          {user && (
+            <>
+              <Link to="/my-tickets" className="navbar-link">
+                My Passes
+              </Link>
+              <Link to="/my-reports" className="navbar-link">
+                My Reports
+              </Link>
+              <Link to="/profile" className="navbar-link">
+                Profile
+              </Link>
+              <Link to="/volunteer" className="navbar-link" style={{ color: '#059669', fontWeight: 600 }}>
+                🤝 Volunteer Tools
+              </Link>
+            </>
+          )}
+          {(organizerUser || user?.role === 'organizer' || user?.role === 'admin') && (
+            <Link to="/organizer/dashboard" className="navbar-link" style={{ color: '#4f46e5', fontWeight: 700 }}>
+              ⚡ Ops Portal ↗
+            </Link>
+          )}
         </nav>
 
-        <div className="navbar-right">
+        <div className="navbar-right flex items-center gap-3">
+          <SyncStatus />
           {user ? (
             <div className="navbar-user">
+              {user.college && (
+                <span className="navbar-college-pill" title={`Affiliated with ${user.college.name}`}>
+                  🏛️ {user.college.name}
+                </span>
+              )}
               <span className="navbar-role-pill">
-                <span className="navbar-role-dot" style={{ background: ROLE_COLORS[user.role] || '#94a3b8' }} />
+                <span className="navbar-role-dot" style={{ background: '#2563eb' }} />
                 <span className="navbar-username">{user.name.split(' ')[0]}</span>
               </span>
-              <button className="btn btn-secondary btn-sm" onClick={handleLogout}>Sign Out</button>
+              <button className="btn btn-secondary btn-sm" onClick={handleLogout}>
+                Sign Out
+              </button>
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <Link to="/login" className="navbar-login-link">Login</Link>
-              <Link to="/register" className="btn btn-primary btn-sm">Get Started</Link>
+              <Link to="/login" className="navbar-login-link">
+                Login
+              </Link>
+              <Link to="/register" className="btn btn-primary btn-sm">
+                Get Started
+              </Link>
             </div>
           )}
         </div>
@@ -135,6 +157,18 @@ export default function Navbar() {
           align-items: center;
           gap: var(--sp-3);
         }
+        .navbar-college-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          color: #1d4ed8;
+          font-size: 0.75rem;
+          font-weight: 700;
+          padding: 3px 10px;
+          border-radius: var(--radius-full);
+        }
         .navbar-role-pill {
           display: inline-flex;
           align-items: center;
@@ -154,6 +188,7 @@ export default function Navbar() {
         }
         @media (max-width: 640px) {
           .navbar-links { display: none; }
+          .navbar-college-pill { display: none; }
         }
       `}</style>
     </header>

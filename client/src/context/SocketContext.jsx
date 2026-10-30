@@ -1,40 +1,95 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
+import { useAuth } from './AuthContext';
 
 const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
+  const { user, organizerUser } = useAuth();
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
+  const socketRef = useRef(null);
 
-  const connect = useCallback((token) => {
-    const s = io('/', {
-      auth: { token },
-      autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 2000,
-    });
-    s.on('connect', () => setConnected(true));
-    s.on('disconnect', () => setConnected(false));
-    setSocket(s);
-    return () => s.disconnect();
-  }, []);
+  const activeUser = organizerUser || user;
+
+  useEffect(() => {
+    // Prefer organizer token if in organizer context, else attendee token
+    const token =
+      localStorage.getItem('eventos_organizer_token') ||
+      localStorage.getItem('eventos_token');
+
+    if (activeUser && token) {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+
+      const s = io('/', {
+        auth: { token },
+        autoConnect: true,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 2000,
+        transports: ['websocket', 'polling'],
+      });
+
+      s.on('connect', () => setConnected(true));
+      s.on('disconnect', () => setConnected(false));
+      s.on('connect_error', (err) => {
+        console.warn('[Socket] connect_error:', err.message);
+      });
+
+      socketRef.current = s;
+      setSocket(s);
+    } else {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      setSocket(null);
+      setConnected(false);
+    }
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, [activeUser?._id]);
 
   const joinEvent = useCallback((eventId) => {
-    socket?.emit('join:event', eventId);
-  }, [socket]);
+    socketRef.current?.emit('join:event', eventId);
+  }, []);
 
   const leaveEvent = useCallback((eventId) => {
-    socket?.emit('leave:event', eventId);
-  }, [socket]);
+    socketRef.current?.emit('leave:event', eventId);
+  }, []);
+
+  const joinOps = useCallback((eventId) => {
+    socketRef.current?.emit('join:event:ops', eventId);
+  }, []);
+
+  const leaveOps = useCallback((eventId) => {
+    socketRef.current?.emit('leave:event:ops', eventId);
+  }, []);
 
   const sendAnnouncement = useCallback((eventId, message, type) => {
-    socket?.emit('announcement', { eventId, message, type });
-  }, [socket]);
+    socketRef.current?.emit('announcement', { eventId, message, type });
+  }, []);
 
   return (
-    <SocketContext.Provider value={{ socket, connected, connect, joinEvent, leaveEvent, sendAnnouncement }}>
+    <SocketContext.Provider
+      value={{
+        socket,
+        connected,
+        joinEvent,
+        leaveEvent,
+        joinOps,
+        leaveOps,
+        sendAnnouncement,
+      }}
+    >
       {children}
     </SocketContext.Provider>
   );

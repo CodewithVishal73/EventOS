@@ -7,33 +7,36 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'attendee', phone: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState(null);
 
-  const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (form.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
     setLoading(true);
     try {
-      const user = await register(form);
-      toast.success('Account Created!', `Welcome to EventOS, ${user.name}!`);
-      navigate('/events');
+      await register({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        phone: form.phone || undefined,
+      });
+      toast.success('Account Created!', 'Please verify your email address.');
+      setRegisteredEmail(form.email);
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }
   };
-
-  const ROLES = [
-    { value: 'attendee', label: '🎟️ Attendee', desc: 'Browse passes & stay informed' },
-    { value: 'volunteer', label: '🦺 Volunteer', desc: 'Gate scanner & incident response' },
-    { value: 'organizer', label: '🎯 Organizer', desc: 'Create fests & monitor command center' },
-  ];
 
   return (
     <div className="el-auth-page animate-fade-in">
@@ -44,117 +47,129 @@ export default function RegisterPage() {
             <Link to="/" className="el-auth-logo">
               <span className="el-auth-logo-badge">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2"/>
-                  <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb"/>
+                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
+                  <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb" />
                 </svg>
               </span>
-              <span>Event<span className="el-auth-logo-accent">OS</span></span>
+              <span>
+                Event<span className="el-auth-logo-accent">OS</span>
+              </span>
             </Link>
 
-            <h1 className="el-auth-title">Create your account</h1>
-            <p className="el-auth-subtitle">Join the college fest operations network</p>
-
-            {error && (
-              <div className="el-auth-error">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="el-auth-form">
-              <div className="form-group">
-                <label className="form-label" htmlFor="reg-name">Full Name</label>
-                <input
-                  id="reg-name"
-                  name="name"
-                  type="text"
-                  className="form-control"
-                  placeholder="Aanya Sharma"
-                  value={form.name}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="reg-email">College / Personal Email</label>
-                <input
-                  id="reg-email"
-                  name="email"
-                  type="email"
-                  className="form-control"
-                  placeholder="aanya@college.edu"
-                  value={form.email}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="reg-phone">Phone Number (optional)</label>
-                <input
-                  id="reg-phone"
-                  name="phone"
-                  type="tel"
-                  className="form-control"
-                  placeholder="+91 98765 43210"
-                  value={form.phone}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="reg-password">Password</label>
-                <input
-                  id="reg-password"
-                  name="password"
-                  type="password"
-                  className="form-control"
-                  placeholder="Min. 6 characters"
-                  value={form.password}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Platform Role</label>
-                <div className="el-role-picker">
-                  {ROLES.map(r => (
-                    <label
-                      key={r.value}
-                      className={`el-role-option ${form.role === r.value ? 'selected' : ''}`}
-                    >
-                      <input
-                        type="radio"
-                        name="role"
-                        value={r.value}
-                        checked={form.role === r.value}
-                        onChange={handleChange}
-                        hidden
-                      />
-                      <div className="el-role-label">{r.label}</div>
-                      <div className="el-role-desc">{r.desc}</div>
-                    </label>
-                  ))}
+            {registeredEmail ? (
+              <div className="animate-scale-in" style={{ textAlign: 'center', padding: '1.5rem 0' }}>
+                <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>📬</div>
+                <h1 className="el-auth-title" style={{ fontSize: '1.6rem' }}>Check your inbox</h1>
+                <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.95rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+                  We’ve sent a verification link to <strong>{registeredEmail}</strong>.<br />
+                  Click the link in the email to verify your address and automatically affiliate with your college.
+                </p>
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px 16px', fontSize: '0.85rem', color: '#475569', marginBottom: '1.5rem', textAlign: 'left' }}>
+                  💡 <strong>Development mode notice:</strong> If you are running locally without SMTP configured, the verification link was printed directly to the server terminal.
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <button className="btn btn-primary btn-full" onClick={() => navigate('/events')}>
+                    Browse Public Events →
+                  </button>
+                  <Link to="/login" className="btn btn-secondary btn-full">
+                    Proceed to Login
+                  </Link>
                 </div>
               </div>
+            ) : (
+              <>
+                <h1 className="el-auth-title">Create your account</h1>
+                <p className="el-auth-subtitle">Join student fests, hackathons, and campus conferences</p>
 
-              <button
-                id="register-submit"
-                type="submit"
-                className="btn btn-primary btn-full el-auth-submit-btn"
-                disabled={loading}
-              >
-                {loading ? <><span className="spinner" /> Creating account...</> : 'Create Free Account'}
-              </button>
-            </form>
+                {error && (
+                  <div className="el-auth-error">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    <span>{error}</span>
+                  </div>
+                )}
 
-            <div className="el-auth-footer">
-              Already have an account? <Link to="/login" className="el-auth-link">Sign in</Link>
-            </div>
+                <form onSubmit={handleSubmit} className="el-auth-form">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="reg-name">Full Name</label>
+                    <input
+                      id="reg-name"
+                      name="name"
+                      type="text"
+                      className="form-control"
+                      placeholder="Aanya Sharma"
+                      value={form.name}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="reg-email">Email Address</label>
+                    <input
+                      id="reg-email"
+                      name="email"
+                      type="email"
+                      className="form-control"
+                      placeholder="student@college.edu"
+                      value={form.email}
+                      onChange={handleChange}
+                      required
+                    />
+                    <small style={{ display: 'block', marginTop: '6px', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
+                      💡 <strong>Affiliation Tip:</strong> Use your college domain (e.g. <code>@a.edu.example</code>) to automatically access restricted college fests once verified. Personal emails (Gmail, etc.) access public events only.
+                    </small>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="reg-phone">Phone Number (optional)</label>
+                    <input
+                      id="reg-phone"
+                      name="phone"
+                      type="tel"
+                      className="form-control"
+                      placeholder="+91 98765 43210"
+                      value={form.phone}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="reg-password">Password (min 8 characters)</label>
+                    <input
+                      id="reg-password"
+                      name="password"
+                      type="password"
+                      className="form-control"
+                      placeholder="••••••••"
+                      value={form.password}
+                      onChange={handleChange}
+                      required
+                      minLength={8}
+                    />
+                  </div>
+
+                  <button
+                    id="register-submit"
+                    type="submit"
+                    className="btn btn-primary btn-full el-auth-submit-btn"
+                    disabled={loading}
+                  >
+                    {loading ? <><span className="spinner" /> Creating account...</> : 'Create Attendee Account'}
+                  </button>
+                </form>
+
+                <div className="el-auth-footer">
+                  Already have an account? <Link to="/login" className="el-auth-link">Sign in</Link>
+                  <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    Are you an event organizer? <Link to="/organizer/login" className="el-auth-link">Organizer Portal →</Link>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -164,7 +179,7 @@ export default function RegisterPage() {
           <div className="el-auth-quote-card">
             <div className="el-quote-mark">“</div>
             <p className="el-quote-text">
-              We eliminated 400-person entry queues and paper spreadsheets within 10 minutes of deploying EventOS across 6 gates.
+              We eliminated 400-person entry queues and paper spreadsheets within 10 minutes of deploying EventOS across 6 campus gates.
             </p>
             <div className="el-quote-author">
               <div className="el-author-name">Kavya Krishnan</div>
@@ -194,8 +209,6 @@ export default function RegisterPage() {
             display: none !important;
           }
         }
-
-        /* Left Column */
         .el-auth-form-column {
           display: flex;
           align-items: center;
@@ -235,7 +248,6 @@ export default function RegisterPage() {
           color: #64748b;
           margin-bottom: 2rem;
         }
-
         .el-auth-error {
           display: flex;
           align-items: center;
@@ -248,40 +260,6 @@ export default function RegisterPage() {
           font-size: 0.85rem;
           margin-bottom: 1.5rem;
         }
-
-        .el-role-picker {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-        .el-role-option {
-          background: #ffffff;
-          border: 1.5px solid #e2e8f0;
-          border-radius: var(--radius-md);
-          padding: 10px 14px;
-          cursor: pointer;
-          transition: all var(--transition-fast);
-        }
-        .el-role-option:hover {
-          border-color: #cbd5e1;
-          background: #f8fafc;
-        }
-        .el-role-option.selected {
-          border-color: #2563eb;
-          background: #eff6ff;
-          box-shadow: 0 0 0 1px #2563eb;
-        }
-        .el-role-label {
-          font-weight: 700;
-          font-size: 0.875rem;
-          color: #0f172a;
-        }
-        .el-role-desc {
-          font-size: 0.75rem;
-          color: #64748b;
-          margin-top: 2px;
-        }
-
         .el-auth-submit-btn {
           margin-top: 1rem;
           padding: 0.85rem;
@@ -289,7 +267,6 @@ export default function RegisterPage() {
           font-weight: 700;
           border-radius: var(--radius-md);
         }
-
         .el-auth-footer {
           text-align: center;
           font-size: 0.9rem;
@@ -301,8 +278,6 @@ export default function RegisterPage() {
           font-weight: 600;
         }
         .el-auth-link:hover { text-decoration: underline; }
-
-        /* Right Banner Column */
         .el-auth-banner-column {
           position: relative;
           background: linear-gradient(135deg, #2563eb 0%, #4f46e5 45%, #9333ea 100%);

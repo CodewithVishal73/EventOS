@@ -1,0 +1,68 @@
+services:
+  # Local MongoDB Service
+  mongodb:
+    image: mongo:7.0-jammy
+    container_name: eventos-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: dev_admin
+      MONGO_INITDB_ROOT_PASSWORD: dev_password_fake_credentials_only
+      MONGO_INITDB_DATABASE: eventos
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # EventOS Backend API & WebSocket Server
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: eventos-server
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      NODE_ENV: development
+      MONGODB_URI: mongodb://dev_admin:dev_password_fake_credentials_only@mongodb:27017/eventos?authSource=admin
+      JWT_SECRET: dev_super_secret_jwt_key_at_least_32_chars_long_local_only
+      JWT_EXPIRES_IN: 7d
+      CLIENT_URL: http://localhost:5173
+      # Clearly fake dev SMTP credentials
+      SMTP_HOST: mailhog.local
+      SMTP_PORT: 1025
+      SMTP_USER: dev_smtp_user
+      SMTP_PASS: dev_smtp_fake_password
+      MAIL_FROM: "EventOS Dev <no-reply@eventos.example>"
+      APP_BASE_URL: http://localhost:5173
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - server-storage:/app/storage
+
+  # EventOS Frontend Client (Vite React PWA)
+  client:
+    image: node:22-alpine
+    container_name: eventos-client
+    working_dir: /app
+    volumes:
+      - ./client:/app
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:5000
+    command: sh -c "npm install && npm run dev -- --host"
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:
+  server-storage:
+

@@ -9,8 +9,8 @@ import QRCode from 'qrcode';
 
 export default function OrganizerDashboard() {
   const { user } = useAuth();
-  const { toast } = useToast();
-  const socket = useSocket();
+  const toast = useToast();
+  const { socket } = useSocket();
 
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
@@ -45,7 +45,7 @@ export default function OrganizerDashboard() {
 
   const fetchEvents = async () => {
     try {
-      const res = await api.get('/events');
+      const res = await api.get('/organizer/events');
       if (res.data.success && res.data.data.length > 0) {
         setEvents(res.data.data);
         setSelectedEventId(res.data.data[0]._id);
@@ -167,8 +167,8 @@ export default function OrganizerDashboard() {
   // Metrics computation
   const totalIncidents = incidents.length;
   const pendingIncidents = incidents.filter(i => i.status === 'reported').length;
-  const inProgressIncidents = incidents.filter(i => i.status === 'in_progress' || i.status === 'assigned').length;
-  const resolvedIncidents = incidents.filter(i => i.status === 'resolved' || i.status === 'closed').length;
+  const inProgressIncidents = incidents.filter(i => ['assigned','accepted','on-the-way','arrived'].includes(i.status)).length;
+  const resolvedIncidents = incidents.filter(i => i.status === 'resolved').length;
   const activeVolunteersCount = volunteers.filter(v => v.availability === 'available').length;
 
   const filteredIncidents = incidents.filter(inc => {
@@ -253,7 +253,7 @@ export default function OrganizerDashboard() {
           <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '0.25rem', color: '#ef4444' }}>{pendingIncidents}</div>
         </div>
         <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #f59e0b' }}>
-          <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b' }}>In Progress</div>
+          <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b' }}>Active (Assigned?Arrived)</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '0.25rem', color: '#f59e0b' }}>{inProgressIncidents}</div>
         </div>
         <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #10b981' }}>
@@ -282,7 +282,7 @@ export default function OrganizerDashboard() {
                 <option value="all">Status: All</option>
                 <option value="reported">Reported</option>
                 <option value="assigned">Assigned</option>
-                <option value="in_progress">In Progress</option>
+                <option value="accepted">Accepted</option>{"\n"}                <option value="on-the-way">On The Way</option>{"\n"}                <option value="arrived">Arrived</option>
                 <option value="resolved">Resolved</option>
               </select>
               <select
@@ -324,9 +324,11 @@ export default function OrganizerDashboard() {
                 const statusColors = {
                   reported: '#ef4444',
                   assigned: '#3b82f6',
-                  in_progress: '#f59e0b',
+                  accepted: '#f59e0b',
+                  'on-the-way': '#f97316',
+                  arrived: '#e76f51',
                   resolved: '#10b981',
-                  closed: '#6b7280'
+                  cancelled: '#6b7280'
                 };
 
                 return (
