@@ -1,4 +1,4 @@
-# EventOS — Offline-First College Event Management Platform
+# EventOS — Centralized Event Management Platform
 
 EventOS is an offline-first event management and operations platform designed for universities, campus festivals, hackathons, and technical conferences. It provides a dual-portal architecture that separates public student discovery from authenticated organizer operations, backed by cryptographic offline event packs, a real-time incident dispatch command center, and an immutable audit trail.
 
