@@ -52,6 +52,7 @@ export const register = async (req, res) => {
       message: 'Registration successful. Please check your email to verify your college affiliation.',
       token: generateToken(user, 'attendee'),
       user,
+      ...(process.env.NODE_ENV !== 'production' ? { devVerificationToken: rawToken } : {}),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

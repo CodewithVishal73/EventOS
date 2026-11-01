@@ -100,7 +100,7 @@ export default function EventDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [id, isOnline, user]);
+  }, [id, isOnline, user?._id]);
 
   const handleRegisterClick = () => {
     if (!user) return;

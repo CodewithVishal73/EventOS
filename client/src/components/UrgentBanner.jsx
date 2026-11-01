@@ -3,6 +3,9 @@ import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
+let lastUrgentFetchTime = 0;
+const URGENT_FETCH_COOLDOWN = 15000;
+
 export default function UrgentBanner() {
   const { user } = useAuth();
   const socket = useSocket();
@@ -17,6 +20,12 @@ export default function UrgentBanner() {
     // Check for any unacknowledged urgent notification
     let mounted = true;
     const fetchLatestUrgent = async () => {
+      const now = Date.now();
+      const storedTime = Number(sessionStorage.getItem('eventos_last_urgent_check') || 0);
+      if (now - lastUrgentFetchTime < URGENT_FETCH_COOLDOWN || now - storedTime < URGENT_FETCH_COOLDOWN) return;
+      lastUrgentFetchTime = now;
+      sessionStorage.setItem('eventos_last_urgent_check', String(now));
+
       try {
         const res = await api.get('/me/notifications?unreadOnly=true&limit=10');
         if (mounted && res.data?.data) {
@@ -50,7 +59,7 @@ export default function UrgentBanner() {
     return () => {
       mounted = false;
     };
-  }, [user, socket]);
+  }, [user?._id, socket]);
 
   if (!urgentNotification) return null;
 

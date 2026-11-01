@@ -11,20 +11,11 @@ export default function OrganizerLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [isUnlocked, setIsUnlocked] = useState(false);
 
-  // Keep fields clean on mount and force-clear any aggressive password manager autofill
+  // Keep fields clean on mount and prevent aggressive browser autofill
   useEffect(() => {
     setForm({ email: '', password: '' });
-    const timer = setTimeout(() => {
-      setIsUnlocked(true);
-    }, 250);
-    return () => clearTimeout(timer);
   }, []);
-
-  const unlockInputs = () => {
-    if (!isUnlocked) setIsUnlocked(true);
-  };
 
   const handleChange = (e) => {
     const field = e.target.dataset.field || e.target.name;
@@ -81,6 +72,10 @@ export default function OrganizerLoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="el-auth-form" autoComplete="off">
+              {/* Autofill traps to prevent browser credential managers from pre-filling fields automatically */}
+              <input type="text" name="prevent_autofill_user" tabIndex={-1} aria-hidden="true" autoComplete="off" style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }} />
+              <input type="password" name="prevent_autofill_pwd" tabIndex={-1} aria-hidden="true" autoComplete="new-password" style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }} />
+
               <div className="form-group">
                 <label className="form-label" htmlFor="org-email">Organizer / Admin Email</label>
                 <input
@@ -92,10 +87,7 @@ export default function OrganizerLoginPage() {
                   placeholder="organizer@institution.edu"
                   value={form.email}
                   onChange={handleChange}
-                  onFocus={unlockInputs}
-                  onClick={unlockInputs}
-                  readOnly={!isUnlocked}
-                  autoComplete="one-time-code"
+                  autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck="false"
@@ -125,10 +117,7 @@ export default function OrganizerLoginPage() {
                     placeholder="••••••••"
                     value={form.password}
                     onChange={handleChange}
-                    onFocus={unlockInputs}
-                    onClick={unlockInputs}
-                    readOnly={!isUnlocked}
-                    autoComplete="one-time-code"
+                    autoComplete="new-password"
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck="false"

@@ -132,6 +132,7 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
 
   // Loading & Diagnostics State
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [diagnostics, setDiagnostics] = useState(null);
   const [validating, setValidating] = useState(false);
   const [activeSidebarTab, setActiveSidebarTab] = useState('places'); // 'places' | 'graph' | 'route_tester' | 'diagnostics' | 'overlays'
@@ -966,6 +967,19 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
 
   if (loading) {
     return <SkeletonLoader count={4} type="row" />;
+  }
+
+  if (loadError) {
+    return (
+      <div style={{ padding: '2rem', textAlign: 'center', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+        <p style={{ color: '#dc2626', fontWeight: 600, marginBottom: '1rem' }}>
+          Unable to load map configuration and entities.
+        </p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadMapData}>
+          🔄 Retry Loading Map
+        </button>
+      </div>
+    );
   }
 
   return (

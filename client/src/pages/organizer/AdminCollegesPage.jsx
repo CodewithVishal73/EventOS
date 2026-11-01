@@ -92,8 +92,8 @@ export default function AdminCollegesPage() {
 
       if (res.data.success) {
         toast.success('College Created!', `${res.data.college.name} is now active.`);
+        setColleges((prev) => [res.data.college, ...prev]);
         setCollegeForm({ name: '', slug: '', emailDomains: '', allowSubdomains: false });
-        loadData();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create college');
@@ -120,7 +120,11 @@ export default function AdminCollegesPage() {
       if (res.data.success) {
         toast.success('Invite Sent!', `Organizer invitation dispatched to ${inviteForm.email}`);
         setInviteForm((prev) => ({ ...prev, email: '' }));
-        loadData();
+        if (res.data.invite) {
+          setInvites((prev) => [res.data.invite, ...prev]);
+        } else {
+          loadData();
+        }
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send invite');

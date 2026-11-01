@@ -3,6 +3,10 @@ import api from '../lib/api';
 
 const AuthContext = createContext(null);
 
+let lastAuthMeTime = 0;
+let lastOrgMeTime = 0;
+const AUTH_VALIDATION_COOLDOWN = 10000;
+
 export function AuthProvider({ children }) {
   // Attendee state
   const [user, setUser] = useState(() => {
@@ -31,7 +35,13 @@ export function AuthProvider({ children }) {
 
     const promises = [];
 
-    if (attendeeToken) {
+    const now = Date.now();
+    const storedAuthTime = Number(sessionStorage.getItem('eventos_last_auth_check') || 0);
+    const storedOrgTime = Number(sessionStorage.getItem('eventos_last_org_check') || 0);
+
+    if (attendeeToken && (now - lastAuthMeTime > AUTH_VALIDATION_COOLDOWN) && (now - storedAuthTime > AUTH_VALIDATION_COOLDOWN)) {
+      lastAuthMeTime = now;
+      sessionStorage.setItem('eventos_last_auth_check', String(now));
       promises.push(
         api
           .get('/auth/me')
@@ -47,7 +57,9 @@ export function AuthProvider({ children }) {
       );
     }
 
-    if (orgToken) {
+    if (orgToken && (now - lastOrgMeTime > AUTH_VALIDATION_COOLDOWN) && (now - storedOrgTime > AUTH_VALIDATION_COOLDOWN)) {
+      lastOrgMeTime = now;
+      sessionStorage.setItem('eventos_last_org_check', String(now));
       promises.push(
         api
           .get('/organizer/auth/me')

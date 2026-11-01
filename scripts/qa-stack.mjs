@@ -180,7 +180,7 @@ async function startQaStack() {
     ['vite', 'preview', '--port', String(QA_CLIENT_PORT), '--host', '127.0.0.1'],
     {
       cwd: path.join(ROOT, 'client'),
-      env: { ...process.env },
+      env: { ...process.env, VITE_API_TARGET: `http://localhost:${QA_SERVER_PORT}` },
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: true,
     }

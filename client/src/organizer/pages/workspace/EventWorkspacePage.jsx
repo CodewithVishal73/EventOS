@@ -24,15 +24,22 @@ import TabOperations from './TabOperations';
 import TabAnalytics from './TabAnalytics';
 import TabAudit from './TabAudit';
 
+const workspaceEventCache = new Map();
+const CACHE_TTL_MS = 15000;
+
+export const clearWorkspaceCache = () => {
+  workspaceEventCache.clear();
+};
+
 export default function EventWorkspacePage() {
   const { id: eventId, tab } = useParams();
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
 
-  const [event, setEvent] = useState(null);
-  const [userRole, setUserRole] = useState('');
-  const [permissions, setPermissions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [event, setEvent] = useState(() => workspaceEventCache.get(eventId)?.event || null);
+  const [userRole, setUserRole] = useState(() => workspaceEventCache.get(eventId)?.userRole || '');
+  const [permissions, setPermissions] = useState(() => workspaceEventCache.get(eventId)?.permissions || []);
+  const [loading, setLoading] = useState(() => !workspaceEventCache.has(eventId));
   const [errorStatus, setErrorStatus] = useState(null); // 404 | 403 | 500
 
   const [activeTab, setActiveTab] = useState(tab || 'overview');
@@ -45,14 +52,32 @@ export default function EventWorkspacePage() {
 
   const fetchEventData = useCallback(async (isInitial = false) => {
     if (!eventId) return;
-    if (isInitial) setLoading(true);
+
+    const cached = workspaceEventCache.get(eventId);
+    if (isInitial && cached && Date.now() - cached.time < CACHE_TTL_MS) {
+      setEvent(cached.event);
+      setUserRole(cached.userRole);
+      setPermissions(cached.permissions);
+      setLoading(false);
+      return;
+    }
+
+    if (isInitial && !cached) setLoading(true);
     setErrorStatus(null);
     try {
       const res = await api.get(`/organizer/events/${eventId}`);
       if (res.data?.success) {
+        const role = res.data.userRole || (isAdmin ? 'admin' : 'viewer');
+        const perms = res.data.permissions || [];
         setEvent(res.data.data);
-        setUserRole(res.data.userRole || (isAdmin ? 'admin' : 'viewer'));
-        setPermissions(res.data.permissions || []);
+        setUserRole(role);
+        setPermissions(perms);
+        workspaceEventCache.set(eventId, {
+          event: res.data.data,
+          userRole: role,
+          permissions: perms,
+          time: Date.now(),
+        });
       }
     } catch (err) {
       const status = err.response?.status || 500;
