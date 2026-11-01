@@ -21,7 +21,7 @@ describe('QA Stack Safety Guard', () => {
     }).not.toThrow();
 
     expect(() => {
-      assertSafeQaEnvironment({ MONGODB_URI: 'mongodb+srv://admin:pass@cluster0.ajvopga.mongodb.net/eventos' });
+      assertSafeQaEnvironment({ MONGODB_URI: 'mongodb+srv://remote-db.example.internal/eventos' });
     }).toThrow(/SAFETY VIOLATION/);
   });
 });
