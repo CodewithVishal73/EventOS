@@ -5,10 +5,12 @@ import FormField from '../../components/FormField';
 import EmptyState from '../../components/EmptyState';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import MapPicker from '../../components/MapPicker';
+import MapEditor from '../../components/map/MapEditor';
 
-export default function TabVenueZones({ event, permissions = [], userRole = '' }) {
+export default function TabVenueZones({ event, permissions = [], userRole = '', onRefreshEvent }) {
   const toast = useToast();
   const canManage = permissions.includes('zone:manage') || userRole === 'admin';
+  const [activeSubView, setActiveSubView] = useState('map'); // 'map' | 'zones'
 
   const [zones, setZones] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,35 +120,93 @@ export default function TabVenueZones({ event, permissions = [], userRole = '' }
 
   return (
     <div>
+      {/* View Switcher Sub-tabs */}
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1.5rem',
+          gap: '8px',
+          marginBottom: '1.25rem',
+          borderBottom: '1px solid #e2e8f0',
+          paddingBottom: '0.5rem',
           flexWrap: 'wrap',
-          gap: '1rem',
         }}
       >
-        <div>
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
-            Venue & Campus Zones
-          </h2>
-          <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Manage campus areas, crowd control points, and live zone statuses.
-          </p>
-        </div>
-
-        {canManage && (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={openCreateModal}
-          >
-            ➕ Add Zone
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setActiveSubView('map')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            border: 'none',
+            fontSize: '0.88rem',
+            fontWeight: activeSubView === 'map' ? 700 : 500,
+            background: activeSubView === 'map' ? '#2563eb' : '#f1f5f9',
+            color: activeSubView === 'map' ? '#ffffff' : '#475569',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          🗺️ Interactive Campus Map & Walkway Editor
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubView('zones')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            border: 'none',
+            fontSize: '0.88rem',
+            fontWeight: activeSubView === 'zones' ? 700 : 500,
+            background: activeSubView === 'zones' ? '#2563eb' : '#f1f5f9',
+            color: activeSubView === 'zones' ? '#ffffff' : '#475569',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          🛡️ Campus Zones & Crowd Control ({zones.length})
+        </button>
       </div>
+
+      {activeSubView === 'map' && (
+        <MapEditor
+          event={event}
+          permissions={permissions}
+          userRole={userRole}
+          onMapPublished={onRefreshEvent}
+        />
+      )}
+
+      {activeSubView === 'zones' && (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '1.5rem',
+              flexWrap: 'wrap',
+              gap: '1rem',
+            }}
+          >
+            <div>
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
+                Venue & Campus Zones
+              </h2>
+              <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                Manage campus areas, crowd control points, and live zone statuses.
+              </p>
+            </div>
+
+            {canManage && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openCreateModal}
+              >
+                ➕ Add Zone
+              </button>
+            )}
+          </div>
 
       {/* Main Venue Display Card */}
       <div
@@ -452,6 +512,8 @@ export default function TabVenueZones({ event, permissions = [], userRole = '' }
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

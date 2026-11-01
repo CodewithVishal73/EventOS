@@ -10,17 +10,9 @@ import os from 'os';
 let mongod = null;
 
 export async function startDb() {
+  delete process.env.MONGODB_URI;
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-at-least-32-chars-long!!';
   process.env.NODE_ENV = 'test';
-
-  const testUri = process.env.TEST_MONGODB_URI;
-  if (testUri) {
-    process.env.MONGODB_URI = testUri;
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(testUri);
-    }
-    return;
-  }
 
   const localMongodPath = path.join(
     os.homedir(),

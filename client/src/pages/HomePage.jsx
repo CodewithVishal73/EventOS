@@ -75,12 +75,12 @@ export default function HomePage() {
           <div className="el-hero-left">
             <div className="el-pill-badge">
               <span className={`el-status-dot ${isOnline ? 'online' : 'offline'}`} />
-              <span>The Modern Operating System for College Fests</span>
+              <span>Event Operations & Offline Pass Platform</span>
               <span className="el-pill-sparkle">✨</span>
             </div>
 
             <h1 className="el-hero-heading">
-              Run the Fest.
+              Run the Event.
               <span className="el-hero-highlight"> Not the</span>
               <span className="el-hero-accent"> Spreadsheet.</span>
             </h1>
@@ -96,7 +96,7 @@ export default function HomePage() {
                 <span className="el-bold">0% Platform Fees</span> on free events & campus club meetups
               </div>
               <div className="el-value-checks">
-                <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg> Direct UPI to Bank</span>
+                <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg> Zero Platform Fees</span>
                 <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg> Instant QR Passes</span>
                 <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg> 100% Offline Ready</span>
               </div>
@@ -135,11 +135,11 @@ export default function HomePage() {
             )}
 
             <div className="el-social-proof">
-              <span>⚡ <strong>50+</strong> College Fests</span>
+              <span>⚡ <strong>Deterministic</strong> Offline Packs</span>
               <span className="el-dot-sep">•</span>
-              <span>🎟️ <strong>25,000+</strong> Passes Issued</span>
+              <span>🎟️ <strong>Tamper-Proof</strong> Signed Passes</span>
               <span className="el-dot-sep">•</span>
-              <span>🔒 <strong>100%</strong> Offline Resilient</span>
+              <span>🔒 <strong>Instant</strong> Gate Turnstile</span>
             </div>
           </div>
 
@@ -150,10 +150,10 @@ export default function HomePage() {
               <div className="el-floating-pill el-floating-top">
                 <div className="el-upi-icon">₹</div>
                 <div>
-                  <div className="el-floating-sub">Instant UPI Settlement</div>
-                  <div className="el-floating-val">₹4,85,000 Settled</div>
+                  <div className="el-floating-sub">Live Operations Engine</div>
+                  <div className="el-floating-val">Deterministic Ops</div>
                 </div>
-                <span className="el-bank-badge">Direct to Bank</span>
+                <span className="el-bank-badge">Offline-First</span>
               </div>
 
               {/* Main Dashboard Card */}
@@ -166,7 +166,7 @@ export default function HomePage() {
                     <span className="dot green" />
                   </div>
                   <div className="el-window-title">
-                    📅 SPECTRA 2026 • Annual Campus Fest
+                    📅 Global Tech & Operations Summit 2026
                   </div>
                   <span className="el-header-sync">Instant sync</span>
                 </div>
@@ -179,9 +179,9 @@ export default function HomePage() {
                     <div className="el-mstat-change positive">↗ +18% today</div>
                   </div>
                   <div className="el-mstat">
-                    <div className="el-mstat-label">Direct UPI Settled</div>
-                    <div className="el-mstat-val">₹4.85L</div>
-                    <div className="el-mstat-change success">✓ 100% to Bank</div>
+                    <div className="el-mstat-label">Admitted Attendees</div>
+                    <div className="el-mstat-val">100% Free</div>
+                    <div className="el-mstat-change success">✓ Free Entry</div>
                   </div>
                   <div className="el-mstat">
                     <div className="el-mstat-label">Gate Check-ins</div>
@@ -232,7 +232,7 @@ export default function HomePage() {
                   {/* Right: Floating Digital Pass Preview */}
                   <div className="el-ticket-preview">
                     <div className="el-ticket-top">
-                      <span className="el-ticket-fest">SPECTRA 2026</span>
+                      <span className="el-ticket-fest">TECH SUMMIT</span>
                       <span className="el-ticket-type">ALL-ACCESS PASS</span>
                     </div>
 
@@ -284,7 +284,7 @@ export default function HomePage() {
             <div className="el-pills-list">
               <span className="el-feature-pill">📄 Custom Form Builder</span>
               <span className="el-feature-pill">👥 Team Registrations</span>
-              <span className="el-feature-pill">💳 Direct UPI Payments</span>
+              <span className="el-feature-pill">💳 Free Registrations</span>
               <span className="el-feature-pill">🎟️ Digital QR Passes</span>
               <span className="el-feature-pill">⚡ Fast Gate Scanner</span>
               <span className="el-feature-pill">📊 Live Analytics</span>
@@ -297,7 +297,7 @@ export default function HomePage() {
       {/* The Reality of Manual Fests (Chaos Section) */}
       <section className="el-chaos-section">
         <div className="container">
-          <div className="el-section-eyebrow">THE REALITY OF MANUAL FESTS</div>
+          <div className="el-section-eyebrow">EVENT OPERATIONS CHALLENGES</div>
           <h2 className="el-chaos-title">
             Big ambition. 20 open browser tabs.<br />
             <span className="el-chaos-accent">Total operational chaos.</span>
@@ -325,11 +325,11 @@ export default function HomePage() {
                 </span>
                 <span className="el-chaos-step">02</span>
               </div>
-              <h3 className="el-chaos-card-title">Screenshot Accounting</h3>
+              <h3 className="el-chaos-card-title">Manual Spreadsheet Accounting</h3>
               <p className="el-chaos-card-desc">
-                Attendees sending cropped UPI screenshots and reused UTR reference numbers. Organizers spend days calling the bank instead of setting up the stage.
+                Manual spreadsheets and disconnected forms lead to duplicate entries, data loss, and delays at the venue gate.
               </p>
-              <div className="el-chaos-tag warning">Financial Leakage • Phantom Payments</div>
+              <div className="el-chaos-tag warning">Data Mismatch • Operational Delays</div>
             </div>
 
             <div className="el-chaos-card">
@@ -351,7 +351,7 @@ export default function HomePage() {
           <div className="el-solution-banner">
             <span className="el-solution-sparkle">✨</span>
             <div className="el-solution-text">
-              <strong>EventOS was built to replace this chaos.</strong> One deterministic platform where registration forms, UPI tickets, offline gate check-ins, and emergency dispatch speak the same cryptographic language.
+              <strong>EventOS was built to replace this chaos.</strong> One deterministic platform where registration forms, cryptographic passes, offline gate check-ins, and emergency dispatch speak the same cryptographic language.
             </div>
           </div>
         </div>

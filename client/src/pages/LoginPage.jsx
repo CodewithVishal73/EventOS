@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -11,15 +11,32 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isUnlocked, setIsUnlocked] = useState(false);
 
-  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  // Keep fields clean on mount and force-clear any aggressive password manager autofill
+  useEffect(() => {
+    setForm({ email: '', password: '' });
+    const timer = setTimeout(() => {
+      setIsUnlocked(true);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const unlockInputs = () => {
+    if (!isUnlocked) setIsUnlocked(true);
+  };
+
+  const handleChange = (e) => {
+    const field = e.target.dataset.field || e.target.name;
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const user = await login(form.email, form.password);
+      const user = await login(form.email.trim(), form.password);
       toast.success('Welcome back!', `Logged in as ${user.name}`);
       navigate('/events');
     } catch (err) {
@@ -62,17 +79,28 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="el-auth-form">
+            <form onSubmit={handleSubmit} className="el-auth-form" autoComplete="off">
               <div className="form-group">
-                <label className="form-label" htmlFor="login-email">Email Address</label>
+                <label className="form-label" htmlFor="login-email">Attendee Email Address</label>
                 <input
                   id="login-email"
-                  name="email"
-                  type="email"
+                  name="auth_user_identity"
+                  data-field="email"
+                  type="text"
                   className="form-control"
-                  placeholder="student@college.edu"
+                  placeholder="name@institution.edu"
                   value={form.email}
                   onChange={handleChange}
+                  onFocus={unlockInputs}
+                  onClick={unlockInputs}
+                  readOnly={!isUnlocked}
+                  autoComplete="one-time-code"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck="false"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
                   required
                 />
               </div>
@@ -85,12 +113,27 @@ export default function LoginPage() {
                 <div className="el-password-input-wrapper">
                   <input
                     id="login-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
+                    name="auth_user_secret"
+                    data-field="password"
+                    type="text"
+                    style={{
+                      WebkitTextSecurity: showPassword ? 'none' : 'disc',
+                      textSecurity: showPassword ? 'none' : 'disc',
+                    }}
                     className="form-control"
                     placeholder="••••••••"
                     value={form.password}
                     onChange={handleChange}
+                    onFocus={unlockInputs}
+                    onClick={unlockInputs}
+                    readOnly={!isUnlocked}
+                    autoComplete="one-time-code"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-form-type="other"
                     required
                   />
                   <button
@@ -98,6 +141,7 @@ export default function LoginPage() {
                     className="el-password-toggle"
                     onClick={() => setShowPassword(!showPassword)}
                     tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? '👁️' : '👁️‍🗨️'}
                   </button>
@@ -123,44 +167,6 @@ export default function LoginPage() {
                 </Link>
               </div>
             </div>
-
-            {/* Quick Demo Login Preset Pills - DEV only */}
-            {import.meta.env.DEV && (
-              <div className="el-demo-box">
-                <div className="el-demo-heading">⚡ Demo Attendee One-Click Fill:</div>
-                <div className="el-demo-pills">
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'student@apex.example', password: 'password123' })}
-                  >
-                    🏛️ Apex (Aarav)
-                  </button>
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'student@b.example', password: 'password123' })}
-                  >
-                    🏛️ Beacon (Pooja)
-                  </button>
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'personal@gmail.example', password: 'password123' })}
-                  >
-                    🌐 Personal (Rohan)
-                  </button>
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'organizer@apex.example', password: 'password123' })}
-                    title="Dual-Portal Login with single account"
-                  >
-                    👑 Dual Portal (Organizer)
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -291,40 +297,11 @@ export default function LoginPage() {
           font-weight: 600;
         }
         .el-auth-link:hover { text-decoration: underline; }
-        .el-demo-box {
-          margin-top: 1.5rem;
-          padding: 14px;
-          background: #f8fafc;
-          border: 1px dashed #cbd5e1;
-          border-radius: var(--radius-md);
-        }
-        .el-demo-heading {
-          font-size: 0.75rem;
-          font-weight: 700;
-          color: #475569;
-          margin-bottom: 8px;
-        }
-        .el-demo-pills {
-          display: flex;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
-        .el-demo-btn {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
-          border-radius: var(--radius-full);
-          padding: 4px 12px;
-          font-size: 0.75rem;
-          font-weight: 600;
-          color: #334155;
-          cursor: pointer;
-          transition: all var(--transition-fast);
-        }
-        .el-demo-btn:hover {
-          background: #eff6ff;
-          border-color: #93c5fd;
-          color: #1d4ed8;
-        }
+        
+        
+        
+        
+        
         .el-auth-banner-column {
           position: relative;
           background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 40%, #06b6d4 100%);

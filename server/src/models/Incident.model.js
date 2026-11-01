@@ -31,6 +31,7 @@ const incidentSchema = new mongoose.Schema(
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     zone: { type: mongoose.Schema.Types.ObjectId, ref: 'Zone', default: null },
     zoneName: { type: String, default: '' },
+    place: { type: mongoose.Schema.Types.ObjectId, ref: 'Place', default: null },
     location: { type: String, default: '' },
     coordinates: {
       lat: { type: Number, default: null },

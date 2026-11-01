@@ -5,6 +5,7 @@ import Incident from '../models/Incident.model.js';
 import Zone from '../models/Zone.model.js';
 import Announcement from '../models/Announcement.model.js';
 import PackDownload from '../models/PackDownload.model.js';
+import Notification from '../models/Notification.model.js';
 import { canManageEvent, canViewEvent } from '../services/eventAccess.service.js';
 
 function median(values) {
@@ -246,6 +247,25 @@ export async function getEventAnalytics(req, res) {
     }
     zoneStatusHistory.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
+    // Notification Stats (Prompt 16)
+    const notifAggregation = await Notification.aggregate([
+      { $match: { event: eventObjectId, status: 'sent' } },
+      {
+        $group: {
+          _id: null,
+          totalSent: { $sum: 1 },
+          totalRecipients: { $sum: '$stats.recipients' },
+          totalRead: { $sum: '$stats.read' },
+        },
+      },
+    ]);
+
+    const notifStats = notifAggregation[0] || { totalSent: 0, totalRecipients: 0, totalRead: 0 };
+    const notificationsCount = notifStats.totalSent;
+    const notificationsReadRate = notifStats.totalRecipients > 0
+      ? Math.round((notifStats.totalRead / notifStats.totalRecipients) * 1000) / 10
+      : 0;
+
     res.json({
       success: true,
       data: {
@@ -292,6 +312,12 @@ export async function getEventAnalytics(req, res) {
         },
         packDownloads: {
           total: packDownloadsCount,
+        },
+        notifications: {
+          sent: notificationsCount,
+          totalRecipients: notifStats.totalRecipients,
+          readCount: notifStats.totalRead,
+          readRate: notificationsReadRate,
         },
         zoneStatusHistory,
       },

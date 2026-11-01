@@ -389,7 +389,16 @@ export default function DashboardPage() {
                       Pack v{ev.packVersion || 1}
                     </span>
 
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => navigate(`/organizer/events/${ev._id}/venue`)}
+                        style={{ fontSize: '0.75rem', padding: '4px 8px' }}
+                        title="Open Interactive Campus Map & Walkway Editor"
+                      >
+                        🗺️ Map
+                      </button>
                       <Link
                         to={`/events/${ev._id}`}
                         target="_blank"

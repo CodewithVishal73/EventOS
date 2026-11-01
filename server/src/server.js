@@ -5,12 +5,24 @@
  */
 import mongoose from 'mongoose';
 import { httpServer, connectDB } from './app.js';
+import notificationService from './services/notification.service.js';
 
 const PORT = process.env.PORT || 5000;
 
 let serverInstance;
 
 connectDB().then(() => {
+  // Initialize Web Push and background notification worker
+  try {
+    const pushInit = notificationService.initWebPush();
+    if (!pushInit.enabled) {
+      console.log(`[Push] ${pushInit.reason}`);
+    }
+  } catch (err) {
+    console.error('[Push Init Error]:', err.message);
+  }
+  notificationService.startNotificationWorker(30000);
+
   serverInstance = httpServer.listen(PORT, () => {
     console.log(`\n🚀 EventOS Server running on port ${PORT}`);
     console.log(`📡 WebSocket server ready`);
@@ -21,6 +33,7 @@ connectDB().then(() => {
 // Graceful shutdown
 const gracefulShutdown = async (signal) => {
   console.log(`\nReceived ${signal}. Gracefully shutting down EventOS server...`);
+  notificationService.stopNotificationWorker();
   if (serverInstance) {
     serverInstance.close(async () => {
       console.log('HTTP and WebSocket server stopped accepting connections.');

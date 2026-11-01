@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +17,7 @@ import { verifyCompactQR } from '../lib/verify';
 
 export default function QRScannerPage() {
   const toast = useToast();
+  const navigate = useNavigate();
   const { user, isOrganizer } = useAuth();
   const isOnline = useOnlineStatus();
 
@@ -111,6 +113,16 @@ export default function QRScannerPage() {
 
     try {
       const rawText = text.trim();
+
+      // Check if Place QR "You Are Here" deep link: /events/:id/map?from=:placeId
+      const mapMatch = rawText.match(/\/events\/([^/?#]+)\/map\?from=([^&#]+)/);
+      if (mapMatch) {
+        const targetEventId = mapMatch[1];
+        const fromPlaceId = mapMatch[2];
+        toast.success('📍 You Are Here QR Recognized', 'Setting start point on campus map...');
+        navigate(`/events/${targetEventId}/map?from=${fromPlaceId}`);
+        return;
+      }
 
       // Check if signed compact format: payloadB64.sigB64
       if (rawText.includes('.')) {

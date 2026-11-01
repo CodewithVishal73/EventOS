@@ -502,7 +502,7 @@ export default function EventWizardPage() {
               <option value="hackathon">Hackathon</option>
               <option value="workshop">Hands-on Workshop</option>
               <option value="conference">Academic Conference</option>
-              <option value="exhibition">Exhibition / Project Showcase</option>
+              <option value="exhibition">Exhibition / Product Showcase</option>
               <option value="sports">Sports Tournament</option>
               <option value="other">Other Campus Event</option>
             </FormField>

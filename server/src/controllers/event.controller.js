@@ -14,6 +14,7 @@ import {
 } from '../services/eventAccess.service.js';
 import { ROLE_PERMISSIONS, ALL_PERMISSIONS } from '../config/permissions.js';
 import { recordAudit, computeDiff } from '../services/auditLog.service.js';
+import notificationService from '../services/notification.service.js';
 
 // ── Public / Attendee Endpoints ──────────────────────────────────────────────
 
@@ -359,6 +360,19 @@ export const registerForEvent = async (req, res) => {
         : assignedStatus === 'waitlisted'
         ? 'Added to event waitlist'
         : 'Registration submitted and pending organizer approval';
+
+    if (assignedStatus === 'registered') {
+      notificationService.sendNotification({
+        event,
+        kind: 'registration',
+        title: `Registration Confirmed: ${event.name}`,
+        body: `You are officially registered for ${event.name}! Check your pass and event schedule.`,
+        link: { type: 'schedule' },
+        audience: { type: 'specific-users', userIds: [user._id] },
+        priority: 'normal',
+        source: { type: 'system', id: String(registration._id) },
+      }).catch((e) => console.error('[Registration Notification Error]:', e.message));
+    }
 
     res.status(201).json({
       success: true,

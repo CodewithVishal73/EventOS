@@ -7,13 +7,19 @@ import { SocketProvider } from './context/SocketContext';
 import Layout from './components/Layout';
 import OrganizerLayout from './components/OrganizerLayout';
 import OfflineBanner from './components/OfflineBanner';
+import UrgentBanner from './components/UrgentBanner';
 import ReloadPrompt from './components/ReloadPrompt';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Attendee Core Eager Pages
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
+import OrganizerLoginPage from './pages/organizer/OrganizerLoginPage';
+import OrganizerSignupPage from './pages/organizer/OrganizerSignupPage';
+import DashboardPage from './organizer/pages/DashboardPage';
+import EventWorkspacePage from './organizer/pages/workspace/EventWorkspacePage';
 
 // Attendee Lazy-loaded Pages (Code Splitting)
 const EventsPage = lazy(() => import('./pages/EventsPage'));
@@ -31,17 +37,17 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 
 // Lazy-load heavy map component
 const EventMapPage = lazy(() => import('./pages/EventMapPage'));
+const MyDayPage = lazy(() => import('./pages/attendee/MyDayPage'));
+const NotificationsPage = lazy(() => import('./pages/attendee/NotificationsPage'));
+const NotificationPreferencesPage = lazy(() => import('./pages/attendee/NotificationPreferencesPage'));
+const PrintQrSheetPage = lazy(() => import('./pages/organizer/PrintQrSheetPage'));
 
-// Organizer Pages (Lazy Loaded)
-const OrganizerLoginPage = lazy(() => import('./pages/organizer/OrganizerLoginPage'));
-const OrganizerSignupPage = lazy(() => import('./pages/organizer/OrganizerSignupPage'));
+// Organizer Pages
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const AcceptInvitePage = lazy(() => import('./pages/organizer/AcceptInvitePage'));
 const AdminCollegesPage = lazy(() => import('./pages/organizer/AdminCollegesPage'));
-const DashboardPage = lazy(() => import('./organizer/pages/DashboardPage'));
 const EventWizardPage = lazy(() => import('./organizer/pages/wizard/EventWizardPage'));
-const EventWorkspacePage = lazy(() => import('./organizer/pages/workspace/EventWorkspacePage'));
 const LegacyOrganizerOps = lazy(() => import('./pages/OrganizerDashboard'));
 
 function ProtectedRoute({ children }) {
@@ -68,10 +74,12 @@ function PageFallback() {
 function AppRoutes() {
   return (
     <>
+      <UrgentBanner />
       <OfflineBanner />
       <ReloadPrompt />
-      <Suspense fallback={<PageFallback />}>
-        <Routes>
+      <ErrorBoundary>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
         {/* Attendee Auth */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -89,14 +97,7 @@ function AppRoutes() {
         {/* Organizer Portal (guarded by OrganizerLayout) */}
         <Route path="/organizer" element={<OrganizerLayout />}>
           <Route index element={<Navigate to="/organizer/dashboard" replace />} />
-          <Route
-            path="dashboard"
-            element={
-              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
-                <DashboardPage />
-              </Suspense>
-            }
-          />
+          <Route path="dashboard" element={<DashboardPage />} />
           <Route
             path="events/new"
             element={
@@ -105,22 +106,9 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route
-            path="events/:id"
-            element={
-              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
-                <EventWorkspacePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="events/:id/:tab"
-            element={
-              <Suspense fallback={<div style={{ padding: '2rem', display: 'flex', justifyContent: 'center' }}><div className="spinner spinner-lg" /></div>}>
-                <EventWorkspacePage />
-              </Suspense>
-            }
-          />
+          <Route path="events/:id" element={<EventWorkspacePage />} />
+          <Route path="events/:id/map/qr-sheet" element={<PrintQrSheetPage />} />
+          <Route path="events/:id/:tab" element={<EventWorkspacePage />} />
           <Route
             path="ops"
             element={
@@ -138,6 +126,7 @@ function AppRoutes() {
           <Route path="/events" element={<EventsPage />} />
           <Route path="/events/:id" element={<EventDetailPage />} />
           <Route path="/events/:id/schedule" element={<SchedulePage />} />
+          <Route path="/events/:id/my-day" element={<MyDayPage />} />
           <Route
             path="/events/:id/map"
             element={
@@ -177,6 +166,22 @@ function AppRoutes() {
             element={
               <ProtectedRoute>
                 <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications/preferences"
+            element={
+              <ProtectedRoute>
+                <NotificationPreferencesPage />
               </ProtectedRoute>
             }
           />
@@ -239,6 +244,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      </ErrorBoundary>
     </>
   );
 }

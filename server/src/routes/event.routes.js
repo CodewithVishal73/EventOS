@@ -25,6 +25,7 @@ import {
   askAssistant,
   submitAssistantFeedback,
 } from '../controllers/assistant.controller.js';
+import { getPublicMap, getOverlayImage } from '../controllers/map.controller.js';
 import { protectOrganizer, optionalAuth, protectAttendee } from '../middleware/auth.middleware.js';
 import { validateBody } from '../validators/auth.validator.js';
 import { createEventSchema, updateEventSchema } from '../validators/event.validator.js';
@@ -45,6 +46,8 @@ router.get('/', optionalAuth, getEvents);
 router.get('/:id', optionalAuth, getEvent);
 router.get('/:id/schedule', optionalAuth, getEventSchedule);
 router.get('/:id/pack', optionalAuth, getEventPackExtended);
+router.get('/:id/map', optionalAuth, getPublicMap);
+router.get('/:id/map/overlays/:overlayId/image', optionalAuth, getOverlayImage);
 
 // Content endpoints (public with visibility filter)
 router.get('/:id/sub-events', optionalAuth, getSubEvents);

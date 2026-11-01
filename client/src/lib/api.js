@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({ baseURL: '/api' });
 
-// Attach appropriate JWT token based on route namespace
+// Attach appropriate JWT token based on route namespace (strictly isolated)
 api.interceptors.request.use((config) => {
   const isOrganizerRoute =
     config.url?.startsWith('/organizer') ||
@@ -11,7 +11,7 @@ api.interceptors.request.use((config) => {
     config.url?.startsWith('admin');
 
   const token = isOrganizerRoute
-    ? localStorage.getItem('eventos_organizer_token') || localStorage.getItem('eventos_token')
+    ? localStorage.getItem('eventos_organizer_token')
     : localStorage.getItem('eventos_token');
 
   if (token) {
@@ -32,14 +32,14 @@ api.interceptors.response.use(
         const hadToken = !!localStorage.getItem('eventos_organizer_token');
         localStorage.removeItem('eventos_organizer_token');
         localStorage.removeItem('eventos_organizer_user');
-        if (hadToken) {
+        if (hadToken && (!window.location.pathname || !window.location.pathname.startsWith('/organizer/login'))) {
           window.location.replace('/organizer/login');
         }
       } else {
         const hadToken = !!localStorage.getItem('eventos_token');
         localStorage.removeItem('eventos_token');
         localStorage.removeItem('eventos_user');
-        if (hadToken) {
+        if (hadToken && (!window.location.pathname || window.location.pathname !== '/login')) {
           window.location.replace('/login');
         }
       }

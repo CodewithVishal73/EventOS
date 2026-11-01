@@ -78,7 +78,7 @@ This guide describes how to deploy EventOS in production using modern cloud plat
    ```
 
 ### Step 3: Frontend Client (Vercel / Netlify)
-1. In [Vercel](https://vercel.com) or [Netlify](https://netlify.com), create a new project pointing to the repository.
+1. In [Vercel](https://vercel.com) or [Netlify](https://netlify.com), create a new application pointing to the repository.
 2. Set the **Root Directory** to `client`.
 3. Set **Framework Preset** to **Vite**.
 4. Set **Build Command** to:

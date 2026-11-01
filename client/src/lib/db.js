@@ -1,7 +1,7 @@
 import { openDB } from 'idb';
 
 const DB_NAME = 'EventosDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const dbPromise = openDB(DB_NAME, DB_VERSION, {
   upgrade(db, oldVersion) {
@@ -28,23 +28,30 @@ const dbPromise = openDB(DB_NAME, DB_VERSION, {
       const store = db.createObjectStore('checkins', { keyPath: 'ticketId' });
       store.createIndex('eventId', 'eventId');
     }
+    // Offline personal agenda items (Prompt 15)
+    if (!db.objectStoreNames.contains('agendaItems')) {
+      const store = db.createObjectStore('agendaItems', { keyPath: 'id' });
+      store.createIndex('eventId', 'eventId');
+    }
   },
 });
 
 // ── Event Packs ──────────────────────────────────────────────────────────────
 
-export const saveEventPack = async (pack) => {
+export const saveEventPack = async (packOrId, maybePack) => {
+  const pack = maybePack || packOrId;
+  const explicitId = typeof packOrId === 'string' ? packOrId : null;
   const db = await dbPromise;
-  const eventId = pack.manifest?.eventId || pack.eventId || pack.event?._id || pack.data?.event?._id;
+  const eventId = explicitId || pack?.manifest?.eventId || pack?.eventId || pack?.event?._id || pack?.data?.event?._id || pack?._id;
 
   const normalized = {
     ...pack,
     eventId,
     event: {
-      ...(pack.data?.event || pack.event || {}),
+      ...(pack?.data?.event || pack?.event || {}),
       _id: eventId,
     },
-    packVersion: pack.manifest?.packVersion || pack.packVersion || pack.data?.event?.packVersion || 1,
+    packVersion: pack?.manifest?.packVersion || pack?.packVersion || pack?.data?.event?.packVersion || 1,
     lastUpdated: new Date().toISOString(),
   };
 
@@ -296,5 +303,61 @@ export const saveLocalUpdate = async (update) => {
 export const getLocalUpdates = async (eventId) => {
   const db = await dbPromise;
   const index = db.transaction('localUpdates').store.index('eventId');
+  return index.getAll(eventId);
+};
+
+// ── Personal Agenda Offline Storage & Actions (Prompt 15) ───────────────────
+
+export const saveLocalAgendaItem = async (eventId, subEventId, subEvent = null) => {
+  const db = await dbPromise;
+  const id = `${eventId}_${subEventId}`;
+  const now = new Date().toISOString();
+  await db.put('agendaItems', {
+    id,
+    eventId,
+    subEventId,
+    subEvent,
+    addedAt: now,
+  });
+
+  // Enqueue offline sync operation
+  const opId = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `agenda-add-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+  await addToSyncQueue({
+    operationId: opId,
+    type: 'agenda:add',
+    eventId,
+    payload: { eventId, subEventId },
+    clientTimestamp: now,
+    label: `Save to Agenda: ${subEvent?.title || subEventId}`,
+  });
+};
+
+export const removeLocalAgendaItem = async (eventId, subEventId) => {
+  const db = await dbPromise;
+  const id = `${eventId}_${subEventId}`;
+  await db.delete('agendaItems', id);
+
+  const now = new Date().toISOString();
+  const opId = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `agenda-rem-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+  await addToSyncQueue({
+    operationId: opId,
+    type: 'agenda:remove',
+    eventId,
+    payload: { eventId, subEventId },
+    clientTimestamp: now,
+    label: `Remove from Agenda: ${subEventId}`,
+  });
+};
+
+export const getLocalAgendaItems = async (eventId) => {
+  const db = await dbPromise;
+  const store = db.transaction('agendaItems').objectStore('agendaItems');
+  const index = store.index('eventId');
   return index.getAll(eventId);
 };

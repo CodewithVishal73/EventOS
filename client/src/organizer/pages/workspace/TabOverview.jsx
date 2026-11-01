@@ -97,6 +97,14 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
 
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <Link
+            to={`/organizer/events/${event._id}/venue`}
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+          >
+            🗺️ Map Editor
+          </Link>
+
+          <Link
             to={`/events/${event._id}`}
             target="_blank"
             rel="noreferrer"
@@ -167,13 +175,19 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
             padding: '1.25rem',
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>📍 VENUE</div>
+          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>📍 VENUE & CAMPUS MAP</div>
           <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a' }}>
             {venueName || 'Venue not configured'}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px', marginBottom: '6px' }}>
             {venueAddress || (event.venue?.lat ? `Pinned: ${event.venue.lat}, ${event.venue.lng}` : 'No address provided')}
           </div>
+          <Link
+            to={`/organizer/events/${event._id}/venue`}
+            style={{ fontSize: '0.8rem', color: '#2563eb', fontWeight: 600 }}
+          >
+            🗺️ Edit Campus Map & Walkways →
+          </Link>
         </div>
 
         <div

@@ -88,6 +88,9 @@ export function SocketProvider({ children }) {
         joinOps,
         leaveOps,
         sendAnnouncement,
+        on: (...args) => socket?.on(...args),
+        off: (...args) => socket?.off(...args),
+        emit: (...args) => socket?.emit(...args),
       }}
     >
       {children}

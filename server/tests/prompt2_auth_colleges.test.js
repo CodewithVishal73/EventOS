@@ -265,7 +265,7 @@ describe('Prompt 2: Email Verification & College Affiliation', () => {
 });
 
 describe('Prompt 2: Portal Isolation & Audience Enforcements', () => {
-  it('POST /api/organizer/auth/login rejects attendee accounts with generic 401', async () => {
+  it('POST /api/organizer/auth/login rejects attendee accounts with 403', async () => {
     await createUser({
       email: 'attendee@example.com',
       password: 'password123',
@@ -276,11 +276,11 @@ describe('Prompt 2: Portal Isolation & Audience Enforcements', () => {
       .post('/api/organizer/auth/login')
       .send({ email: 'attendee@example.com', password: 'password123' });
 
-    expect(res.status).toBe(401);
-    expect(res.body.message).toBe('Invalid credentials');
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/registered as an attendee/i);
   });
 
-  it('POST /api/auth/login allows organizer accounts to log in as attendees with aud attendee', async () => {
+  it('POST /api/auth/login strictly rejects organizer accounts with 403', async () => {
     await createUser({
       email: 'organizer@example.com',
       password: 'password123',
@@ -291,13 +291,9 @@ describe('Prompt 2: Portal Isolation & Audience Enforcements', () => {
       .post('/api/auth/login')
       .send({ email: 'organizer@example.com', password: 'password123' });
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.token).toBeDefined();
-
-    const jwt = (await import('jsonwebtoken')).default;
-    const decoded = jwt.decode(res.body.token);
-    expect(decoded.aud).toBe('attendee');
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toMatch(/registered as an organizer/i);
   });
 
   it('Attendee token is rejected on organizer endpoint; Organizer token rejected on attendee endpoint', async () => {

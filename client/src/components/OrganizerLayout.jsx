@@ -68,7 +68,7 @@ export default function OrganizerLayout() {
             )}
             <span className="org-user-pill">
               <span className="org-role-dot" style={{ background: organizerUser.role === 'admin' ? '#ec4899' : '#4f46e5' }} />
-              <strong>{organizerUser.name.split(' ')[0]}</strong>
+              <strong>{organizerUser?.name ? organizerUser.name.split(' ')[0] : (organizerUser?.email?.split('@')[0] || 'Organizer')}</strong>
               <small style={{ color: '#64748b', fontSize: '0.75rem', textTransform: 'capitalize' }}>
                 ({organizerUser.role})
               </small>

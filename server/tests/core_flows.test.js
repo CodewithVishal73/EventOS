@@ -94,26 +94,24 @@ describe('Core Flows: Organizer Accounts & Enhanced Registration Suite', () => {
   });
 
   describe('1. Dual-Portal Authentication', () => {
-    it('allows an organizer to log into the attendee portal and issues aud: "attendee"', async () => {
+    it('strictly rejects organizer accounts from attendee portal with 403', async () => {
       const res = await request(app)
         .post('/api/auth/login')
         .send({ email: 'organizer@apex.example', password: 'password123' });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.token).toBeDefined();
-
-      const decoded = jwt.decode(res.body.token);
-      expect(decoded.aud).toBe('attendee');
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/registered as an organizer/i);
     });
 
-    it('strictly rejects attendee accounts from organizer portal with 401', async () => {
+    it('strictly rejects attendee accounts from organizer portal with 403', async () => {
       const res = await request(app)
         .post('/api/organizer/auth/login')
         .send({ email: 'student@apex.example', password: 'password123' });
 
-      expect(res.status).toBe(401);
-      expect(res.body.message).toBe('Invalid credentials');
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/registered as an attendee/i);
     });
 
     it('successfully signs in seeded organizer into organizer command center', async () => {

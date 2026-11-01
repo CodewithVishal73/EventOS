@@ -38,6 +38,11 @@ const subEventSchema = new mongoose.Schema(
       trim: true,
       maxlength: 200,
     },
+    place: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Place',
+      default: null,
+    },
     zone: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Zone',

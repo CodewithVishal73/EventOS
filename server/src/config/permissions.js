@@ -20,6 +20,11 @@ export const ALL_PERMISSIONS = [
   'analytics:view',
   'college:manage',
   'invite:manage',
+  'map:manage',
+  'notify:send',
+  'notify:emergency',
+  'wifi:manage',
+  'help:manage',
 ];
 
 export const ROLE_PERMISSIONS = {
@@ -39,6 +44,11 @@ export const ROLE_PERMISSIONS = {
     'checkin:scan',
     'audit:view',
     'analytics:view',
+    'map:manage',
+    'notify:send',
+    'notify:emergency',
+    'wifi:manage',
+    'help:manage',
   ],
   editor: [
     'event:edit',
@@ -47,6 +57,10 @@ export const ROLE_PERMISSIONS = {
     'schedule:manage',
     'content:manage',
     'incident:view',
+    'map:manage',
+    'notify:send',
+    'wifi:manage',
+    'help:manage',
   ],
   ops: [
     'incident:view',
@@ -56,6 +70,9 @@ export const ROLE_PERMISSIONS = {
     'volunteer:manage',
     'checkin:scan',
     'analytics:view',
+    'notify:send',
+    'notify:emergency',
+    'help:manage',
   ],
   volunteer: [
     'incident:update', // own incidents

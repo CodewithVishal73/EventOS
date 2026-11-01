@@ -155,9 +155,16 @@ export const login = async (req, res) => {
 
     const user = await User.findOne({ email }).select('+password').populate('college');
 
-    // Rule 3: Single account dual portal login - allow attendee, organizer, or admin to log into attendee portal
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    // Role-based portal isolation: organizers must sign in through /organizer/login
+    if (user.role === 'organizer' || user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'This account is registered as an organizer. Please sign in through the Organizer Portal at /organizer/login.',
+      });
     }
 
     if (!user.isActive) {

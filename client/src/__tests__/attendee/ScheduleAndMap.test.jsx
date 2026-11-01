@@ -11,12 +11,17 @@ import * as OnlineStatusHook from '../../hooks/useOnlineStatus';
 vi.mock('../../lib/api', () => ({
   default: {
     get: vi.fn(),
+    post: vi.fn().mockResolvedValue({ data: { success: true } }),
+    delete: vi.fn().mockResolvedValue({ data: { success: true } }),
   },
 }));
 
 vi.mock('../../lib/db', () => ({
   getEventPack: vi.fn(),
   saveEventPack: vi.fn(),
+  saveLocalAgendaItem: vi.fn(),
+  removeLocalAgendaItem: vi.fn(),
+  getLocalAgendaItems: vi.fn().mockResolvedValue([]),
 }));
 
 // Mock leaflet and react-leaflet for happy jsdom rendering
@@ -25,6 +30,8 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => <div data-testid="tile-layer" />,
   Marker: ({ children }) => <div data-testid="map-marker">{children}</div>,
   Popup: ({ children }) => <div data-testid="map-popup">{children}</div>,
+  Polyline: () => <div data-testid="map-polyline" />,
+  ImageOverlay: () => <div data-testid="map-overlay" />,
   useMap: () => ({ flyTo: vi.fn() }),
 }));
 
