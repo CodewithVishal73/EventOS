@@ -49,3 +49,8 @@ storage/
 .keys/
 server/.keys/
 *.pem
+
+
+# Test Artifacts
+test-results/
+playwright-report/

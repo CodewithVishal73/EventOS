@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import FormField from '../../components/FormField';
@@ -7,13 +7,17 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 import MapPicker from '../../components/MapPicker';
 import MapEditor from '../../components/map/MapEditor';
 
+const zonesCache = new Map();
+const ZONES_CACHE_TTL = 30000;
+
 export default function TabVenueZones({ event, permissions = [], userRole = '', onRefreshEvent }) {
   const toast = useToast();
   const canManage = permissions.includes('zone:manage') || userRole === 'admin';
   const [activeSubView, setActiveSubView] = useState('map'); // 'map' | 'zones'
 
-  const [zones, setZones] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [zones, setZones] = useState(() => zonesCache.get(event._id)?.zones || []);
+  const [loading, setLoading] = useState(() => !zonesCache.has(event._id));
+  const [loadError, setLoadError] = useState(false);
   const [expandedHistory, setExpandedHistory] = useState({});
 
   // Modal / form state
@@ -37,15 +41,24 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
     }));
   };
 
-  const fetchZones = async () => {
+  const fetchZones = async (force = false) => {
+    const cached = zonesCache.get(event._id);
+    if (!force && cached && Date.now() - cached.time < ZONES_CACHE_TTL) {
+      setZones(cached.zones);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await api.get(`/zones?eventId=${event._id}`);
       if (res.data.success) {
+        zonesCache.set(event._id, { zones: res.data.data, time: Date.now() });
         setZones(res.data.data);
       }
     } catch {
-      toast.error('Failed to load zones');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -94,7 +107,7 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
       }
 
       setIsModalOpen(false);
-      fetchZones();
+      fetchZones(true);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save zone');
     } finally {
@@ -111,7 +124,7 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
       if (res.data.data) {
         setZones((prev) => prev.map((z) => (z._id === zoneId ? res.data.data : z)));
       } else {
-        fetchZones();
+        fetchZones(true);
       }
     } catch {
       toast.error('Failed to update zone status');
@@ -167,14 +180,14 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
         </button>
       </div>
 
-      {activeSubView === 'map' && (
+      <div style={{ display: activeSubView === 'map' ? 'block' : 'none' }}>
         <MapEditor
           event={event}
           permissions={permissions}
           userRole={userRole}
           onMapPublished={onRefreshEvent}
         />
-      )}
+      </div>
 
       {activeSubView === 'zones' && (
         <>
@@ -243,6 +256,13 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
       {/* Zones List */}
       {loading ? (
         <SkeletonLoader count={3} type="row" />
+      ) : loadError ? (
+        <div style={{ textAlign: 'center', padding: '2rem', background: '#fef2f2', borderRadius: '8px', border: '1px solid #fecaca', marginBottom: '1.5rem' }}>
+          <p style={{ color: '#b91c1c', marginBottom: '0.75rem', fontWeight: 600 }}>Unable to load campus zones.</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={fetchZones}>
+            ↻ Retry
+          </button>
+        </div>
       ) : zones.length === 0 ? (
         <EmptyState
           icon="🗺️"

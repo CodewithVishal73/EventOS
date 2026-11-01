@@ -53,11 +53,11 @@ let md = '# EventOS Platform Inventory\n\n';
 md += 'Comprehensive audit of all server endpoints, client routes, pages, buttons, and navigation elements.\n\n';
 
 md += '## 1. Server Endpoints Inventory\n\n';
-md += '| Method | Route Path | Authentication | Permission Required | Input Validation | Source File |\n';
-md += '|---|---|---|---|---|---|\n';
+md += '| Method | Route Path | Authentication | Audience | Permission Required | Input Validation | Source File |\n';
+md += '|---|---|---|---|---|---|---|\n';
 
 for (const r of rawData.serverRoutes) {
-  md += `| \`${r.method}\` | \`${r.path}\` | ${r.auth} | ${r.permission} | ${r.validated} | \`${r.source}\` |\n`;
+  md += `| \`${r.method}\` | \`${r.path}\` | ${r.auth} | ${r.audience || 'public'} | ${r.permission} | ${r.validated} | \`${r.source}\` |\n`;
 }
 
 md += '\n## 2. Client Application Routes\n\n';
