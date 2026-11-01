@@ -15,8 +15,9 @@ export const hashToken = (token) => crypto.createHash('sha256').update(token).di
 export const register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
+    const cleanEmail = (email || '').toLowerCase().trim();
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: cleanEmail });
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'Email already registered' });
     }
@@ -24,7 +25,7 @@ export const register = async (req, res) => {
     // Role is strictly attendee; college is strictly null until email verification
     const user = await User.create({
       name,
-      email,
+      email: cleanEmail,
       password,
       phone,
       role: 'attendee',
@@ -116,8 +117,9 @@ export const verifyEmail = async (req, res) => {
 export const resendVerification = async (req, res) => {
   try {
     const { email } = req.body;
+    const cleanEmail = (email || '').toLowerCase().trim();
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: cleanEmail });
 
     // Send verification only if user exists and is not already verified
     if (user && !user.emailVerifiedAt) {
@@ -153,8 +155,9 @@ export const resendVerification = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const cleanEmail = (email || '').toLowerCase().trim();
 
-    const user = await User.findOne({ email }).select('+password').populate('college');
+    const user = await User.findOne({ email: cleanEmail }).select('+password').populate('college');
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
