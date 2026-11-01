@@ -89,14 +89,14 @@ Event Staff Permissions:
 | `PORT` | HTTP Server port | `5000` |
 | `NODE_ENV` | Environment mode (`development` \| `production` \| `test`) | `development` |
 | `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/eventos` |
-| `JWT_SECRET` | Secret key for signing JWTs (min 32 characters in prod) | `w6pW7FYbXovqWZ9kPhNwahPUdfdPvgEJrRNVlcrvigV` |
+| `JWT_SECRET` | Secret key for signing JWTs (min 32 characters in prod) | `<your-32-char-random-secret>` |
 | `JWT_EXPIRES_IN` | Token expiration duration | `7d` |
 | `CLIENT_URL` | Allowed origin for CORS & WebSockets | `http://localhost:5173` |
 | `APP_BASE_URL` | Application root URL for email verification links | `http://localhost:5173` |
 | `SMTP_HOST` | Outgoing SMTP mail server | `smtp.example.com` |
 | `SMTP_PORT` | SMTP port | `587` |
-| `SMTP_USER` | SMTP username | `username` |
-| `SMTP_PASS` | SMTP password | `password` |
+| `SMTP_USER` | SMTP username | `<your-smtp-user>` |
+| `SMTP_PASS` | SMTP password | `<your-smtp-password>` |
 | `MAIL_FROM` | Sender address for platform emails | `"EventOS <no-reply@eventos.local>"` |
 | `EVENT_SIGNING_PRIVATE_KEY`| PEM ECDSA P-256 private key for signing packs and QR | *(Generated via `npm run gen:keys`)* |
 | `EVENT_SIGNING_PUBLIC_KEY` | PEM ECDSA P-256 public key for verification | *(Generated via `npm run gen:keys`)* |
