@@ -7,8 +7,8 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 import MapPicker from '../../components/MapPicker';
 import MapEditor from '../../components/map/MapEditor';
 
-const zonesCache = new Map();
-const ZONES_CACHE_TTL = 30000;
+export const zonesCache = new Map();
+export const ZONES_CACHE_TTL = 30000;
 
 export default function TabVenueZones({ event, permissions = [], userRole = '', onRefreshEvent }) {
   const toast = useToast();

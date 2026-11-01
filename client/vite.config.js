@@ -93,11 +93,26 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, '../shared'),
-      react: path.resolve(__dirname, 'node_modules/react'),
-      'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
-      'react-router-dom': path.resolve(__dirname, 'node_modules/react-router-dom'),
     },
     dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+  },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      'react-dom',
+      'react-dom/client',
+      'react-router-dom',
+      'axios',
+      'date-fns',
+      'idb',
+      'leaflet',
+      'react-leaflet',
+      'qrcode',
+      'html5-qrcode',
+      'socket.io-client',
+    ],
   },
   build: {
     chunkSizeWarningLimit: 600,

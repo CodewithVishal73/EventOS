@@ -3,6 +3,7 @@ import api from '../../../lib/api';
 import { useSocket } from '../../../context/SocketContext';
 import { useToast } from '../../../context/ToastContext';
 import EmptyState from '../../components/EmptyState';
+import { zonesCache, ZONES_CACHE_TTL } from './TabVenueZones';
 
 // Web Audio synthesizer for critical incident alert (no external mp3 file required)
 function playCriticalAlertSound() {
@@ -74,10 +75,13 @@ export default function TabOperations({ event, permissions = [], userRole }) {
   const fetchData = useCallback(async () => {
     if (!event?._id) return;
     try {
+      const cachedZones = zonesCache.get(event._id);
+      const needZones = !cachedZones || Date.now() - cachedZones.time >= ZONES_CACHE_TTL;
+
       const [incRes, volRes, zoneRes] = await Promise.allSettled([
         api.get(`/incidents?eventId=${event._id}`),
         api.get(`/organizer/events/${event._id}/volunteers`),
-        api.get(`/zones?eventId=${event._id}`),
+        needZones ? api.get(`/zones?eventId=${event._id}`) : Promise.resolve({ data: { success: true, data: cachedZones.zones } }),
       ]);
 
       if (incRes.status === 'fulfilled') {
@@ -87,7 +91,11 @@ export default function TabOperations({ event, permissions = [], userRole }) {
         setVolunteers(volRes.value.data.data || []);
       }
       if (zoneRes.status === 'fulfilled') {
-        setZones(zoneRes.value.data.data || []);
+        const fetched = zoneRes.value.data?.data || [];
+        if (needZones) {
+          zonesCache.set(event._id, { zones: fetched, time: Date.now() });
+        }
+        setZones(fetched);
       }
     } catch (err) {
       console.error('Failed to load operations data:', err);

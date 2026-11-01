@@ -72,9 +72,11 @@ export default function OrganizerLoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="el-auth-form" autoComplete="off">
-              {/* Autofill traps to prevent browser credential managers from pre-filling fields automatically */}
-              <input type="text" name="prevent_autofill_user" tabIndex={-1} aria-hidden="true" autoComplete="off" style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }} />
-              <input type="password" name="prevent_autofill_pwd" tabIndex={-1} aria-hidden="true" autoComplete="new-password" style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }} />
+              {/* Decoy credential inputs to absorb browser autofill managers on initial render */}
+              <div style={{ position: 'absolute', opacity: 0, height: 0, width: 0, pointerEvents: 'none', overflow: 'hidden' }} aria-hidden="true">
+                <input type="text" name="username_decoy" tabIndex={-1} autoComplete="username" />
+                <input type="password" name="password_decoy" tabIndex={-1} autoComplete="current-password" />
+              </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="org-email">Organizer / Admin Email</label>

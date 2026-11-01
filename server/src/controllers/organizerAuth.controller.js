@@ -129,8 +129,9 @@ export const organizerRegister = async (req, res) => {
 export const organizerLogin = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const cleanEmail = (email || '').toLowerCase().trim();
 
-    const user = await User.findOne({ email }).select('+password').populate('college');
+    const user = await User.findOne({ email: cleanEmail }).select('+password').populate('college');
 
     // Role-based portal isolation: attendees must sign in through /login
     if (user && user.role === 'attendee' && (await user.comparePassword(password))) {
