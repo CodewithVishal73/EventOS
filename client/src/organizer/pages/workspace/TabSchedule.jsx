@@ -12,6 +12,7 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
   const canManage = permissions.includes('schedule:manage') || userRole === 'admin';
 
   const [subEvents, setSubEvents] = useState([]);
+  const [places, setPlaces] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Modal form state
@@ -55,8 +56,21 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
     }
   };
 
+  const fetchPlaces = async () => {
+    try {
+      const res = await api.get(`/organizer/events/${event._id}/map/places`);
+      if (res.data?.success) {
+        setPlaces(res.data.data || []);
+      }
+    } catch {
+      // Non-fatal if map is unconfigured
+      setPlaces([]);
+    }
+  };
+
   useEffect(() => {
     fetchSubEvents();
+    fetchPlaces();
   }, [event._id]);
 
   // Overlap conflict detection
@@ -101,6 +115,7 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
       startTime: event.startDate ? new Date(event.startDate).toISOString().slice(0, 16) : '',
       endTime: event.startDate ? new Date(new Date(event.startDate).getTime() + 3600000).toISOString().slice(0, 16) : '',
       venueName: typeof event.venue === 'object' ? event.venue?.name || '' : event.venue || '',
+      place: '',
       status: 'scheduled',
       capacity: '',
       registrationRequired: false,
@@ -119,6 +134,7 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
       startTime: sub.startTime ? new Date(sub.startTime).toISOString().slice(0, 16) : '',
       endTime: sub.endTime ? new Date(sub.endTime).toISOString().slice(0, 16) : '',
       venueName: sub.venueName || '',
+      place: sub.place?._id || sub.place || '',
       status: sub.status || 'scheduled',
       capacity: sub.capacity ?? '',
       registrationRequired: Boolean(sub.registrationRequired),
@@ -152,6 +168,7 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
         startTime: new Date(form.startTime).toISOString(),
         endTime: new Date(form.endTime).toISOString(),
         venueName: form.venueName.trim() || undefined,
+        place: form.place || undefined,
         status: form.status,
         capacity: form.capacity ? parseInt(form.capacity, 10) : undefined,
         registrationRequired: form.registrationRequired,
@@ -389,7 +406,12 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
                   </h3>
 
                   <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                    📍 {sub.venueName || 'Venue TBD'}
+                    📍 {sub.venueName || (typeof sub.place === 'object' && sub.place?.name ? sub.place.name : 'Venue TBD')}
+                    {sub.place && typeof sub.place === 'object' && (
+                      <span style={{ marginLeft: '6px', fontSize: '0.72rem', background: '#e0f2fe', color: '#0369a1', padding: '1px 6px', borderRadius: '4px' }}>
+                        POI: {sub.place.name}
+                      </span>
+                    )}
                     {sub.capacity && ` • Capacity: ${sub.capacity}`}
                   </div>
                 </div>
@@ -544,6 +566,30 @@ export default function TabSchedule({ event, permissions = [], userRole = '', on
                   error={errors.endTime}
                 />
               </div>
+
+              {places.length > 0 && (
+                <FormField
+                  label="Map Place (POI Link)"
+                  type="select"
+                  value={form.place || ''}
+                  onChange={(e) => {
+                    const selId = e.target.value;
+                    const found = places.find((p) => p._id === selId);
+                    setForm((prev) => ({
+                      ...prev,
+                      place: selId,
+                      venueName: found ? found.name : prev.venueName,
+                    }));
+                  }}
+                >
+                  <option value="">-- No map place linked --</option>
+                  {places.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name} {p.level !== undefined && p.level !== null ? `(L${p.level})` : ''} - {p.category}
+                    </option>
+                  ))}
+                </FormField>
+              )}
 
               <FormField
                 label="Venue / Room Name"

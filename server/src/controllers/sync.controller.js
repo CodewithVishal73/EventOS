@@ -14,6 +14,8 @@ import Incident from '../models/Incident.model.js';
 import Event from '../models/Event.model.js';
 import Registration from '../models/Registration.model.js';
 import Volunteer from '../models/Volunteer.model.js';
+import UserAgendaItem from '../models/UserAgendaItem.model.js';
+import SubEvent from '../models/SubEvent.model.js';
 import { canViewEvent, canManageEvent } from '../services/eventAccess.service.js';
 import { recordAudit } from '../services/auditLog.service.js';
 
@@ -38,7 +40,14 @@ const ALLOWED_INCIDENT_TRANSITIONS = {
   cancelled: [],
 };
 
-const SUPPORTED_OPS = ['incident:create', 'incident:status', 'checkin:create', 'availability:update'];
+const SUPPORTED_OPS = [
+  'incident:create',
+  'incident:status',
+  'checkin:create',
+  'availability:update',
+  'agenda:add',
+  'agenda:remove',
+];
 
 /**
  * POST /api/sync
@@ -85,10 +94,10 @@ export const syncOperations = async (req, res) => {
           await SyncOperation.create({
             operationId: op.operationId,
             user: req.user._id,
-            entityType: ['incident', 'schedule', 'zone', 'profile', 'checkin', 'availability'].includes(entityType)
+            entityType: ['incident', 'schedule', 'zone', 'profile', 'checkin', 'availability', 'agenda'].includes(entityType)
               ? entityType
               : 'incident',
-            action: ['create', 'update', 'delete', 'status', 'unknown'].includes(action) ? action : 'unknown',
+            action: ['create', 'update', 'delete', 'status', 'add', 'remove', 'unknown'].includes(action) ? action : 'unknown',
             payload: op.payload,
             status: 'rejected',
             clientTimestamp: new Date(op.clientTimestamp || Date.now()),
@@ -328,6 +337,55 @@ export const syncOperations = async (req, res) => {
               syncOp.status = 'applied';
               syncOp.entityId = volunteer._id.toString();
             }
+          }
+        }
+
+        // ── 5. Operation: agenda:add (Save session to personal agenda) ──────
+        else if (opType === 'agenda:add') {
+          const eventId = op.eventId || op.payload?.eventId;
+          const subEventId = op.payload?.subEventId || op.entityId;
+
+          if (!eventId || !subEventId) {
+            syncOp.status = 'rejected';
+            syncOp.error = 'eventId and subEventId are required';
+          } else {
+            const event = await Event.findById(eventId);
+            if (!event || !(await canViewEvent(req.user, event))) {
+              syncOp.status = 'rejected';
+              syncOp.error = 'Event not accessible';
+            } else {
+              const subEvent = await SubEvent.findOne({ _id: subEventId, event: eventId });
+              if (!subEvent) {
+                syncOp.status = 'rejected';
+                syncOp.error = 'Session not found for this event';
+              } else {
+                const item = await UserAgendaItem.findOneAndUpdate(
+                  { user: req.user._id, subEvent: subEventId },
+                  { $setOnInsert: { event: eventId, createdAt: new Date() } },
+                  { upsert: true, new: true }
+                );
+                syncOp.status = 'applied';
+                syncOp.entityId = item._id.toString();
+              }
+            }
+          }
+        }
+
+        // ── 6. Operation: agenda:remove (Remove session from agenda) ────────
+        else if (opType === 'agenda:remove') {
+          const eventId = op.eventId || op.payload?.eventId;
+          const subEventId = op.payload?.subEventId || op.entityId;
+
+          if (!eventId || !subEventId) {
+            syncOp.status = 'rejected';
+            syncOp.error = 'eventId and subEventId are required';
+          } else {
+            await UserAgendaItem.findOneAndDelete({
+              user: req.user._id,
+              event: eventId,
+              subEvent: subEventId,
+            });
+            syncOp.status = 'applied';
           }
         }
 

@@ -3,6 +3,7 @@ import Volunteer from '../models/Volunteer.model.js';
 import { canManageEvent } from './eventAccess.service.js';
 import { io } from '../socket/io.js';
 import { recordAudit } from './auditLog.service.js';
+import notificationService from './notification.service.js';
 
 export const INCIDENT_TRANSITIONS = {
   reported: ['assigned', 'cancelled'],
@@ -274,6 +275,41 @@ export async function transitionIncident(incident, targetStatus, actor, options 
     }
   } catch {
     // Non-fatal if socket fails during headless unit tests
+  }
+
+  // 5. Automatic Notifications (Prompt 16)
+  try {
+    // Notify reporter on status changes
+    if (incident.reportedBy && targetStatus !== currentStatus) {
+      const reporterId = incident.reportedBy._id || incident.reportedBy;
+      notificationService.sendNotification({
+        event: incident.event,
+        kind: 'incident-update',
+        title: `Incident Update: ${incident.title}`,
+        body: `Your incident report is now marked as "${targetStatus}".`,
+        link: { type: 'incident', id: String(incident._id) },
+        audience: { type: 'specific-users', userIds: [reporterId] },
+        priority: 'normal',
+        source: { type: 'incident', id: String(incident._id) },
+      }).catch((e) => console.error('[Incident Notification Error]:', e.message));
+    }
+
+    // Notify assigned volunteer
+    if (targetStatus === 'assigned' && incident.assignedTo) {
+      const assigneeId = incident.assignedTo._id || incident.assignedTo;
+      notificationService.sendNotification({
+        event: incident.event,
+        kind: 'assignment',
+        title: `Incident Assigned: ${incident.title}`,
+        body: `You have been assigned to incident "${incident.title}" (Priority: ${incident.priority}).`,
+        link: { type: 'incident', id: String(incident._id) },
+        audience: { type: 'specific-users', userIds: [assigneeId] },
+        priority: incident.priority === 'critical' ? 'urgent' : 'normal',
+        source: { type: 'incident', id: String(incident._id) },
+      }).catch((e) => console.error('[Incident Assignment Notification Error]:', e.message));
+    }
+  } catch {
+    // Non-fatal
   }
 
   return incident;

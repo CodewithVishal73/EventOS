@@ -8,6 +8,7 @@ const subEventBase = z.object({
   endTime: z.string({ required_error: 'End time is required' }).min(1),
   venueName: z.string().trim().max(200).optional(),
   zone: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid zone ID').nullable().optional(),
+  place: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid place ID').nullable().optional(),
   coordinates: z
     .object({
       lat: z.number().nullable().optional(),

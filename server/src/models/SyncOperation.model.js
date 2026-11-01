@@ -7,11 +7,11 @@ const syncOperationSchema = new mongoose.Schema({
   operationId: { type: String, required: true },
   entityType: {
     type: String,
-    enum: ['incident', 'schedule', 'zone', 'profile', 'checkin', 'availability'],
+    enum: ['incident', 'schedule', 'zone', 'profile', 'checkin', 'availability', 'agenda'],
     required: true,
   },
   entityId: String,
-  action: { type: String, enum: ['create', 'update', 'delete', 'status', 'unknown'], required: true },
+  action: { type: String, enum: ['create', 'update', 'delete', 'status', 'add', 'remove', 'unknown'], required: true },
   payload: { type: mongoose.Schema.Types.Mixed },
   status: {
     type: String,

@@ -1,6 +1,13 @@
-import { createContext, useContext, useState, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 
 const ToastContext = createContext(null);
+
+const FALLBACK_TOAST = Object.freeze({
+  success: () => {},
+  error: () => {},
+  warning: () => {},
+  info: () => {},
+});
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -16,12 +23,12 @@ export function ToastProvider({ children }) {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  const toast = {
+  const toast = useMemo(() => ({
     success: (title, message) => addToast({ title, message, type: 'success' }),
     error: (title, message) => addToast({ title, message, type: 'error' }),
     warning: (title, message) => addToast({ title, message, type: 'warning' }),
     info: (title, message) => addToast({ title, message, type: 'info' }),
-  };
+  }), [addToast]);
 
   const ICONS = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
 
@@ -45,6 +52,5 @@ export function ToastProvider({ children }) {
 
 export const useToast = () => {
   const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast must be inside ToastProvider');
-  return ctx;
+  return ctx || FALLBACK_TOAST;
 };

@@ -67,8 +67,12 @@ export default function ReportIncidentPage() {
         toast.success('Incident Reported!', 'Organizers have been notified.');
       } else {
         // Queue offline
+        const opId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `op_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
         await addToSyncQueue({
-          operationId: uuidv4(),
+          operationId: opId,
           entityType: 'incident',
           action: 'create',
           payload: { ...form },

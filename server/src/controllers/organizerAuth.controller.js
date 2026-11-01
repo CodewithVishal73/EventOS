@@ -132,6 +132,15 @@ export const organizerLogin = async (req, res) => {
 
     const user = await User.findOne({ email }).select('+password').populate('college');
 
+    // Role-based portal isolation: attendees must sign in through /login
+    if (user && user.role === 'attendee' && (await user.comparePassword(password))) {
+      await recordLoginFailure({ email, role: 'organizer', req, reason: 'attendee_in_organizer_portal' });
+      return res.status(403).json({
+        success: false,
+        message: 'This account is registered as an attendee. Please sign in through the Attendee Portal at /login.',
+      });
+    }
+
     // Reject non-existent, wrong password, or non-organizer/admin roles
     if (!user || !['organizer', 'admin'].includes(user.role) || !(await user.comparePassword(password))) {
       await recordLoginFailure({ email, role: 'organizer', req, reason: 'invalid_credentials' });

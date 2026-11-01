@@ -9,7 +9,7 @@ import { format } from 'date-fns';
 export default function EventPackPage() {
   const { id } = useParams();
   const isOnline = useOnlineStatus();
-  const { toast } = useToast();
+  const toast = useToast();
 
   const [pack, setPack] = useState(null);
   const [loading, setLoading] = useState(true);

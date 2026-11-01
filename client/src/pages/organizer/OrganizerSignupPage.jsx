@@ -225,45 +225,6 @@ export default function OrganizerSignupPage() {
                     </Link>
                   </div>
                 </div>
-
-                {/* Dev Quick Fill */}
-                {import.meta.env.DEV && (
-                  <div className="el-demo-box">
-                    <div className="el-demo-heading">⚡ Dev Pre-fill:</div>
-                    <div className="el-demo-pills">
-                      <button
-                        type="button"
-                        className="el-demo-btn"
-                        onClick={() =>
-                          setForm({
-                            name: 'Apex Faculty Lead',
-                            email: 'faculty@apex.example',
-                            password: 'password123',
-                            phone: '+1 555 123 4567',
-                            collegeName: 'Apex University',
-                          })
-                        }
-                      >
-                        🏛️ Apex Campus (@apex.example)
-                      </button>
-                      <button
-                        type="button"
-                        className="el-demo-btn"
-                        onClick={() =>
-                          setForm({
-                            name: 'Community Hackathon Host',
-                            email: 'host@gmail.example',
-                            password: 'password123',
-                            phone: '+1 555 987 6543',
-                            collegeName: '',
-                          })
-                        }
-                      >
-                        🌐 Independent Host
-                      </button>
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>

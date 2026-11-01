@@ -11,12 +11,18 @@ import EventUpdate from '../models/EventUpdate.model.js';
 import Registration from '../models/Registration.model.js';
 import Zone from '../models/Zone.model.js';
 import PackDownload from '../models/PackDownload.model.js';
+import Place from '../models/Place.model.js';
+import MapNode from '../models/MapNode.model.js';
+import MapEdge from '../models/MapEdge.model.js';
+import MapOverlay from '../models/MapOverlay.model.js';
+import UserAgendaItem from '../models/UserAgendaItem.model.js';
 import { canViewEvent, canManageEvent, toPublicEventDTO } from '../services/eventAccess.service.js';
 import { recordEventContentChange } from '../services/eventUpdate.service.js';
 import { recordAudit } from '../services/auditLog.service.js';
 import { STORAGE_DIR, sanitizeFileName, deleteStoredFile } from '../services/storage.service.js';
 import { io } from '../socket/io.js';
 import { sign, getPublicKey, getKeyId } from '../services/signing.service.js';
+import notificationService from '../services/notification.service.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -82,6 +88,7 @@ export const getSubEvents = async (req, res) => {
     // Retrieve sub-events; also check embedded schedule for backward compat
     let subEvents = await SubEvent.find({ event: event._id })
       .populate('zone', 'name')
+      .populate('place', 'name category location level')
       .populate('contactIds', 'name role phone email')
       .sort({ order: 1, startTime: 1 });
 
@@ -158,6 +165,11 @@ export const updateSubEvent = async (req, res) => {
     const subEvent = await SubEvent.findOne({ _id: req.params.subId, event: event._id });
     if (!subEvent) return res.status(404).json({ success: false, message: 'Sub-event not found' });
 
+    const oldStartTime = subEvent.startTime;
+    const oldEndTime = subEvent.endTime;
+    const oldVenueName = subEvent.venueName;
+    const oldStatus = subEvent.status;
+
     const startTime = req.body.startTime || subEvent.startTime;
     const endTime = req.body.endTime || subEvent.endTime;
     validateSubEventTimes(event, startTime, endTime, req.body.allowOutOfRange);
@@ -173,6 +185,58 @@ export const updateSubEvent = async (req, res) => {
       { subEventId: subEvent._id, changes: req.body },
       req
     );
+
+    // Automatic Notification Triggers for agenda subscribers (Prompt 16)
+    const timeChanged = req.body.startTime && new Date(req.body.startTime).getTime() !== new Date(oldStartTime).getTime();
+    const venueChanged = req.body.venueName && req.body.venueName !== oldVenueName;
+    const cancelled = subEvent.status === 'cancelled' && oldStatus !== 'cancelled';
+
+    if (cancelled) {
+      notificationService.retractRemindersForSubEvent(subEvent._id).catch(() => {});
+      notificationService.sendNotification({
+        event,
+        kind: 'cancellation',
+        title: `Cancelled: ${subEvent.title}`,
+        body: `${subEvent.title} has been cancelled. Please check your schedule.`,
+        link: { type: 'schedule' },
+        audience: { type: 'agenda-subscribers', subEventId: subEvent._id },
+        priority: 'urgent',
+        source: { type: 'event-update', id: String(subEvent._id) },
+        createdBy: req.user._id,
+      }).catch((e) => console.error('[Notification Trigger Error]:', e.message));
+    } else if (timeChanged) {
+      notificationService.retractRemindersForSubEvent(subEvent._id).catch(() => {});
+      const formatTime = (d) => {
+        try {
+          return new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch {
+          return String(d);
+        }
+      };
+      notificationService.sendNotification({
+        event,
+        kind: 'schedule-change',
+        title: `Schedule Changed: ${subEvent.title}`,
+        body: `Time updated from ${formatTime(oldStartTime)} to ${formatTime(subEvent.startTime)}. Tap for schedule details.`,
+        link: { type: 'sub-event', id: String(subEvent._id) },
+        audience: { type: 'agenda-subscribers', subEventId: subEvent._id },
+        priority: 'normal',
+        source: { type: 'event-update', id: String(subEvent._id) },
+        createdBy: req.user._id,
+      }).catch((e) => console.error('[Notification Trigger Error]:', e.message));
+    } else if (venueChanged) {
+      notificationService.sendNotification({
+        event,
+        kind: 'venue-change',
+        title: `Venue Changed: ${subEvent.title}`,
+        body: `Location moved from "${oldVenueName || 'unspecified'}" to "${subEvent.venueName}". Tap for directions.`,
+        link: { type: 'sub-event', id: String(subEvent._id) },
+        audience: { type: 'agenda-subscribers', subEventId: subEvent._id },
+        priority: 'normal',
+        source: { type: 'event-update', id: String(subEvent._id) },
+        createdBy: req.user._id,
+      }).catch((e) => console.error('[Notification Trigger Error]:', e.message));
+    }
 
     res.json({ success: true, data: subEvent });
   } catch (err) {
@@ -457,6 +521,29 @@ export const createAnnouncement = async (req, res) => {
         publishedAt: announcement.publishedAt,
         sentBy: req.user.name,
       });
+
+      // Automatic Notification Trigger (Prompt 16)
+      const notifyKinds = ['schedule-change', 'venue-change', 'cancellation', 'urgent'];
+      const shouldNotify =
+        req.body.notify === true ||
+        (req.body.notify !== false && notifyKinds.includes(announcement.kind));
+
+      if (shouldNotify) {
+        notificationService.sendNotification({
+          event,
+          kind: announcement.kind === 'urgent' ? 'urgent' : announcement.kind || 'announcement',
+          title: announcement.title,
+          body: announcement.body,
+          priority: announcement.kind === 'urgent' ? 'urgent' : 'normal',
+          link: {
+            type: announcement.relatedSubEvent ? 'sub-event' : 'announcement',
+            id: String(announcement.relatedSubEvent || announcement._id),
+          },
+          audience: { type: 'all-registered' },
+          source: { type: 'announcement', id: String(announcement._id) },
+          createdBy: req.user._id,
+        }).catch((e) => console.error('[Notification Trigger Error]:', e.message));
+      }
     }
 
     res.status(201).json({ success: true, data: announcement });
@@ -854,7 +941,16 @@ export const getEventPackExtended = async (req, res) => {
     }
 
     // Parallel fetch of content items
-    const [subEvents, zones, faqs, contacts, announcements, documents] = await Promise.all([
+    const placeFilter = { event: event._id };
+    if (!isStaff) {
+      if (registered) {
+        placeFilter.visibility = { $in: ['public', 'registered-only'] };
+      } else {
+        placeFilter.visibility = 'public';
+      }
+    }
+
+    const [subEvents, zones, faqs, contacts, announcements, documents, rawPlaces, rawNodes, rawEdges, rawOverlays] = await Promise.all([
       SubEvent.find({ event: event._id }).lean().sort({ order: 1, startTime: 1 }),
       Zone.find({ event: event._id }).lean(),
       Faq.find({ event: event._id, published: true }).lean().sort({ order: 1 }),
@@ -871,7 +967,83 @@ export const getEventPackExtended = async (req, res) => {
         event: event._id,
         ...(registered || isStaff ? {} : { visibility: 'public' }),
       }).select('-storageKey').lean().sort({ createdAt: -1 }),
+      Place.find(placeFilter).lean().sort({ level: 1, order: 1, name: 1 }),
+      MapNode.find({ event: event._id }).lean().sort({ level: 1, nodeId: 1 }),
+      MapEdge.find({ event: event._id }).lean(),
+      MapOverlay.find({ event: event._id }).lean().sort({ level: 1 }),
     ]);
+
+    const compactPlaces = rawPlaces.map((p) => ({
+      _id: String(p._id),
+      name: p.name,
+      aliases: p.aliases || [],
+      category: p.category,
+      level: p.level || '0',
+      description: p.description || '',
+      location: {
+        lat: Number(p.location.lat.toFixed(6)),
+        lng: Number(p.location.lng.toFixed(6)),
+      },
+      nodeId: p.nodeId || null,
+      parentPlace: p.parentPlace ? String(p.parentPlace) : null,
+      openingHours: p.openingHours || {},
+      accessibility: p.accessibility || {},
+      status: p.status || 'open',
+      statusReason: p.statusReason || '',
+      visibility: p.visibility || 'public',
+      linkedZone: p.linkedZone ? String(p.linkedZone) : null,
+      order: p.order || 0,
+    }));
+
+    const compactNodes = rawNodes.map((n) => ({
+      nodeId: n.nodeId,
+      location: {
+        lat: Number(n.location.lat.toFixed(6)),
+        lng: Number(n.location.lng.toFixed(6)),
+      },
+      level: n.level || '0',
+      kind: n.kind || 'junction',
+      name: n.name || '',
+      connectorGroup: n.connectorGroup || null,
+    }));
+
+    const compactEdges = rawEdges.map((e) => ({
+      edgeId: e.edgeId,
+      from: e.from,
+      to: e.to,
+      lengthMeters: Math.round(e.lengthMeters * 100) / 100,
+      bidirectional: e.bidirectional !== false,
+      accessible: e.accessible !== false,
+      kind: e.kind || 'path',
+      indoor: Boolean(e.indoor),
+      closed: e.closed || { isClosed: false, reason: '', until: null },
+    }));
+
+    const compactOverlays = rawOverlays.map((o) => ({
+      _id: String(o._id),
+      name: o.name,
+      level: o.level || '0',
+      bounds: o.bounds,
+      opacity: o.opacity || 0.7,
+      imageUrl: `/api/events/${event._id}/map/overlays/${o._id}/image`,
+    }));
+
+    const mapData = {
+      config: event.map || {
+        center: { lat: 28.545, lng: 77.192 },
+        zoom: 17,
+        levels: [{ key: '0', label: 'Ground Floor', order: 0 }],
+        defaultLevel: '0',
+      },
+      places: compactPlaces,
+      nodes: compactNodes,
+      edges: compactEdges,
+      overlays: compactOverlays,
+    };
+
+    const userAgenda = req.user?._id
+      ? (await UserAgendaItem.find({ user: req.user._id, event: event._id }).select('subEvent').lean()).map((a) => String(a.subEvent))
+      : [];
 
     // Construct canonical pack payload normalized to plain JSON primitives
     const rawPayload = {
@@ -882,6 +1054,8 @@ export const getEventPackExtended = async (req, res) => {
       contacts,
       announcements,
       documents,
+      map: mapData,
+      agenda: userAgenda,
       packVersion: event.packVersion || 1,
     };
     const canonicalPayload = JSON.parse(JSON.stringify(rawPayload));
@@ -919,6 +1093,7 @@ export const getEventPackExtended = async (req, res) => {
       contacts,
       announcements,
       documents,
+      map: canonicalPayload.map,
       packVersion: manifest.packVersion,
       contentHash,
       generatedAt: manifest.generatedAt,

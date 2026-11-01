@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import { useToast } from '../../../context/ToastContext';
 import Tabs from '../../components/Tabs';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import EmptyState from '../../components/EmptyState';
@@ -14,6 +13,7 @@ import TabDetails from './TabDetails';
 import TabSchedule from './TabSchedule';
 import TabVenueZones from './TabVenueZones';
 import TabAnnouncements from './TabAnnouncements';
+import TabNotifications from './TabNotifications';
 import TabFaqs from './TabFaqs';
 import TabContacts from './TabContacts';
 import TabDocuments from './TabDocuments';
@@ -25,9 +25,8 @@ import TabAnalytics from './TabAnalytics';
 import TabAudit from './TabAudit';
 
 export default function EventWorkspacePage() {
-  const { id: eventId } = useParams();
+  const { id: eventId, tab } = useParams();
   const navigate = useNavigate();
-  const toast = useToast();
   const { isAdmin } = useAuth();
 
   const [event, setEvent] = useState(null);
@@ -36,14 +35,21 @@ export default function EventWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState(null); // 404 | 403 | 500
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(tab || 'overview');
 
-  const fetchEventData = async () => {
+  useEffect(() => {
+    if (tab && tab !== activeTab) {
+      setActiveTab(tab);
+    }
+  }, [tab, activeTab]);
+
+  const fetchEventData = useCallback(async () => {
+    if (!eventId) return;
     setLoading(true);
     setErrorStatus(null);
     try {
       const res = await api.get(`/organizer/events/${eventId}`);
-      if (res.data.success) {
+      if (res.data?.success) {
         setEvent(res.data.data);
         setUserRole(res.data.userRole || (isAdmin ? 'admin' : 'viewer'));
         setPermissions(res.data.permissions || []);
@@ -51,21 +57,14 @@ export default function EventWorkspacePage() {
     } catch (err) {
       const status = err.response?.status || 500;
       setErrorStatus(status);
-      if (status === 404) {
-        toast.error('Event not found or inaccessible');
-      } else if (status === 403) {
-        toast.error('You do not have permission to manage this event');
-      }
     } finally {
       setLoading(false);
     }
-  };
+  }, [eventId, isAdmin]);
 
   useEffect(() => {
-    if (eventId) {
-      fetchEventData();
-    }
-  }, [eventId]);
+    fetchEventData();
+  }, [fetchEventData]);
 
   if (loading) {
     return (
@@ -75,13 +74,38 @@ export default function EventWorkspacePage() {
     );
   }
 
-  if (errorStatus === 404) {
+  if (errorStatus) {
+    const is404 = errorStatus === 404;
+    const is403 = errorStatus === 403;
+    return (
+      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+        <EmptyState
+          icon={is403 ? '🔒' : is404 ? '🔍' : '⚠️'}
+          title={is403 ? 'Access Forbidden' : is404 ? 'Event Not Found' : 'Unable to Load Event'}
+          description={
+            is403
+              ? 'You are not authorized to manage this event. Only assigned staff members or institution administrators can access this workspace.'
+              : is404
+              ? 'The event you are trying to view does not exist or may have an outdated link.'
+              : 'A network or server error occurred while retrieving this event workspace. Please return to the dashboard.'
+          }
+          action={
+            <Link to="/organizer/dashboard" className="btn btn-primary btn-sm">
+              Back to Dashboard
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!event) {
     return (
       <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
         <EmptyState
           icon="🔍"
           title="Event Not Found"
-          description="The event you are trying to view does not exist or belongs to another college institution."
+          description="The event workspace could not be located."
           action={
             <Link to="/organizer/dashboard" className="btn btn-primary btn-sm">
               Back to Dashboard
@@ -91,25 +115,6 @@ export default function EventWorkspacePage() {
       </div>
     );
   }
-
-  if (errorStatus === 403) {
-    return (
-      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
-        <EmptyState
-          icon="🔒"
-          title="Access Forbidden"
-          description="You are not authorized to manage this event. Only assigned staff members or institution administrators can access this workspace."
-          action={
-            <Link to="/organizer/dashboard" className="btn btn-primary btn-sm">
-              Back to Dashboard
-            </Link>
-          }
-        />
-      </div>
-    );
-  }
-
-  if (!event) return null;
 
   // Build tabs based on permissions
   const availableTabs = [
@@ -118,6 +123,7 @@ export default function EventWorkspacePage() {
     { id: 'schedule', label: 'Schedule', icon: '📅' },
     { id: 'venue', label: 'Venue & Zones', icon: '🗺️' },
     { id: 'announcements', label: 'Announcements', icon: '📢' },
+    { id: 'notifications', label: 'Notifications', icon: '🔔' },
     { id: 'faqs', label: 'FAQs', icon: '❓' },
     { id: 'contacts', label: 'Contacts', icon: '📞' },
     { id: 'documents', label: 'Documents', icon: '📁' },
@@ -174,7 +180,10 @@ export default function EventWorkspacePage() {
       <Tabs
         tabs={availableTabs}
         activeTab={activeTab}
-        onTabChange={(tabId) => setActiveTab(tabId)}
+        onTabChange={(tabId) => {
+          setActiveTab(tabId);
+          navigate(`/organizer/events/${eventId}/${tabId}`, { replace: true });
+        }}
       />
 
       {/* Active Tab Panel */}
@@ -208,10 +217,19 @@ export default function EventWorkspacePage() {
             event={event}
             permissions={permissions}
             userRole={userRole}
+            onRefreshEvent={fetchEventData}
           />
         )}
         {activeTab === 'announcements' && (
           <TabAnnouncements
+            event={event}
+            permissions={permissions}
+            userRole={userRole}
+            onRefreshEvent={fetchEventData}
+          />
+        )}
+        {activeTab === 'notifications' && (
+          <TabNotifications
             event={event}
             permissions={permissions}
             userRole={userRole}

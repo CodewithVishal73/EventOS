@@ -1,7 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
-import { getEventPack } from '../lib/db';
+import {
+  getEventPack,
+  saveLocalAgendaItem,
+  removeLocalAgendaItem,
+  getLocalAgendaItems,
+} from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import StatusBadge from '../organizer/components/StatusBadge';
 import EmptyState from '../organizer/components/EmptyState';
@@ -17,7 +22,7 @@ export default function SchedulePage() {
   const [filterType, setFilterType] = useState('all');
   const [onlyMyAgenda, setOnlyMyAgenda] = useState(false);
 
-  // Personal agenda stored locally per event
+  // Personal agenda stored locally per event and synced with pack/API
   const [agendaIds, setAgendaIds] = useState(() => {
     try {
       const stored = localStorage.getItem(`eventos_agenda_${id}`);
@@ -27,16 +32,65 @@ export default function SchedulePage() {
     }
   });
 
-  const toggleAgenda = (subId) => {
+  // Load saved agenda from IDB and online endpoint
+  useEffect(() => {
+    let active = true;
+    const fetchAgenda = async () => {
+      try {
+        const local = await getLocalAgendaItems(id);
+        if (active && local?.length > 0) {
+          const ids = local.map((item) => item.subEventId);
+          setAgendaIds((prev) => Array.from(new Set([...prev, ...ids])));
+        }
+      } catch {
+        // IDB offline fallback
+      }
+
+      if (isOnline) {
+        try {
+          const res = await api.get(`/me/events/${id}/agenda`);
+          if (active && res.data?.success && Array.isArray(res.data.data)) {
+            const serverIds = res.data.data.map((item) => item.subEvent?._id || item.subEvent);
+            setAgendaIds(serverIds);
+            try {
+              localStorage.setItem(`eventos_agenda_${id}`, JSON.stringify(serverIds));
+            } catch {}
+          }
+        } catch {
+          // Unauthenticated or offline
+        }
+      }
+    };
+    fetchAgenda();
+    return () => {
+      active = false;
+    };
+  }, [id, isOnline]);
+
+  const toggleAgenda = async (sub) => {
+    const subId = typeof sub === 'object' ? sub._id : sub;
+    const subObj = typeof sub === 'object' ? sub : subEvents.find((s) => s._id === subId);
+    const inAgenda = agendaIds.includes(subId);
+
     setAgendaIds((prev) => {
-      const next = prev.includes(subId) ? prev.filter((i) => i !== subId) : [...prev, subId];
+      const next = inAgenda ? prev.filter((i) => i !== subId) : [...prev, subId];
       try {
         localStorage.setItem(`eventos_agenda_${id}`, JSON.stringify(next));
-      } catch {
-        // LocalStorage quota/access issue
-      }
+      } catch {}
       return next;
     });
+
+    if (inAgenda) {
+      await removeLocalAgendaItem(id, subId);
+      if (isOnline) {
+        api.delete(`/me/events/${id}/agenda/${subId}`).catch(() => {});
+      }
+    } else {
+      await saveLocalAgendaItem(id, subId, subObj);
+      if (isOnline) {
+        api.post(`/me/events/${id}/agenda`, { subEventId: subId }).catch(() => {});
+      }
+    }
   };
 
   useEffect(() => {
@@ -176,12 +230,24 @@ export default function SchedulePage() {
         >
           ← Back to Event Details
         </Link>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
-          Event Schedule & Agenda
-        </h1>
-        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-          Explore keynotes, competition tracks, and workshops. Bookmark sessions to build your personal itinerary.
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+              📅 Event Schedule & Agenda
+            </h1>
+            <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+              Explore keynotes, competition tracks, and workshops. Save sessions to build your personal itinerary.
+            </p>
+          </div>
+          <Link
+            to={`/events/${id}/my-day`}
+            className="btn btn-primary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
+          >
+            <span>🗓️</span>
+            <span>View My Day ({agendaIds.length})</span>
+          </Link>
+        </div>
       </div>
 
       {/* Offline Notice Banner */}

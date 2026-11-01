@@ -136,6 +136,27 @@ const eventSchema = new mongoose.Schema(
     schedule: [scheduleItemSchema],
     contacts: [contactSchema],
     rules: [{ type: String, trim: true }],
+    map: {
+      center: {
+        lat: { type: Number, default: 28.545 },
+        lng: { type: Number, default: 77.192 },
+      },
+      zoom: { type: Number, default: 17 },
+      bounds: {
+        north: { type: Number, default: null },
+        south: { type: Number, default: null },
+        east: { type: Number, default: null },
+        west: { type: Number, default: null },
+      },
+      levels: [
+        {
+          key: { type: String, required: true },
+          label: { type: String, required: true },
+          order: { type: Number, default: 0 },
+        },
+      ],
+      defaultLevel: { type: String, default: '0' },
+    },
     maxAttendees: { type: Number, default: 1000 }, // legacy compatibility
     isPublic: { type: Boolean, default: true }, // legacy compatibility
     packVersion: { type: Number, default: 1 },

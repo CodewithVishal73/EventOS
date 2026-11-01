@@ -45,7 +45,35 @@ import { getGateRoster } from '../controllers/qr.controller.js';
 import { getVolunteers, getVolunteerSuggestions } from '../controllers/volunteer.controller.js';
 import { getEventAnalytics } from '../controllers/analytics.controller.js';
 import { getEventAuditLogs, rejectMutation } from '../controllers/audit.controller.js';
+import {
+  getOrganizerMapConfig,
+  updateMapConfig,
+  getPlaces,
+  createPlace,
+  updatePlace,
+  deletePlace,
+  bulkImportPlaces,
+  getGraph,
+  saveGraph,
+  validateGraphEndpoint,
+  exportGeoJSON,
+  importGeoJSON,
+  importOsmWalkways,
+  getOverlays,
+  createOverlay,
+  deleteOverlay,
+  publishMapUpdate,
+} from '../controllers/map.controller.js';
+import {
+  createNotification,
+  getOrganizerNotifications,
+  cancelScheduledNotification,
+  previewAudience,
+  getTemplates,
+  handleEmergencyBroadcast,
+} from '../controllers/notification.controller.js';
 import { protectOrganizer } from '../middleware/auth.middleware.js';
+import { requirePermission } from '../middleware/permission.middleware.js';
 import { validateBody } from '../validators/auth.validator.js';
 import { createEventSchema, updateEventSchema } from '../validators/event.validator.js';
 import {
@@ -148,5 +176,45 @@ router.post('/:id/audit', rejectMutation);
 router.put('/:id/audit', rejectMutation);
 router.patch('/:id/audit', rejectMutation);
 router.delete('/:id/audit', rejectMutation);
+
+// Map, Walkway Graph, Overlays, GeoJSON & Diagnostics (requires map:manage)
+router.get('/:id/map/config', requirePermission('map:manage'), getOrganizerMapConfig);
+router.put('/:id/map/config', requirePermission('map:manage'), updateMapConfig);
+router.get('/:id/map/places', requirePermission('map:manage'), getPlaces);
+router.post('/:id/map/places', requirePermission('map:manage'), createPlace);
+router.put('/:id/map/places/:placeId', requirePermission('map:manage'), updatePlace);
+router.delete('/:id/map/places/:placeId', requirePermission('map:manage'), deletePlace);
+router.post('/:id/map/places/bulk', requirePermission('map:manage'), bulkImportPlaces);
+router.get('/:id/map/graph', requirePermission('map:manage'), getGraph);
+router.put('/:id/map/graph', requirePermission('map:manage'), saveGraph);
+router.post('/:id/map/validate-graph', requirePermission('map:manage'), validateGraphEndpoint);
+router.get('/:id/map/geojson', requirePermission('map:manage'), exportGeoJSON);
+router.post('/:id/map/geojson', requirePermission('map:manage'), importGeoJSON);
+router.post('/:id/map/osm-import', requirePermission('map:manage'), importOsmWalkways);
+router.get('/:id/map/overlays', requirePermission('map:manage'), getOverlays);
+router.post('/:id/map/overlays', requirePermission('map:manage'), uploadLimiter, documentUpload.single('file'), createOverlay);
+router.delete('/:id/map/overlays/:overlayId', requirePermission('map:manage'), deleteOverlay);
+router.post('/:id/map/publish', requirePermission('map:manage'), publishMapUpdate);
+
+// Notification Rate Limiters
+const notificationSendLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: { success: false, message: 'Too many notification requests. Please slow down.' },
+});
+
+const emergencyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { success: false, message: 'Too many emergency requests. Please slow down.' },
+});
+
+// Notifications & Emergency Broadcast (Prompt 16)
+router.get('/:id/notifications', requirePermission('notify:send'), getOrganizerNotifications);
+router.post('/:id/notifications', requirePermission('notify:send'), notificationSendLimiter, createNotification);
+router.patch('/:id/notifications/:notificationId/cancel', requirePermission('notify:send'), cancelScheduledNotification);
+router.post('/:id/notifications/preview-audience', requirePermission('notify:send'), previewAudience);
+router.get('/:id/notifications/templates', requirePermission('notify:send'), getTemplates);
+router.post('/:id/notifications/emergency', requirePermission('notify:emergency'), emergencyLimiter, handleEmergencyBroadcast);
 
 export default router;

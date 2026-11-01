@@ -1,0 +1,16 @@
+{
+  "name": "eventos",
+  "version": "1.0.0",
+  "description": "EventOS - Standalone Event Operations & Offline Passing Platform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:wording": "node scripts/check-wording.mjs",
+    "test:client": "npm --prefix client test",
+    "test:server": "npm --prefix server test",
+    "test:e2e": "node tests/e2e-crawler.mjs",
+    "build:client": "npm --prefix client run build",
+    "lint:client": "npm --prefix client run lint"
+  }
+}
+

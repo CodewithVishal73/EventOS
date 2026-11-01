@@ -1,10 +1,52 @@
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
+import api from '../lib/api';
 import SyncStatus from './SyncStatus';
 
 export default function Navbar() {
   const { user, organizerUser, logout } = useAuth();
+  const socket = useSocket();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const fetchUnreadCount = async () => {
+    if (!user) return;
+    try {
+      const res = await api.get('/me/notifications/unread-count');
+      if (res.data?.success) {
+        setUnreadCount(res.data.data.unreadCount || 0);
+      }
+    } catch {
+      // Non-fatal if offline
+    }
+  };
+
+  useEffect(() => {
+    fetchUnreadCount();
+  }, [user]);
+
+  // Real-time unread counter update & reconnect catch-up
+  useEffect(() => {
+    if (!socket || !user) return;
+
+    const handleNew = () => {
+      setUnreadCount((prev) => prev + 1);
+    };
+
+    const handleReconnect = () => {
+      fetchUnreadCount();
+    };
+
+    socket.on('notification:new', handleNew);
+    socket.on('connect', handleReconnect);
+
+    return () => {
+      socket.off('notification:new', handleNew);
+      socket.off('connect', handleReconnect);
+    };
+  }, [socket, user]);
 
   const handleLogout = () => {
     logout();
@@ -57,6 +99,50 @@ export default function Navbar() {
           <SyncStatus />
           {user ? (
             <div className="navbar-user">
+              <Link
+                to="/notifications"
+                className="navbar-bell-btn"
+                title="Notifications"
+                aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  fontSize: '1.15rem',
+                  color: '#475569',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  textDecoration: 'none',
+                }}
+              >
+                <span>🔔</span>
+                {unreadCount > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-4px',
+                      right: '-4px',
+                      background: '#ef4444',
+                      color: '#ffffff',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      minWidth: '18px',
+                      height: '18px',
+                      borderRadius: '999px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '0 4px',
+                      boxShadow: '0 0 0 2px #ffffff',
+                    }}
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </Link>
               {user.college && (
                 <span className="navbar-college-pill" title={`Affiliated with ${user.college.name}`}>
                   🏛️ {user.college.name}

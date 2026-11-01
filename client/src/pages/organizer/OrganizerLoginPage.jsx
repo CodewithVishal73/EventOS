@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -11,15 +11,32 @@ export default function OrganizerLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isUnlocked, setIsUnlocked] = useState(false);
 
-  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  // Keep fields clean on mount and force-clear any aggressive password manager autofill
+  useEffect(() => {
+    setForm({ email: '', password: '' });
+    const timer = setTimeout(() => {
+      setIsUnlocked(true);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const unlockInputs = () => {
+    if (!isUnlocked) setIsUnlocked(true);
+  };
+
+  const handleChange = (e) => {
+    const field = e.target.dataset.field || e.target.name;
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const org = await organizerLogin(form.email, form.password);
+      const org = await organizerLogin(form.email.trim(), form.password);
       toast.success('Welcome to Ops Command!', `Signed in as ${org.name}`);
       navigate('/organizer/dashboard');
     } catch (err) {
@@ -63,17 +80,28 @@ export default function OrganizerLoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="el-auth-form">
+            <form onSubmit={handleSubmit} className="el-auth-form" autoComplete="off">
               <div className="form-group">
                 <label className="form-label" htmlFor="org-email">Organizer / Admin Email</label>
                 <input
                   id="org-email"
-                  name="email"
-                  type="email"
+                  name="auth_org_identity"
+                  data-field="email"
+                  type="text"
                   className="form-control"
-                  placeholder="organizer@college.edu"
+                  placeholder="organizer@institution.edu"
                   value={form.email}
                   onChange={handleChange}
+                  onFocus={unlockInputs}
+                  onClick={unlockInputs}
+                  readOnly={!isUnlocked}
+                  autoComplete="one-time-code"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck="false"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
                   required
                 />
               </div>
@@ -86,12 +114,27 @@ export default function OrganizerLoginPage() {
                 <div className="el-password-input-wrapper">
                   <input
                     id="org-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
+                    name="auth_org_secret"
+                    data-field="password"
+                    type="text"
+                    style={{
+                      WebkitTextSecurity: showPassword ? 'none' : 'disc',
+                      textSecurity: showPassword ? 'none' : 'disc',
+                    }}
                     className="form-control"
                     placeholder="••••••••"
                     value={form.password}
                     onChange={handleChange}
+                    onFocus={unlockInputs}
+                    onClick={unlockInputs}
+                    readOnly={!isUnlocked}
+                    autoComplete="one-time-code"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-form-type="other"
                     required
                   />
                   <button
@@ -99,6 +142,7 @@ export default function OrganizerLoginPage() {
                     className="el-password-toggle"
                     onClick={() => setShowPassword(!showPassword)}
                     tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? '👁️' : '👁️‍🗨️'}
                   </button>
@@ -129,36 +173,6 @@ export default function OrganizerLoginPage() {
                 </Link>
               </div>
             </div>
-
-            {/* Demo Organizer Pills - DEV only */}
-            {import.meta.env.DEV && (
-              <div className="el-demo-box">
-                <div className="el-demo-heading">⚡ Demo Staff Credentials:</div>
-                <div className="el-demo-pills">
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'admin@apex.example', password: 'password123' })}
-                  >
-                    👑 Platform Admin
-                  </button>
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'organizer@apex.example', password: 'password123' })}
-                  >
-                    🎯 Apex Organizer
-                  </button>
-                  <button
-                    type="button"
-                    className="el-demo-btn"
-                    onClick={() => setForm({ email: 'organizer@b.example', password: 'password123' })}
-                  >
-                    🎯 Beacon Organizer
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -200,11 +214,11 @@ export default function OrganizerLoginPage() {
         .el-auth-footer { text-align: center; font-size: 0.9rem; color: #64748b; margin-top: 1.75rem; }
         .el-auth-link { color: #4f46e5; font-weight: 600; }
         .el-auth-link:hover { text-decoration: underline; }
-        .el-demo-box { margin-top: 1.5rem; padding: 14px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: var(--radius-md); }
-        .el-demo-heading { font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 8px; }
-        .el-demo-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-        .el-demo-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: var(--radius-full); padding: 4px 12px; font-size: 0.75rem; font-weight: 600; color: #334155; cursor: pointer; transition: all var(--transition-fast); }
-        .el-demo-btn:hover { background: #eef2ff; border-color: #a5b4fc; color: #4338ca; }
+        
+        
+        
+        
+        
         .el-auth-banner-column { position: relative; display: flex; align-items: flex-end; padding: 4rem; overflow: hidden; }
         .el-auth-gradient-art { position: absolute; inset: 0; background: radial-gradient(circle at 80% 20%, rgba(255,255,255,0.15) 0%, transparent 60%); filter: blur(40px); }
         .el-auth-quote-card { position: relative; z-index: 2; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px; padding: 2.25rem; color: #ffffff; max-width: 520px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); }
