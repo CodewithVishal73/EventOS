@@ -43,9 +43,9 @@ export default function EventWorkspacePage() {
     }
   }, [tab, activeTab]);
 
-  const fetchEventData = useCallback(async () => {
+  const fetchEventData = useCallback(async (isInitial = false) => {
     if (!eventId) return;
-    setLoading(true);
+    if (isInitial) setLoading(true);
     setErrorStatus(null);
     try {
       const res = await api.get(`/organizer/events/${eventId}`);
@@ -63,8 +63,8 @@ export default function EventWorkspacePage() {
   }, [eventId, isAdmin]);
 
   useEffect(() => {
-    fetchEventData();
-  }, [fetchEventData]);
+    fetchEventData(true);
+  }, [eventId, isAdmin]);
 
   if (loading) {
     return (

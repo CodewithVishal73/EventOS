@@ -39,6 +39,7 @@ import {
   deleteContact,
   uploadDocument,
   deleteDocument,
+  getDocuments,
   getEventUpdates,
 } from '../controllers/content.controller.js';
 import { getGateRoster } from '../controllers/qr.controller.js';
@@ -138,6 +139,7 @@ router.put('/:id/contacts/:contactId', validateBody(contactUpdateSchema), update
 router.delete('/:id/contacts/:contactId', deleteContact);
 
 // Documents CRUD
+router.get('/:id/documents', getDocuments);
 router.post('/:id/documents', uploadLimiter, documentUpload.single('file'), uploadDocument);
 router.delete('/:id/documents/:docId', deleteDocument);
 
@@ -189,8 +191,11 @@ router.get('/:id/map/graph', requirePermission('map:manage'), getGraph);
 router.put('/:id/map/graph', requirePermission('map:manage'), saveGraph);
 router.post('/:id/map/validate-graph', requirePermission('map:manage'), validateGraphEndpoint);
 router.get('/:id/map/geojson', requirePermission('map:manage'), exportGeoJSON);
+router.get('/:id/map/export-geojson', requirePermission('map:manage'), exportGeoJSON);
 router.post('/:id/map/geojson', requirePermission('map:manage'), importGeoJSON);
+router.post('/:id/map/import-geojson', requirePermission('map:manage'), importGeoJSON);
 router.post('/:id/map/osm-import', requirePermission('map:manage'), importOsmWalkways);
+router.post('/:id/map/import-osm', requirePermission('map:manage'), importOsmWalkways);
 router.get('/:id/map/overlays', requirePermission('map:manage'), getOverlays);
 router.post('/:id/map/overlays', requirePermission('map:manage'), uploadLimiter, documentUpload.single('file'), createOverlay);
 router.delete('/:id/map/overlays/:overlayId', requirePermission('map:manage'), deleteOverlay);

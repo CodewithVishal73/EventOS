@@ -2,8 +2,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../lib/api';
 
+let cachedEvents = null;
+let lastFetchTime = 0;
+const CACHE_TTL_MS = 15000;
+
 export default function EventSwitcher({ currentEventId = '' }) {
-  const [events, setEvents] = useState([]);
+  const [events, setEvents] = useState(cachedEvents || []);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const params = useParams();
@@ -12,11 +16,20 @@ export default function EventSwitcher({ currentEventId = '' }) {
 
   useEffect(() => {
     let mounted = true;
+    const now = Date.now();
+
+    if (cachedEvents && now - lastFetchTime < CACHE_TTL_MS) {
+      setEvents(cachedEvents);
+      return;
+    }
+
     const fetchEvents = async () => {
       setLoading(true);
       try {
         const res = await api.get('/organizer/events');
         if (mounted && res.data.success) {
+          cachedEvents = res.data.data;
+          lastFetchTime = Date.now();
           setEvents(res.data.data);
         }
       } catch {
@@ -77,4 +90,3 @@ export default function EventSwitcher({ currentEventId = '' }) {
     </div>
   );
 }
-

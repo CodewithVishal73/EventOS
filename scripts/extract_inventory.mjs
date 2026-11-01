@@ -19,10 +19,10 @@ const mountMap = {
 };
 
 const serverRoutes = [
-  { method: 'GET', path: '/health', auth: 'None', permission: 'None', validated: 'No', source: 'app.js' },
-  { method: 'GET', path: '/api/health', auth: 'None', permission: 'None', validated: 'No', source: 'app.js' },
-  { method: 'GET', path: '/ready', auth: 'None', permission: 'None', validated: 'No', source: 'app.js' },
-  { method: 'GET', path: '/api/ready', auth: 'None', permission: 'None', validated: 'No', source: 'app.js' },
+  { method: 'GET', path: '/health', auth: 'None', audience: 'public', permission: 'None', validated: 'No', source: 'app.js' },
+  { method: 'GET', path: '/api/health', auth: 'None', audience: 'public', permission: 'None', validated: 'No', source: 'app.js' },
+  { method: 'GET', path: '/ready', auth: 'None', audience: 'public', permission: 'None', validated: 'No', source: 'app.js' },
+  { method: 'GET', path: '/api/ready', auth: 'None', audience: 'public', permission: 'None', validated: 'No', source: 'app.js' },
 ];
 
 for (const file of routeFiles) {
@@ -39,10 +39,26 @@ for (const file of routeFiles) {
       const fullEndpoint = (baseMount + (subPath === '/' ? '' : subPath)).replace(/\/+/g, '/');
       
       let auth = 'None';
-      if (line.includes('protectAttendee') || content.includes('protectAttendee') && line.includes('protect')) auth = 'Attendee (JWT)';
-      else if (line.includes('protectOrganizer')) auth = 'Organizer (JWT)';
-      else if (line.includes('protectAdmin') || line.includes('requireAdmin')) auth = 'Admin (JWT)';
-      else if (line.includes('protect') || line.includes('authenticate')) auth = 'Authenticated';
+      if (line.includes('protectAttendee') || (content.includes('protectAttendee') && line.includes('protect'))) {
+        auth = 'Attendee (JWT)';
+      } else if (line.includes('protectOrganizer') || (content.includes('router.use(protectOrganizer)'))) {
+        auth = 'Organizer (JWT)';
+      } else if (line.includes('protectAdmin') || line.includes('requireAdmin') || fullEndpoint.startsWith('/api/admin')) {
+        auth = 'Admin (JWT)';
+      } else if (line.includes('protect') || line.includes('authenticate')) {
+        auth = 'Authenticated';
+      }
+
+      let audience = 'public';
+      if (fullEndpoint.startsWith('/api/admin')) {
+        audience = 'admin';
+      } else if (fullEndpoint.startsWith('/api/organizer') || auth.includes('Organizer')) {
+        audience = 'organizer';
+      } else if (fullEndpoint.startsWith('/api/me') || auth.includes('Attendee') || fullEndpoint.includes('/register')) {
+        audience = 'attendee';
+      } else if (auth !== 'None') {
+        audience = 'authenticated';
+      }
       
       let permission = 'None';
       const permMatch = line.match(/requirePermission\s*\(\s*['"]([^'"]+)['"]/);
@@ -57,6 +73,7 @@ for (const file of routeFiles) {
         method,
         path: fullEndpoint,
         auth,
+        audience,
         permission,
         validated,
         source: `${file}:${idx + 1}`
@@ -65,14 +82,6 @@ for (const file of routeFiles) {
   });
 }
 
-// Client routes from App.jsx
-const clientApp = fs.readFileSync('./client/src/App.jsx', 'utf8');
-const clientRoutes = [];
-const routeMatches = [...clientApp.matchAll(/<Route\s+path=["']([^"']+)["']\s+element=\{<([^/>]+)\s*\/?>\}/g)];
-for (const m of routeMatches) {
-  clientRoutes.push({ path: m[1], component: m[2].trim() });
-}
-
-fs.writeFileSync('.work/inventory_raw.json', JSON.stringify({ serverRoutes, clientRoutes }, null, 2));
-console.log(`Server routes found: ${serverRoutes.length}, Client routes found: ${clientRoutes.length}`);
-
+// Write to .work/inventory_raw.json
+fs.writeFileSync('.work/inventory_raw.json', JSON.stringify({ serverRoutes }, null, 2));
+console.log(`Extracted ${serverRoutes.length} server routes with audience into .work/inventory_raw.json`);

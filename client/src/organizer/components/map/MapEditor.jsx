@@ -90,6 +90,9 @@ function MapController({
   return null;
 }
 
+const mapDataCache = new Map();
+const MAP_CACHE_TTL = 30000;
+
 export default function MapEditor({ event, permissions = [], userRole = '', onMapPublished }) {
   const toast = useToast();
   const canManage = permissions.includes('map:manage') || userRole === 'admin';
@@ -200,44 +203,85 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
   const [showConfigModal, setShowConfigModal] = useState(false);
 
   // Initial Fetch
-  const loadMapData = useCallback(async () => {
+  const loadMapData = useCallback(async (force = false) => {
+    const cached = mapDataCache.get(event._id);
+    if (!force && cached && Date.now() - cached.time < MAP_CACHE_TTL) {
+      if (cached.config) {
+        setConfig((prev) => ({ ...prev, ...cached.config }));
+        if (cached.config.defaultLevel !== undefined) {
+          setCurrentLevel(cached.config.defaultLevel);
+        }
+      }
+      if (cached.places) setPlaces(cached.places);
+      if (cached.nodes && cached.edges) {
+        setNodes(cached.nodes);
+        setEdges(cached.edges);
+        setHistory([{ nodes: cached.nodes, edges: cached.edges }]);
+        setHistoryIndex(0);
+        setIsGraphDirty(false);
+      }
+      if (cached.overlays) setOverlays(cached.overlays);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
+    setLoadError(false);
     try {
-      const [configRes, placesRes, graphRes, overlaysRes] = await Promise.all([
+      const results = await Promise.allSettled([
         api.get(`/organizer/events/${event._id}/map/config`),
         api.get(`/organizer/events/${event._id}/map/places`),
         api.get(`/organizer/events/${event._id}/map/graph`),
         api.get(`/organizer/events/${event._id}/map/overlays`),
       ]);
 
-      if (configRes.data?.data) {
-        setConfig((prev) => ({ ...prev, ...configRes.data.data }));
-        if (configRes.data.data.defaultLevel !== undefined) {
-          setCurrentLevel(configRes.data.data.defaultLevel);
+      const [configRes, placesRes, graphRes, overlaysRes] = results;
+
+      const loadedConfig = configRes.status === 'fulfilled' ? configRes.value.data?.data : null;
+      const loadedPlaces = placesRes.status === 'fulfilled' ? placesRes.value.data?.data : [];
+      const loadedNodes = graphRes.status === 'fulfilled' ? graphRes.value.data?.data?.nodes || [] : [];
+      const loadedEdges = graphRes.status === 'fulfilled' ? graphRes.value.data?.data?.edges || [] : [];
+      const loadedOverlays = overlaysRes.status === 'fulfilled' ? overlaysRes.value.data?.data : [];
+
+      if (loadedConfig) {
+        setConfig((prev) => ({ ...prev, ...loadedConfig }));
+        if (loadedConfig.defaultLevel !== undefined) {
+          setCurrentLevel(loadedConfig.defaultLevel);
         }
       }
-      if (placesRes.data?.data) {
-        setPlaces(placesRes.data.data);
+      if (loadedPlaces) {
+        setPlaces(loadedPlaces);
       }
-      if (graphRes.data?.data) {
-        const loadedNodes = graphRes.data.data.nodes || [];
-        const loadedEdges = graphRes.data.data.edges || [];
+      if (loadedNodes.length || loadedEdges.length) {
         setNodes(loadedNodes);
         setEdges(loadedEdges);
-        // Initialize history
         setHistory([{ nodes: loadedNodes, edges: loadedEdges }]);
         setHistoryIndex(0);
         setIsGraphDirty(false);
       }
-      if (overlaysRes.data?.data) {
-        setOverlays(overlaysRes.data.data);
+      if (loadedOverlays) {
+        setOverlays(loadedOverlays);
       }
-    } catch (err) {
-      toast.error('Failed to load map data: ' + (err.response?.data?.message || err.message));
+
+      mapDataCache.set(event._id, {
+        config: loadedConfig,
+        places: loadedPlaces,
+        nodes: loadedNodes,
+        edges: loadedEdges,
+        overlays: loadedOverlays,
+        time: Date.now(),
+      });
+
+      const allFailed = results.every((r) => r.status === 'rejected');
+      if (allFailed) {
+        setLoadError(true);
+      }
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [event._id, toast]);
+  }, [event._id]);
 
   useEffect(() => {
     loadMapData();
@@ -776,7 +820,7 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
   // GeoJSON Export
   const handleExportGeoJSON = async () => {
     try {
-      const res = await api.get(`/organizer/events/${event._id}/map/export-geojson`);
+      const res = await api.get(`/organizer/events/${event._id}/map/geojson`);
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(res.data.data, null, 2));
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute('href', dataStr);
@@ -797,7 +841,7 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const res = await api.post(`/organizer/events/${event._id}/map/import-geojson`, {
+      const res = await api.post(`/organizer/events/${event._id}/map/geojson`, {
         geojson: parsed,
         level: currentLevel,
       });
@@ -814,7 +858,7 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
   const handleImportOSM = async () => {
     if (!window.confirm('Import nearby public walkways from OpenStreetMap into this event?')) return;
     try {
-      const res = await api.post(`/organizer/events/${event._id}/map/import-osm`, {
+      const res = await api.post(`/organizer/events/${event._id}/map/osm-import`, {
         level: currentLevel,
       });
       if (res.data?.success) {

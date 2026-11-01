@@ -1,5 +1,6 @@
 import EventStaff from '../models/EventStaff.model.js';
 import { hasPermission } from '../config/permissions.js';
+import { canManageEvent } from '../services/eventAccess.service.js';
 
 /**
  * Middleware enforcing fine-grained event permissions.
@@ -35,10 +36,15 @@ export const requirePermission = (permission, options = {}) => {
       }
 
       // Look up EventStaff record for this user and event
-      const staff = await EventStaff.findOne({ event: eventId, user: req.user._id });
+      let staff = await EventStaff.findOne({ event: eventId, user: req.user._id });
 
-      // If user is not staff on this event, return 404 to avoid leaking existence
+      // Fallback: check if user is the event organizer/creator acting as owner
       if (!staff) {
+        const canManage = await canManageEvent(req.user, eventId, permission);
+        if (canManage) {
+          req.staff = { role: 'owner', event: eventId, user: req.user._id };
+          return next();
+        }
         return res.status(404).json({ success: false, message: 'Event not found or not accessible' });
       }
 

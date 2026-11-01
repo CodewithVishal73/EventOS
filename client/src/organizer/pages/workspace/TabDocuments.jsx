@@ -13,6 +13,7 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
 
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // Upload state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -30,13 +31,14 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
 
   const fetchDocuments = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const res = await api.get(`/events/${event._id}/documents`);
+      const res = await api.get(`/organizer/events/${event._id}/documents`);
       if (res.data.success) {
         setDocuments(res.data.data);
       }
     } catch {
-      toast.error('Failed to load documents');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -160,6 +162,13 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
 
       {loading ? (
         <SkeletonLoader count={3} type="row" />
+      ) : loadError ? (
+        <div style={{ textAlign: 'center', padding: '2rem', background: '#fef2f2', borderRadius: '8px', border: '1px solid #fecaca' }}>
+          <p style={{ color: '#b91c1c', marginBottom: '0.75rem', fontWeight: 600 }}>Unable to load documents for this event.</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={fetchDocuments}>
+            ↻ Retry
+          </button>
+        </div>
       ) : documents.length === 0 ? (
         <EmptyState
           icon="📁"
