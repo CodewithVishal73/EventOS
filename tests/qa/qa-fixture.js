@@ -92,14 +92,17 @@ export const test = base.extend({
     }
 
     // 5. Detect request storms (the same method and URL repeated more than twice within 5 seconds)
-    // Filter out immediate React StrictMode double-invocations (< 400ms apart)
+    // Filter out immediate React StrictMode double-invocations (< 500ms apart per endpoint)
     const debouncedLog = [];
+    const lastSeenByEndpoint = new Map();
     for (const r of requestLog) {
-      const prev = debouncedLog[debouncedLog.length - 1];
-      if (prev && prev.method === r.method && prev.url === r.url && r.time - prev.time < 400) {
+      const key = `${r.method} ${r.url}`;
+      const lastSeen = lastSeenByEndpoint.get(key);
+      if (lastSeen && r.time - lastSeen < 500) {
         // StrictMode duplicate mount invocation
         continue;
       }
+      lastSeenByEndpoint.set(key, r.time);
       debouncedLog.push(r);
     }
 

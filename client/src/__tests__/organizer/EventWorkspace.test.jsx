@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, BrowserRouter } from 'react-router-dom';
 import React from 'react';
-import EventWorkspacePage from '../../organizer/pages/workspace/EventWorkspacePage';
+import EventWorkspacePage, { clearWorkspaceCache } from '../../organizer/pages/workspace/EventWorkspacePage';
 import TabDetails from '../../organizer/pages/workspace/TabDetails';
 import TabOverview from '../../organizer/pages/workspace/TabOverview';
 import api from '../../lib/api';
@@ -40,6 +40,7 @@ describe('Event Workspace Permissions & Role Visibility', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearWorkspaceCache();
     vi.spyOn(ToastContext, 'useToast').mockReturnValue(mockToast);
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       organizerUser: { _id: 'user1', name: 'John Doe', role: 'organizer' },

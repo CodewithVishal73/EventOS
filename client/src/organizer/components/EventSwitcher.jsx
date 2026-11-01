@@ -27,7 +27,7 @@ export default function EventSwitcher({ currentEventId = '' }) {
       setLoading(true);
       try {
         const res = await api.get('/organizer/events');
-        if (mounted && res.data.success) {
+        if (mounted && res.data.success && Array.isArray(res.data.data)) {
           cachedEvents = res.data.data;
           lastFetchTime = Date.now();
           setEvents(res.data.data);
@@ -44,7 +44,8 @@ export default function EventSwitcher({ currentEventId = '' }) {
     };
   }, []);
 
-  if (events.length === 0) return null;
+  const eventList = Array.isArray(events) ? events : [];
+  if (eventList.length === 0) return null;
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -79,7 +80,7 @@ export default function EventSwitcher({ currentEventId = '' }) {
       >
         <option value="all">📂 All Events</option>
         <optgroup label="Switch Workspace">
-          {events.map((ev) => (
+          {eventList.map((ev) => (
             <option key={ev._id} value={ev._id}>
               {ev.name} ({ev.status})
             </option>

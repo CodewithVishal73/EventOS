@@ -5,14 +5,23 @@ import { useSocket } from '../context/SocketContext';
 import api from '../lib/api';
 import SyncStatus from './SyncStatus';
 
+let lastUnreadFetchTime = 0;
+const UNREAD_FETCH_COOLDOWN = 15000;
+
 export default function Navbar() {
   const { user, organizerUser, logout } = useAuth();
   const socket = useSocket();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const fetchUnreadCount = async () => {
+  const fetchUnreadCount = async (force = false) => {
     if (!user) return;
+    const now = Date.now();
+    const storedTime = Number(sessionStorage.getItem('eventos_last_unread_check') || 0);
+    if (!force && (now - lastUnreadFetchTime < UNREAD_FETCH_COOLDOWN || now - storedTime < UNREAD_FETCH_COOLDOWN)) return;
+    lastUnreadFetchTime = now;
+    sessionStorage.setItem('eventos_last_unread_check', String(now));
+
     try {
       const res = await api.get('/me/notifications/unread-count');
       if (res.data?.success) {
@@ -25,7 +34,7 @@ export default function Navbar() {
 
   useEffect(() => {
     fetchUnreadCount();
-  }, [user]);
+  }, [user?._id]);
 
   // Real-time unread counter update & reconnect catch-up
   useEffect(() => {
