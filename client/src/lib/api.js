@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+const baseURL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`
+  : '/api';
+
+const api = axios.create({ baseURL });
 
 // Attach appropriate JWT token based on route namespace (strictly isolated)
 api.interceptors.request.use((config) => {
