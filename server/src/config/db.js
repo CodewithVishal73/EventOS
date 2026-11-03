@@ -10,9 +10,6 @@ const connectDB = async () => {
     return conn;
   } catch (error) {
     console.error(`❌ MongoDB connection error: ${error.message}`);
-    if (process.env.VERCEL) {
-      throw error;
-    }
     process.exit(1);
   }
 };
