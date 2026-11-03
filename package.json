@@ -11,6 +11,7 @@
     "test:e2e": "node tests/e2e-crawler.mjs",
     "test:qa": "playwright test --config=playwright.config.js",
     "test:all": "npm run test:client && npm run test:server && npm run test:e2e && npm run check:wording",
+    "build": "node scripts/build.mjs",
     "build:client": "npm --prefix client run build",
     "lint:client": "npm --prefix client run lint",
     "qa:stack": "node scripts/qa-stack.mjs",
