@@ -8,6 +8,7 @@ const REQUIRED = ['JWT_SECRET', 'MONGODB_URI'];
 const SMTP_REQUIRED = ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'];
 
 export function validateEnv() {
+  if (process.env.NODE_ENV === 'test') return;
   const missing = REQUIRED.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     console.error(`\n❌ Missing required environment variables: ${missing.join(', ')}`);

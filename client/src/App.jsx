@@ -47,6 +47,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const AcceptInvitePage = lazy(() => import('./pages/organizer/AcceptInvitePage'));
 const AdminCollegesPage = lazy(() => import('./pages/organizer/AdminCollegesPage'));
+const MasterAdminSettingsPage = lazy(() => import('./pages/organizer/MasterAdminSettingsPage'));
 const EventWizardPage = lazy(() => import('./organizer/pages/wizard/EventWizardPage'));
 const LegacyOrganizerOps = lazy(() => import('./pages/OrganizerDashboard'));
 
@@ -118,6 +119,8 @@ function AppRoutes() {
             }
           />
           <Route path="admin/colleges" element={<AdminCollegesPage />} />
+          <Route path="admin/settings" element={<MasterAdminSettingsPage />} />
+          <Route path="admin/smtp" element={<MasterAdminSettingsPage />} />
         </Route>
 
         {/* Public & Attendee Routes */}

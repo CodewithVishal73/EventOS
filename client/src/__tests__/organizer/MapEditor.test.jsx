@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
-import MapEditor from '../../organizer/components/map/MapEditor';
+import MapEditor, { clearMapDataCache } from '../../organizer/components/map/MapEditor';
 import api from '../../lib/api';
 import * as ToastContext from '../../context/ToastContext';
 
@@ -102,6 +102,7 @@ describe('Organizer Map Editor & Walkway Graph UI', () => {
   ];
 
   beforeEach(() => {
+    clearMapDataCache();
     vi.clearAllMocks();
     vi.spyOn(ToastContext, 'useToast').mockReturnValue(mockToast);
 
@@ -371,5 +372,93 @@ describe('Organizer Map Editor & Walkway Graph UI', () => {
     fireEvent.click(coverageTab);
 
     expect(screen.getByText(/Network Reachability & Outliers/i)).toBeDefined();
+  });
+
+  it('syncs map location with event venue coordinates and renders Locate Venue button', async () => {
+    const eventWithVenue = {
+      ...sampleEvent,
+      venue: {
+        name: 'JKLU Main Campus',
+        address: 'Jaipur, Rajasthan',
+        lat: 26.8373,
+        lng: 75.6498,
+      },
+    };
+
+    const { rerender } = render(
+      <MapEditor
+        event={eventWithVenue}
+        permissions={['map:manage']}
+        userRole="admin"
+      />
+    );
+
+    await screen.findByText(/Interactive Campus Map Editor/i);
+
+    // Locate Venue button should be visible
+    const locateBtn = screen.getByRole('button', { name: /Locate Venue/i });
+    expect(locateBtn).toBeDefined();
+
+    fireEvent.click(locateBtn);
+    expect(mockToast.info).toHaveBeenCalledWith('Centered on venue coordinates');
+
+    // Re-render with updated venue coordinates (e.g. edited in Details tab)
+    const updatedEvent = {
+      ...eventWithVenue,
+      venue: {
+        ...eventWithVenue.venue,
+        lat: 26.8400,
+        lng: 75.6550,
+      },
+    };
+
+    rerender(
+      <MapEditor
+        event={updatedEvent}
+        permissions={['map:manage']}
+        userRole="admin"
+      />
+    );
+
+    // Should still have Locate Venue button functional for updated coordinates
+    const locateBtnAfterUpdate = screen.getByRole('button', { name: /Locate Venue/i });
+    fireEvent.click(locateBtnAfterUpdate);
+    expect(mockToast.info).toHaveBeenCalledWith('Centered on venue coordinates');
+  });
+
+  it('correctly matches places when place level is string and floor level is number', async () => {
+    const stringLevelPlace = {
+      _id: 'p-str',
+      name: 'Computer Science Building',
+      aliases: ['CS Dept'],
+      category: 'building',
+      level: '0', // String from database
+      location: { lat: 26.8375, lng: 75.6500 },
+      status: 'open',
+      visibility: 'public',
+      accessibility: { stepFree: true },
+    };
+
+    api.get.mockImplementation((url) => {
+      if (url.includes('/map/config')) {
+        return Promise.resolve({ data: { success: true, data: sampleEvent.map } });
+      }
+      if (url.includes('/map/places')) {
+        return Promise.resolve({ data: { success: true, data: [stringLevelPlace] } });
+      }
+      return Promise.resolve({ data: { success: true, data: {} } });
+    });
+
+    render(
+      <MapEditor
+        event={sampleEvent}
+        permissions={['map:manage']}
+        userRole="admin"
+      />
+    );
+
+    // Should find the building place on Level 0
+    const matches = await screen.findAllByText('Computer Science Building');
+    expect(matches.length).toBeGreaterThan(0);
   });
 });

@@ -15,6 +15,8 @@ import {
 import { ROLE_PERMISSIONS, ALL_PERMISSIONS } from '../config/permissions.js';
 import { recordAudit, computeDiff } from '../services/auditLog.service.js';
 import notificationService from '../services/notification.service.js';
+import { io } from '../socket/io.js';
+import { sendTicketConfirmationEmail } from '../services/mailer.service.js';
 
 // ── Public / Attendee Endpoints ──────────────────────────────────────────────
 
@@ -372,6 +374,11 @@ export const registerForEvent = async (req, res) => {
         priority: 'normal',
         source: { type: 'system', id: String(registration._id) },
       }).catch((e) => console.error('[Registration Notification Error]:', e.message));
+
+      if (user.email) {
+        sendTicketConfirmationEmail(user.email, event, registration, user)
+          .catch((e) => console.error('[Ticket Confirmation Email Error]:', e.message));
+      }
     }
 
     res.status(201).json({
@@ -523,11 +530,21 @@ export const createEvent = async (req, res) => {
     }
 
     // Default visibility
-    const visibility = body.visibility || (eventCollege ? 'college' : 'public');
+    const visibility = body.visibility || 'public';
+
+    // Default map center to venue coordinates if provided and not explicitly set
+    let initialMap = body.map;
+    if (body.venue && typeof body.venue === 'object' && body.venue.lat != null && body.venue.lng != null) {
+      initialMap = {
+        ...(body.map || {}),
+        center: body.map?.center || { lat: Number(body.venue.lat), lng: Number(body.venue.lng) },
+      };
+    }
 
     // Create event
     const event = await Event.create({
       ...body,
+      ...(initialMap ? { map: initialMap } : {}),
       organizer: user._id,
       createdBy: user._id,
       college: eventCollege,
@@ -636,6 +653,23 @@ export const updateEvent = async (req, res) => {
 
     // Apply whitelisted updates
     Object.assign(event, req.body);
+
+    // Sync map center if venue coordinates were updated or map center was supplied
+    if (req.body.venue && typeof req.body.venue === 'object') {
+      const { lat, lng } = req.body.venue;
+      if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
+        if (!event.map) {
+          event.map = { center: { lat: Number(lat), lng: Number(lng) } };
+        } else {
+          event.map.center = { lat: Number(lat), lng: Number(lng) };
+        }
+      }
+    }
+    if (req.body.map?.center) {
+      if (!event.map) event.map = {};
+      event.map.center = req.body.map.center;
+    }
+
     event.packVersion += 1;
     await event.save();
     await event.populate('college', 'name slug');
@@ -651,6 +685,13 @@ export const updateEvent = async (req, res) => {
       diff,
       req,
     });
+
+    try {
+      io.emit('event:updated', {
+        eventId: event._id,
+        status: event.status,
+      });
+    } catch {}
 
     res.json({ success: true, data: event });
   } catch (err) {
@@ -700,6 +741,28 @@ export const publishEvent = async (req, res) => {
       after: { status: 'published' },
       req,
     });
+
+    try {
+      io.emit('event:published', {
+        eventId: event._id,
+        status: event.status,
+        event: {
+          _id: event._id,
+          name: event.name,
+          slug: event.slug,
+          status: event.status,
+          visibility: event.visibility,
+          college: event.college,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          venue: event.venue,
+          eventType: event.eventType,
+          tagline: event.tagline,
+          bannerUrl: event.bannerUrl,
+          packVersion: event.packVersion,
+        },
+      });
+    } catch {}
 
     res.json({ success: true, message: 'Event published', data: event });
   } catch (err) {
@@ -753,6 +816,13 @@ export const unpublishEvent = async (req, res) => {
       after: { status: 'draft' },
       req,
     });
+
+    try {
+      io.emit('event:unpublished', {
+        eventId: event._id,
+        status: event.status,
+      });
+    } catch {}
 
     res.json({ success: true, message: 'Event reverted to draft', data: event });
   } catch (err) {

@@ -9,6 +9,11 @@ import {
   updateOrganizerStatus,
 } from '../controllers/admin.controller.js';
 import { getPlatformAuditLogs, rejectMutation } from '../controllers/audit.controller.js';
+import {
+  getSmtpSettings,
+  updateSmtpSettings,
+  testSmtpSettings,
+} from '../controllers/adminSettings.controller.js';
 import { protectOrganizer, authorize } from '../middleware/auth.middleware.js';
 import {
   validateBody,
@@ -38,6 +43,11 @@ router.post('/audit', rejectMutation);
 router.put('/audit', rejectMutation);
 router.patch('/audit', rejectMutation);
 router.delete('/audit', rejectMutation);
+
+// SMTP Configuration & Email Templates
+router.get('/settings/smtp', getSmtpSettings);
+router.put('/settings/smtp', updateSmtpSettings);
+router.post('/settings/smtp/test', testSmtpSettings);
 
 export default router;
 

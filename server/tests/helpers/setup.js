@@ -6,6 +6,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import path from 'path';
 import os from 'os';
+import fs from 'fs';
 
 let mongod = null;
 
@@ -27,7 +28,7 @@ export async function startDb() {
     mongod = await MongoMemoryServer.create({
       binary: {
         version: '7.0.14',
-        systemBinary: localMongodPath,
+        ...(fs.existsSync(localMongodPath) ? { systemBinary: localMongodPath } : {}),
       },
     });
   }

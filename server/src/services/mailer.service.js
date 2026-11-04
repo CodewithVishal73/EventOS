@@ -1,53 +1,177 @@
 import nodemailer from 'nodemailer';
+import PlatformSettings from '../models/PlatformSettings.model.js';
 
 const getBaseUrl = () => process.env.APP_BASE_URL || process.env.CLIENT_URL || 'http://localhost:5173';
 
-function createTransporter() {
+let cachedTransporter = null;
+let lastLoadedConfig = null;
+
+/**
+ * Interpolates {{key}} placeholders in string templates
+ */
+export function renderTemplate(templateStr, vars = {}) {
+  if (!templateStr) return '';
+  return templateStr.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key) => {
+    return vars[key] != null ? vars[key] : match;
+  });
+}
+
+/**
+ * Retrieves the effective SMTP configuration:
+ * Checks MongoDB PlatformSettings first, then falls back to environment variables.
+ */
+export async function getEffectiveSmtpConfig() {
+  try {
+    const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+    if (settings?.smtp?.host && settings?.smtp?.user && settings?.smtp?.pass) {
+      return {
+        source: 'database',
+        host: settings.smtp.host,
+        port: Number(settings.smtp.port) || 587,
+        secure: Boolean(settings.smtp.secure),
+        user: settings.smtp.user,
+        pass: settings.smtp.pass,
+        fromName: settings.smtp.fromName || 'EventOS',
+        fromEmail: settings.smtp.fromEmail || 'no-reply@eventos.io',
+        isConfigured: true,
+        templates: settings.templates,
+      };
+    }
+  } catch (err) {
+    // Database lookup might fail if running before DB connect or in offline test
+  }
+
+  // Fallback to process.env
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    return nodemailer.createTransport({
+    return {
+      source: 'environment',
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT) || 587,
       secure: Number(process.env.SMTP_PORT) === 465,
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+      fromName: 'EventOS',
+      fromEmail: process.env.MAIL_FROM || 'no-reply@eventos.io',
+      isConfigured: true,
+      templates: null,
+    };
+  }
+
+  return {
+    source: 'none',
+    host: '',
+    port: 587,
+    secure: false,
+    user: '',
+    pass: '',
+    fromName: 'EventOS',
+    fromEmail: 'no-reply@eventos.io',
+    isConfigured: false,
+    templates: null,
+  };
+}
+
+/**
+ * Creates or returns the cached nodemailer transporter
+ */
+export async function getTransporter(overrideConfig = null) {
+  if (overrideConfig) {
+    return nodemailer.createTransport({
+      host: overrideConfig.host,
+      port: Number(overrideConfig.port) || 587,
+      secure: Boolean(overrideConfig.secure),
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user: overrideConfig.user,
+        pass: overrideConfig.pass,
       },
     });
   }
-  return null;
+
+  const config = await getEffectiveSmtpConfig();
+  if (!config.isConfigured) {
+    return null;
+  }
+
+  // Invalidate cache if credentials or host changed
+  const configHash = `${config.host}:${config.port}:${config.user}:${config.pass}:${config.secure}`;
+  if (!cachedTransporter || lastLoadedConfig !== configHash) {
+    cachedTransporter = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: {
+        user: config.user,
+        pass: config.pass,
+      },
+    });
+    lastLoadedConfig = configHash;
+  }
+
+  return cachedTransporter;
 }
 
-const transporter = createTransporter();
+/**
+ * Invalidate cached transporter when admin updates settings
+ */
+export function invalidateTransporterCache() {
+  cachedTransporter = null;
+  lastLoadedConfig = null;
+}
 
 /**
- * Send attendee verification email with single-use verification link.
- * If SMTP is unconfigured in development, logs the link to console.
+ * Helper to dispatch email via transporter or dev fallback
  */
-export async function sendVerificationEmail(to, token) {
-  const verifyUrl = `${getBaseUrl()}/verify-email?token=${token}`;
+async function dispatchEmail({ to, subject, html, text }) {
+  const config = await getEffectiveSmtpConfig();
+  const transporter = await getTransporter();
 
   if (!transporter) {
     if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-      console.log('\n✉️  [DEV MAIL] Verification Link for', to);
-      console.log('   🔗', verifyUrl, '\n');
+      console.log(`\n✉️  [DEV MAIL FALLBACK - NO SMTP CONFIGURED]`);
+      console.log(`   To: ${to}`);
+      console.log(`   Subject: ${subject}`);
+      console.log(`   Content: ${text || html?.replace(/<[^>]+>/g, '').slice(0, 150)}...\n`);
     }
-    return { dev: true, verifyUrl };
+    return { dev: true, to, subject };
   }
 
-  const from = process.env.MAIL_FROM || 'EventOS <no-reply@eventos.io>';
+  const from = `"${config.fromName}" <${config.fromEmail}>`;
   return transporter.sendMail({
     from,
     to,
-    subject: 'Verify your EventOS account',
-    text: `Welcome to EventOS! Verify your email address to unlock college affiliation and registration:\n\n${verifyUrl}\n\nThis link expires in 24 hours.`,
-    html: `
-      <h2>Welcome to EventOS</h2>
-      <p>Verify your email address to unlock college affiliation and event passes:</p>
-      <p><a href="${verifyUrl}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Verify Email Address</a></p>
-      <p><small>Or copy this link: ${verifyUrl}</small></p>
-      <p>This link expires in 24 hours.</p>
-    `,
+    subject,
+    text: text || html?.replace(/<[^>]+>/g, ''),
+    html,
   });
+}
+
+/**
+ * Send attendee verification email with single-use verification link.
+ */
+export async function sendVerificationEmail(to, token, name = 'Attendee') {
+  const verifyUrl = `${getBaseUrl()}/verify-email?token=${token}`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.verification;
+
+  const vars = {
+    name,
+    verifyUrl,
+    appName: config.fromName || 'EventOS',
+  };
+
+  const subject = renderTemplate(tpl?.subject || 'Verify your EventOS account', vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>Welcome to EventOS</h2>
+<p>Hello {{name}},</p>
+<p>Verify your email address to unlock your college affiliation and event tickets:</p>
+<p><a href="{{verifyUrl}}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Verify Email Address</a></p>
+<p><small>Or copy this link: {{verifyUrl}}</small></p>
+<p>This verification link expires in 24 hours.</p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html });
 }
 
 /**
@@ -55,30 +179,171 @@ export async function sendVerificationEmail(to, token) {
  */
 export async function sendOrganizerInviteEmail(to, token, collegeName = 'your college', eventName = null) {
   const inviteUrl = `${getBaseUrl()}/organizer/accept-invite?token=${token}`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.organizerInvite;
 
-  if (!transporter) {
-    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-      console.log('\n✉️  [DEV MAIL] Organizer Invite Link for', to);
-      console.log('   🔗', inviteUrl, '\n');
-    }
-    return { dev: true, inviteUrl };
-  }
-
-  const from = process.env.MAIL_FROM || 'EventOS <no-reply@eventos.io>';
   const eventText = eventName ? ` for event "${eventName}"` : '';
+  const vars = {
+    inviteUrl,
+    collegeName,
+    eventText,
+    eventName: eventName || '',
+    appName: config.fromName || 'EventOS',
+  };
 
-  return transporter.sendMail({
-    from,
-    to,
-    subject: `You've been invited as an EventOS Organizer`,
-    text: `You have been invited to join EventOS as an organizer representing ${collegeName}${eventText}.\n\nAccept your invite here:\n${inviteUrl}\n\nThis invite expires in 7 days.`,
-    html: `
-      <h2>EventOS Organizer Invitation</h2>
-      <p>You have been invited to join EventOS as an organizer representing <strong>${collegeName}</strong>${eventText}.</p>
-      <p><a href="${inviteUrl}" style="display:inline-block;padding:10px 20px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Accept Organizer Invite</a></p>
-      <p><small>Or copy this link: ${inviteUrl}</small></p>
-      <p>This invite expires in 7 days.</p>
-    `,
-  });
+  const subject = renderTemplate(tpl?.subject || "You've been invited as an EventOS Organizer", vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>EventOS Organizer Invitation</h2>
+<p>Hello,</p>
+<p>You have been invited to join EventOS as an event organizer representing <strong>{{collegeName}}</strong>{{eventText}}.</p>
+<p><a href="{{inviteUrl}}" style="display:inline-block;padding:10px 20px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Accept Organizer Invite</a></p>
+<p><small>Or copy this link: {{inviteUrl}}</small></p>
+<p>This invite expires in 7 days.</p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html });
 }
 
+/**
+ * Send ticket confirmation email upon successful registration.
+ */
+export async function sendTicketConfirmationEmail(to, event, registration, user) {
+  const ticketUrl = `${getBaseUrl()}/events/${event._id}/ticket`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.ticketConfirmation;
+
+  const venueName = typeof event.venue === 'object' ? event.venue?.name || 'Main Venue' : event.venue || 'Main Venue';
+  const startDate = event.startDate ? new Date(event.startDate).toLocaleDateString() : 'TBD';
+
+  const vars = {
+    name: user?.name || 'Attendee',
+    eventName: event.name || 'Event',
+    ticketId: registration.ticketId || '',
+    venueName,
+    startDate,
+    ticketUrl,
+  };
+
+  const subject = renderTemplate(tpl?.subject || 'Your Ticket Confirmation for {{eventName}}', vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>🎉 Registration Confirmed!</h2>
+<p>Hello {{name}},</p>
+<p>You are officially registered for <strong>{{eventName}}</strong>.</p>
+<div style="background:#f1f5f9;border-left:4px solid #2563eb;padding:12px;margin:16px 0;border-radius:4px;">
+  <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>{{ticketId}}</code></p>
+  <p style="margin:4px 0;"><strong>Venue:</strong> {{venueName}}</p>
+  <p style="margin:4px 0;"><strong>Date:</strong> {{startDate}}</p>
+</div>
+<p><a href="{{ticketUrl}}" style="display:inline-block;padding:10px 20px;background:#059669;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">View Digital Ticket & QR Pass</a></p>
+<p>Have this ticket QR ready at check-in for expedited entry.</p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html });
+}
+
+/**
+ * Send incident alert email to safety dispatchers / operations staff.
+ */
+export async function sendIncidentAlertEmail(to, incident, event) {
+  const opsUrl = `${getBaseUrl()}/organizer/events/${event?._id || incident.event}/operations`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.incidentAlert;
+
+  const vars = {
+    title: incident.title || 'Untitled Incident',
+    priority: String(incident.priority || 'medium').toUpperCase(),
+    location: incident.location || 'Venue',
+    status: String(incident.status || 'reported').toUpperCase(),
+    description: incident.description || 'No description provided.',
+    opsUrl,
+  };
+
+  const subject = renderTemplate(tpl?.subject || '⚠️ Incident Alert: {{title}} ({{priority}})', vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>🚨 Event Operations Incident Alert</h2>
+<p>A new incident report has been flagged:</p>
+<div style="background:#fee2e2;border-left:4px solid #dc2626;padding:12px;margin:16px 0;border-radius:4px;">
+  <p style="margin:4px 0;"><strong>Incident:</strong> {{title}}</p>
+  <p style="margin:4px 0;"><strong>Priority:</strong> <span style="text-transform:uppercase;color:#dc2626;font-weight:bold;">{{priority}}</span></p>
+  <p style="margin:4px 0;"><strong>Location:</strong> {{location}}</p>
+  <p style="margin:4px 0;"><strong>Status:</strong> {{status}}</p>
+</div>
+<p>{{description}}</p>
+<p><a href="{{opsUrl}}" style="display:inline-block;padding:8px 16px;background:#dc2626;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Open Operations Dashboard</a></p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html });
+}
+
+/**
+ * Send announcement email to registered attendees.
+ */
+export async function sendAnnouncementEmail(to, event, title, message) {
+  const eventUrl = `${getBaseUrl()}/events/${event._id}`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.announcement;
+
+  const vars = {
+    eventName: event.name || 'Event',
+    title: title || 'Announcement',
+    message: message || '',
+    eventUrl,
+  };
+
+  const subject = renderTemplate(tpl?.subject || '📢 Announcement: {{eventName}}', vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>📢 {{title}}</h2>
+<p>An official update was posted for <strong>{{eventName}}</strong>:</p>
+<div style="background:#eff6ff;border-left:4px solid #2563eb;padding:12px;margin:16px 0;border-radius:4px;">
+  <p style="margin:0;font-size:1.05rem;">{{message}}</p>
+</div>
+<p><a href="{{eventUrl}}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">View Event Details</a></p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html });
+}
+
+/**
+ * Tests connection to an SMTP server and sends a sample test email
+ */
+export async function testSmtpConnection(customConfig, testRecipient) {
+  const testTransporter = await getTransporter(customConfig);
+  if (!testTransporter) {
+    throw new Error('Could not create transporter with provided SMTP details');
+  }
+
+  // 1. Verify credentials and connectivity
+  await testTransporter.verify();
+
+  // 2. Send test email
+  const from = `"${customConfig.fromName || 'EventOS Test'}" <${customConfig.fromEmail || customConfig.user}>`;
+  const info = await testTransporter.sendMail({
+    from,
+    to: testRecipient || customConfig.user,
+    subject: '🧪 EventOS SMTP Connection Test Successful',
+    text: `Your SMTP configuration for EventOS is functioning properly!\n\nHost: ${customConfig.host}\nPort: ${customConfig.port}\nSender: ${from}\nTimestamp: ${new Date().toISOString()}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #059669; margin-top: 0;">✅ SMTP Connection Test Successful</h2>
+        <p>Your EventOS email server settings are verified and ready for production use.</p>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+          <tr><td style="padding: 6px; color: #64748b;">Host</td><td style="padding: 6px; font-weight: bold;">${customConfig.host}</td></tr>
+          <tr><td style="padding: 6px; color: #64748b;">Port</td><td style="padding: 6px; font-weight: bold;">${customConfig.port} (${customConfig.secure ? 'SSL/TLS' : 'STARTTLS'})</td></tr>
+          <tr><td style="padding: 6px; color: #64748b;">User</td><td style="padding: 6px; font-weight: bold;">${customConfig.user}</td></tr>
+          <tr><td style="padding: 6px; color: #64748b;">Sender</td><td style="padding: 6px; font-weight: bold;">${from}</td></tr>
+          <tr><td style="padding: 6px; color: #64748b;">Timestamp</td><td style="padding: 6px;">${new Date().toLocaleString()}</td></tr>
+        </table>
+      </div>
+    `,
+  });
+
+  return info;
+}

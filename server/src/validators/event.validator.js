@@ -118,6 +118,20 @@ export const updateEventSchema = z
       .optional(),
     contacts: z.array(contactInputSchema).optional(),
     maxAttendees: z.number().optional(),
+    map: z
+      .object({
+        center: z
+          .object({
+            lat: z.number().min(-90).max(90),
+            lng: z.number().min(-180).max(180),
+          })
+          .optional(),
+        zoom: z.number().optional(),
+        bounds: z.any().optional(),
+        levels: z.any().optional(),
+        defaultLevel: z.any().optional(),
+      })
+      .optional(),
     // Unprivileged fields to strip
     organizer: z.any().optional(),
     college: z.any().optional(),
