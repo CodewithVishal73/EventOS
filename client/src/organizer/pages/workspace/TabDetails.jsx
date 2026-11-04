@@ -4,6 +4,9 @@ import { useToast } from '../../../context/ToastContext';
 import FormField from '../../components/FormField';
 import MapPicker from '../../components/MapPicker';
 import StatusBadge from '../../components/StatusBadge';
+import { clearWorkspaceCache } from './EventWorkspacePage';
+import { clearMapDataCache } from '../../components/map/MapEditor';
+import { zonesCache } from './TabVenueZones';
 
 export default function TabDetails({ event, permissions = [], userRole = '', onRefresh }) {
   const toast = useToast();
@@ -89,9 +92,12 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
           name: form.venueName.trim(),
           address: form.venueAddress.trim() || undefined,
           mapUrl: form.venueMapUrl.trim() || undefined,
-          lat: form.lat !== null && form.lat !== undefined ? Number(form.lat) : undefined,
-          lng: form.lng !== null && form.lng !== undefined ? Number(form.lng) : undefined,
+          lat: form.lat !== null && form.lat !== undefined && form.lat !== '' ? Number(form.lat) : undefined,
+          lng: form.lng !== null && form.lng !== undefined && form.lng !== '' ? Number(form.lng) : undefined,
         },
+        ...(form.lat !== null && form.lat !== undefined && form.lat !== '' && form.lng !== null && form.lng !== undefined && form.lng !== ''
+          ? { map: { center: { lat: Number(form.lat), lng: Number(form.lng) } } }
+          : {}),
         visibility: form.visibility,
         registration: {
           mode: form.registrationMode,
@@ -105,6 +111,9 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
 
       const res = await api.put(`/organizer/events/${event._id}`, payload);
       if (res.data.success) {
+        clearWorkspaceCache();
+        clearMapDataCache(event._id);
+        zonesCache.delete(event._id);
         toast.success('Event details saved successfully!');
         setDirty(false);
         onRefresh();

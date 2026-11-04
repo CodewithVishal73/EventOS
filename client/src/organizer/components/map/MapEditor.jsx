@@ -24,6 +24,31 @@ import {
   buildExternalNavLinks,
 } from '@shared/routing/index.js';
 
+// Custom icon for pinned main venue location
+const venueMarkerIcon = L.divIcon({
+  className: 'custom-venue-marker',
+  html: `
+    <div style="
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.45);
+      border: 3px solid #ffffff;
+      font-size: 20px;
+    ">
+      📍
+    </div>
+  `,
+  iconSize: [38, 38],
+  iconAnchor: [19, 19],
+  popupAnchor: [0, -19],
+});
+
 // Fix default icon for basic markers if needed
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -90,16 +115,32 @@ function MapController({
   return null;
 }
 
-const mapDataCache = new Map();
-const MAP_CACHE_TTL = 30000;
+export const mapDataCache = new Map();
+export const MAP_CACHE_TTL = 30000;
+
+export const clearMapDataCache = (eventId = null) => {
+  if (eventId) {
+    mapDataCache.delete(eventId);
+  } else {
+    mapDataCache.clear();
+  }
+};
 
 export default function MapEditor({ event, permissions = [], userRole = '', onMapPublished }) {
   const toast = useToast();
   const canManage = permissions.includes('map:manage') || userRole === 'admin';
 
+  // Venue coordinates from event (synced with Details tab)
+  const venueLat = event.venue && typeof event.venue === 'object' && event.venue.lat != null && !isNaN(event.venue.lat) ? Number(event.venue.lat) : null;
+  const venueLng = event.venue && typeof event.venue === 'object' && event.venue.lng != null && !isNaN(event.venue.lng) ? Number(event.venue.lng) : null;
+
+  const initialCenter = (venueLat != null && venueLng != null)
+    ? { lat: venueLat, lng: venueLng }
+    : (event.map?.center || { lat: 28.6139, lng: 77.209 });
+
   // Config & Level State
   const [config, setConfig] = useState({
-    center: event.map?.center || { lat: 28.6139, lng: 77.209 },
+    center: initialCenter,
     zoom: event.map?.zoom || 17,
     bounds: event.map?.bounds || null,
     levels: event.map?.levels?.length
@@ -112,6 +153,17 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
   });
 
   const [currentLevel, setCurrentLevel] = useState(config.defaultLevel);
+
+  // Sync map center if event.venue coordinates change from Details tab
+  useEffect(() => {
+    if (venueLat != null && venueLng != null) {
+      setConfig((prev) => ({
+        ...prev,
+        center: { lat: venueLat, lng: venueLng },
+      }));
+      setFlyToTarget({ lat: venueLat, lng: venueLng, zoom: 17 });
+    }
+  }, [venueLat, venueLng]);
 
   // Entities State
   const [places, setPlaces] = useState([]);
@@ -239,10 +291,10 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
       const [configRes, placesRes, graphRes, overlaysRes] = results;
 
       const loadedConfig = configRes.status === 'fulfilled' ? configRes.value.data?.data : null;
-      const loadedPlaces = placesRes.status === 'fulfilled' ? placesRes.value.data?.data : [];
-      const loadedNodes = graphRes.status === 'fulfilled' ? graphRes.value.data?.data?.nodes || [] : [];
-      const loadedEdges = graphRes.status === 'fulfilled' ? graphRes.value.data?.data?.edges || [] : [];
-      const loadedOverlays = overlaysRes.status === 'fulfilled' ? overlaysRes.value.data?.data : [];
+      const loadedPlaces = placesRes.status === 'fulfilled' && Array.isArray(placesRes.value.data?.data) ? placesRes.value.data.data : [];
+      const loadedNodes = graphRes.status === 'fulfilled' && Array.isArray(graphRes.value.data?.data?.nodes) ? graphRes.value.data.data.nodes : [];
+      const loadedEdges = graphRes.status === 'fulfilled' && Array.isArray(graphRes.value.data?.data?.edges) ? graphRes.value.data.data.edges : [];
+      const loadedOverlays = overlaysRes.status === 'fulfilled' && Array.isArray(overlaysRes.value.data?.data) ? overlaysRes.value.data.data : [];
 
       if (loadedConfig) {
         setConfig((prev) => ({ ...prev, ...loadedConfig }));
@@ -873,8 +925,8 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
 
   // Filtered views by level and search
   const visiblePlaces = useMemo(() => {
-    return places.filter((p) => {
-      const matchesLevel = p.level === currentLevel;
+    return (Array.isArray(places) ? places : []).filter((p) => {
+      const matchesLevel = String(p.level) === String(currentLevel);
       const matchesCategory = placeCategoryFilter === 'all' || p.category === placeCategoryFilter;
       const matchesSearch =
         !placeSearch.trim() ||
@@ -885,28 +937,28 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
   }, [places, currentLevel, placeCategoryFilter, placeSearch]);
 
   const levelNodes = useMemo(() => {
-    return nodes.filter((n) => n.level === currentLevel);
+    return (Array.isArray(nodes) ? nodes : []).filter((n) => String(n.level) === String(currentLevel));
   }, [nodes, currentLevel]);
 
   // Nodes map for fast edge endpoint lookup
   const nodesMap = useMemo(() => {
     const m = new Map();
-    nodes.forEach((n) => m.set(n.nodeId, n));
+    (Array.isArray(nodes) ? nodes : []).forEach((n) => m.set(n.nodeId, n));
     return m;
   }, [nodes]);
 
   // Edges visible on current level (either both nodes on level or connector edges touching level)
   const levelEdges = useMemo(() => {
-    return edges.filter((e) => {
+    return (Array.isArray(edges) ? edges : []).filter((e) => {
       const fromNode = nodesMap.get(e.from);
       const toNode = nodesMap.get(e.to);
       if (!fromNode || !toNode) return false;
-      return fromNode.level === currentLevel || toNode.level === currentLevel;
+      return String(fromNode.level) === String(currentLevel) || String(toNode.level) === String(currentLevel);
     });
   }, [edges, nodesMap, currentLevel]);
 
   const levelOverlays = useMemo(() => {
-    return overlays.filter((o) => o.level === currentLevel);
+    return (Array.isArray(overlays) ? overlays : []).filter((o) => String(o.level) === String(currentLevel));
   }, [overlays, currentLevel]);
 
   // SVG Marker Helper for Places
@@ -1034,8 +1086,31 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
           </p>
         </div>
 
-        {canManage && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {venueLat != null && venueLng != null && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setFlyToTarget({ lat: venueLat, lng: venueLng, zoom: 18 });
+                toast.info('Centered on venue coordinates');
+              }}
+              style={{
+                background: '#eff6ff',
+                borderColor: '#93c5fd',
+                color: '#1d4ed8',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+              title="Center map on Venue location set in Details tab"
+            >
+              🎯 Locate Venue
+            </button>
+          )}
+          {canManage && (
+            <>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -1071,8 +1146,9 @@ export default function MapEditor({ event, permissions = [], userRole = '', onMa
             >
               🚀 Publish Map Update
             </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Editor Toolbars & Level Switcher */}

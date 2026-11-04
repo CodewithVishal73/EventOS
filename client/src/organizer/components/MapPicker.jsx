@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 
 // Fix Leaflet's default icon path issue with Vite
 const defaultIcon = L.icon({
@@ -11,6 +11,24 @@ const defaultIcon = L.icon({
   iconSize: [25, 41],
   iconAnchor: [12, 41],
 });
+
+function MapViewUpdater({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center && center[0] != null && center[1] != null && !isNaN(center[0]) && !isNaN(center[1])) {
+      map.setView(center, map.getZoom() || 14);
+      const timer = setTimeout(() => {
+        try {
+          map.invalidateSize();
+        } catch {
+          // ignore
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [center?.[0], center?.[1], map]);
+  return null;
+}
 
 function LocationMarker({ position, onPositionChange }) {
   useMapEvents({
@@ -45,6 +63,11 @@ export default function MapPicker({
         lng: parseFloat(lng),
         hasPin: true,
       });
+    } else {
+      setCoords((prev) => ({
+        ...prev,
+        hasPin: false,
+      }));
     }
   }, [lat, lng]);
 
@@ -134,6 +157,7 @@ export default function MapPicker({
               scrollWheelZoom={false}
               style={{ height: '100%', width: '100%' }}
             >
+              <MapViewUpdater center={[coords.lat || 28.6139, coords.lng || 77.209]} />
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

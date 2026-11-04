@@ -116,7 +116,7 @@ export default function EventWizardPage() {
     lng: null,
 
     // Step 3: Audience
-    visibility: organizerUser?.college ? 'college' : 'public',
+    visibility: 'public',
     collegeId: organizerUser?.college?._id || '',
     privateInvites: '',
 

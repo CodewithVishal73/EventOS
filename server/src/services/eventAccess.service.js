@@ -35,7 +35,7 @@ export async function buildEventVisibilityFilter(user) {
   });
 
   // 4. College-restricted events for verified users affiliated with that college
-  if (user && user.emailVerifiedAt && user.college) {
+  if (user && user.college) {
     const collegeId = user.college._id || user.college;
     clauses.push({
       visibility: 'college',
@@ -110,7 +110,7 @@ export async function canViewEvent(user, event) {
 
   // College-restricted events
   if (event.visibility === 'college') {
-    if (!user || !user.emailVerifiedAt || !user.college) {
+    if (!user || !user.college) {
       return false;
     }
     const userCollegeId = String(user.college._id || user.college);

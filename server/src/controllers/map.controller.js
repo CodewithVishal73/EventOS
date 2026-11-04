@@ -38,15 +38,24 @@ export const getOrganizerMapConfig = async (req, res) => {
       MapOverlay.countDocuments({ event: event._id }),
     ]);
 
+    const baseMap = event.map ? (event.map.toObject ? event.map.toObject() : event.map) : {};
+    const hasVenueCoords = event.venue && typeof event.venue === 'object' && event.venue.lat != null && event.venue.lng != null;
+    const isDefaultCenter = !baseMap.center || (baseMap.center.lat === 28.545 && baseMap.center.lng === 77.192);
+    const effectiveCenter = (hasVenueCoords && isDefaultCenter)
+      ? { lat: Number(event.venue.lat), lng: Number(event.venue.lng) }
+      : (baseMap.center || (hasVenueCoords ? { lat: Number(event.venue.lat), lng: Number(event.venue.lng) } : { lat: 28.545, lng: 77.192 }));
+    const resolvedMap = {
+      ...baseMap,
+      center: effectiveCenter,
+      zoom: baseMap.zoom || 17,
+      levels: baseMap.levels?.length ? baseMap.levels : [{ key: '0', label: 'Ground Floor', order: 0 }],
+      defaultLevel: baseMap.defaultLevel || '0',
+    };
+
     res.json({
       success: true,
       data: {
-        map: event.map || {
-          center: { lat: 28.545, lng: 77.192 },
-          zoom: 17,
-          levels: [{ key: '0', label: 'Ground Floor', order: 0 }],
-          defaultLevel: '0',
-        },
+        map: resolvedMap,
         counts: {
           places: placesCount,
           nodes: nodesCount,

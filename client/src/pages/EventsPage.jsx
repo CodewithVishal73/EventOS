@@ -5,6 +5,7 @@ import { getAllEventPacks } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useSocket } from '../context/SocketContext';
 import StatusBadge from '../organizer/components/StatusBadge';
 import EmptyState from '../organizer/components/EmptyState';
 import SkeletonLoader from '../organizer/components/SkeletonLoader';
@@ -14,6 +15,8 @@ export default function EventsPage() {
   const isOnline = useOnlineStatus();
   const { user } = useAuth();
   const toast = useToast();
+  const socketCtx = useSocket();
+  const socket = socketCtx?.socket;
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +103,25 @@ export default function EventsPage() {
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  // Real-time synchronization when organizer publishes, unpublishes or updates an event
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleEventSync = () => {
+      fetchEvents();
+    };
+
+    socket.on('event:published', handleEventSync);
+    socket.on('event:unpublished', handleEventSync);
+    socket.on('event:updated', handleEventSync);
+
+    return () => {
+      socket.off('event:published', handleEventSync);
+      socket.off('event:unpublished', handleEventSync);
+      socket.off('event:updated', handleEventSync);
+    };
+  }, [socket, fetchEvents]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

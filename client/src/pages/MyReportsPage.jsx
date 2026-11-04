@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +16,12 @@ export default function MyReportsPage() {
 
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Keep ref synchronized to check previous status outside updater callback
+  const reportsRef = useRef(reports);
+  useEffect(() => {
+    reportsRef.current = reports;
+  }, [reports]);
 
   const loadReports = async () => {
     try {
@@ -37,16 +43,24 @@ export default function MyReportsPage() {
     if (!socket || !user?._id) return;
 
     const handleUpdate = (updated) => {
+      if (!updated || !updated._id) return;
+
+      const existing = reportsRef.current.find((r) => r._id === updated._id);
+
       setReports((prev) => {
         const idx = prev.findIndex((r) => r._id === updated._id);
         if (idx !== -1) {
-          toast.info(`Update on incident: "${updated.title}" -> ${updated.status.toUpperCase()}`);
           const copy = [...prev];
           copy[idx] = { ...copy[idx], ...updated };
           return copy;
         }
         return [updated, ...prev];
       });
+
+      // Avoid dispatching toast state inside the setReports updater to prevent React warning/error
+      if (existing && updated.status && existing.status !== updated.status) {
+        toast.info(`Update on incident: "${updated.title || existing.title}" -> ${String(updated.status).toUpperCase()}`);
+      }
     };
 
     socket.on('incident:updated', handleUpdate);
@@ -275,4 +289,3 @@ export default function MyReportsPage() {
     </div>
   );
 }
-

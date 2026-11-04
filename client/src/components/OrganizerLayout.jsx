@@ -55,6 +55,11 @@ export default function OrganizerLayout() {
                 🏛️ Colleges & Invites
               </NavLink>
             )}
+            {isAdmin && (
+              <NavLink to="/organizer/admin/settings" className={({ isActive }) => `org-nav-link${isActive ? ' active' : ''}`}>
+                ⚙️ Master Admin & SMTP
+              </NavLink>
+            )}
             <Link to="/events" className="org-nav-link" target="_blank" rel="noreferrer" style={{ color: '#64748b' }}>
               🌐 Attendee Portal ↗
             </Link>
