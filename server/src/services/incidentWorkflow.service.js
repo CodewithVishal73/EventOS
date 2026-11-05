@@ -7,7 +7,7 @@ import notificationService from './notification.service.js';
 
 export const INCIDENT_TRANSITIONS = {
   reported: ['assigned', 'cancelled'],
-  assigned: ['accepted', 'assigned', 'cancelled'], // 'assigned' allowed for reassignment
+  assigned: ['accepted', 'assigned', 'cancelled', 'reported'], // 'assigned' for reassignment, 'reported' for unassign/decline
   accepted: ['on-the-way', 'cancelled'],
   'on-the-way': ['arrived'],
   arrived: ['resolved'],
@@ -75,11 +75,21 @@ export async function transitionIncident(incident, targetStatus, actor, options 
       throw err;
     }
 
-    // Verify target volunteer is an EventStaff (volunteer/staff) or Volunteer record for this event
-    const [staffRecord, volunteerRecord] = await Promise.all([
+    // Resolve target User ID and Volunteer document (volunteerId can be user ID or volunteer doc ID)
+    let targetUserId = volunteerId;
+    let [staffRecord, volunteerRecord] = await Promise.all([
       EventStaff.findOne({ event: incident.event, user: volunteerId }),
       Volunteer.findOne({ event: incident.event, user: volunteerId }),
     ]);
+
+    if (!volunteerRecord) {
+      const byDocId = await Volunteer.findOne({ event: incident.event, _id: volunteerId });
+      if (byDocId) {
+        volunteerRecord = byDocId;
+        targetUserId = byDocId.user;
+        staffRecord = await EventStaff.findOne({ event: incident.event, user: targetUserId });
+      }
+    }
 
     if (!staffRecord && !volunteerRecord) {
       const err = new Error('Assignee is not staff or volunteer for this event');
@@ -116,7 +126,7 @@ export async function transitionIncident(incident, targetStatus, actor, options 
     // If reassigning, free previously assigned volunteer
     if (
       incident.assignedTo &&
-      String(incident.assignedTo._id || incident.assignedTo) !== String(volunteerId)
+      String(incident.assignedTo._id || incident.assignedTo) !== String(targetUserId)
     ) {
       prevVolunteerId = String(incident.assignedTo._id || incident.assignedTo);
       await Volunteer.findOneAndUpdate(
@@ -125,15 +135,40 @@ export async function transitionIncident(incident, targetStatus, actor, options 
       );
     }
 
-    incident.assignedTo = volunteerId;
+    incident.assignedTo = targetUserId;
     incident.status = 'assigned';
 
     // Synchronize target volunteer model availability
     await Volunteer.findOneAndUpdate(
-      { user: volunteerId, event: incident.event },
+      { user: targetUserId, event: incident.event },
       { availability: 'busy', currentIncident: incident._id },
       { upsert: true }
     );
+  } else if (targetStatus === 'reported') {
+    // Unassign or volunteer decline
+    const hasAssignPerm = await canManageEvent(actor, { _id: incident.event }, 'incident:assign');
+    if (!isAssignee && !hasAssignPerm) {
+      const err = new Error('Not authorized to decline or unassign this incident');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (reason || overrideReason || note) {
+      recordedReason = reason || overrideReason || note;
+    }
+
+    // Free volunteer
+    if (incident.assignedTo) {
+      prevVolunteerId = String(incident.assignedTo._id || incident.assignedTo);
+      await Volunteer.findOneAndUpdate(
+        { user: prevVolunteerId, event: incident.event },
+        { availability: 'available', currentIncident: null }
+      );
+    }
+
+    incident.assignedTo = null;
+    incident.assignedAt = null;
+    incident.status = 'reported';
   } else if (targetStatus === 'cancelled') {
     // Cancel allowed if user has incident:assign OR if reporter while still in 'reported' status
     const hasAssignPerm = await canManageEvent(actor, { _id: incident.event }, 'incident:assign');

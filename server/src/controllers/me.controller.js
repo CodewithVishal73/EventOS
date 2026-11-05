@@ -1,5 +1,6 @@
 import Incident from '../models/Incident.model.js';
 import Registration from '../models/Registration.model.js';
+import Volunteer from '../models/Volunteer.model.js';
 
 /**
  * GET /api/me/incidents
@@ -43,7 +44,12 @@ export const getMyIncidents = async (req, res) => {
 export const getMyAssignments = async (req, res) => {
   try {
     const { eventId, status, includeCompleted } = req.query;
-    const filter = { assignedTo: req.user._id };
+    const volunteerDocs = await Volunteer.find({ user: req.user._id }).select('_id');
+    const volIds = volunteerDocs.map((v) => v._id);
+
+    const filter = {
+      $or: [{ assignedTo: req.user._id }, { assignedTo: { $in: volIds } }],
+    };
     if (eventId) filter.event = eventId;
 
     if (status) {
