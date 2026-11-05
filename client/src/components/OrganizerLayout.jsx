@@ -2,7 +2,7 @@ import { Outlet, Link, NavLink, useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function OrganizerLayout() {
-  const { organizerUser, organizerLogout, loading, isAdmin } = useAuth();
+  const { organizerUser, user, organizerLogout, logout, loading, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   if (loading) {
@@ -14,13 +14,22 @@ export default function OrganizerLayout() {
   }
 
   // Server remains the ultimate authority, but guard route client-side
-  const hasToken = Boolean(localStorage.getItem('eventos_organizer_token'));
-  if (!organizerUser || !hasToken || !['organizer', 'admin'].includes(organizerUser.role)) {
-    return <Navigate to="/organizer/login" replace />;
+  // Admin accounts are permitted across both attendee and organizer portal contexts
+  const effectiveUser = organizerUser || (user?.role === 'admin' ? user : null);
+  const hasToken = Boolean(
+    localStorage.getItem('eventos_organizer_token') ||
+    (user?.role === 'admin' && localStorage.getItem('eventos_token'))
+  );
+
+  if (!effectiveUser || !hasToken || !['organizer', 'admin'].includes(effectiveUser.role)) {
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+    const returnParam = currentPath && currentPath !== '/' ? `?returnTo=${encodeURIComponent(currentPath)}` : '';
+    return <Navigate to={`/organizer/login${returnParam}`} replace />;
   }
 
   const handleLogout = () => {
-    organizerLogout();
+    if (organizerUser) organizerLogout();
+    if (user?.role === 'admin') logout();
     navigate('/organizer/login');
   };
 
@@ -66,16 +75,16 @@ export default function OrganizerLayout() {
           </nav>
 
           <div className="org-navbar-right">
-            {organizerUser.college && (
+            {effectiveUser.college && (
               <span className="org-college-pill">
-                🏛️ {organizerUser.college.name || 'Affiliated'}
+                🏛️ {effectiveUser.college.name || 'Affiliated'}
               </span>
             )}
             <span className="org-user-pill">
-              <span className="org-role-dot" style={{ background: organizerUser.role === 'admin' ? '#ec4899' : '#4f46e5' }} />
-              <strong>{organizerUser?.name ? organizerUser.name.split(' ')[0] : (organizerUser?.email?.split('@')[0] || 'Organizer')}</strong>
+              <span className="org-role-dot" style={{ background: effectiveUser.role === 'admin' ? '#ec4899' : '#4f46e5' }} />
+              <strong>{effectiveUser?.name ? effectiveUser.name.split(' ')[0] : (effectiveUser?.email?.split('@')[0] || 'Admin')}</strong>
               <small style={{ color: '#64748b', fontSize: '0.75rem', textTransform: 'capitalize' }}>
-                ({organizerUser.role})
+                ({effectiveUser.role})
               </small>
             </span>
             <button className="btn btn-secondary btn-sm" onClick={handleLogout}>

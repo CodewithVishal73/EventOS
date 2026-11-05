@@ -102,6 +102,11 @@ export default function Navbar() {
               ⚡ Ops Portal ↗
             </Link>
           )}
+          {(organizerUser?.role === 'admin' || user?.role === 'admin') && (
+            <Link to="/admin/settings" className="navbar-link" style={{ color: '#db2777', fontWeight: 700 }}>
+              ⚙️ Admin Panel
+            </Link>
+          )}
         </nav>
 
         <div className="navbar-right flex items-center gap-3">
