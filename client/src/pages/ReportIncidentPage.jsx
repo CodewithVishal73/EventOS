@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
 import { addToSyncQueue } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -29,18 +29,26 @@ export default function ReportIncidentPage() {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const queryEventId = searchParams.get('eventId') || searchParams.get('event');
   const [events, setEvents] = useState([]);
   const [zones, setZones] = useState([]);
   const [form, setForm] = useState({
-    event: '', type: 'medical', priority: 'medium',
+    event: queryEventId || '', type: 'medical', priority: 'medium',
     title: '', description: '', location: '', zoneName: '', zone: '',
   });
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    api.get('/events').then(res => setEvents(res.data.data)).catch(() => {});
-  }, []);
+    api.get('/events').then(res => {
+      const evs = res.data.data || [];
+      setEvents(evs);
+      if (queryEventId && evs.some(e => e._id === queryEventId)) {
+        setForm(prev => ({ ...prev, event: queryEventId }));
+      }
+    }).catch(() => {});
+  }, [queryEventId]);
 
   useEffect(() => {
     if (form.event) {
@@ -61,9 +69,21 @@ export default function ReportIncidentPage() {
       return;
     }
     setLoading(true);
+
+    const payload = {
+      ...form,
+      title: form.title.trim(),
+      description: form.description?.trim() || '',
+      location: form.location?.trim() || '',
+      zoneName: form.zoneName?.trim() || '',
+      zone: form.zone && /^[a-f\d]{24}$/i.test(form.zone) ? form.zone : undefined,
+      reportedBy: user?._id,
+    };
+    if (!payload.zone) delete payload.zone;
+
     try {
       if (isOnline) {
-        await api.post('/incidents', { ...form, reportedBy: user._id });
+        await api.post('/incidents', payload);
         toast.success('Incident Reported!', 'Organizers have been notified.');
       } else {
         // Queue offline
@@ -75,7 +95,7 @@ export default function ReportIncidentPage() {
           operationId: opId,
           entityType: 'incident',
           action: 'create',
-          payload: { ...form },
+          payload,
           clientTimestamp: new Date().toISOString(),
         });
         toast.warning('Saved Offline', 'Incident will sync when you reconnect.');

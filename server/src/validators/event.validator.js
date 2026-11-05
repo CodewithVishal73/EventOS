@@ -160,10 +160,15 @@ export const incidentCreateSchema = z
     type: z.enum(['medical', 'crowd', 'access', 'infrastructure', 'lost-found', 'fire', 'security', 'technical', 'facility', 'other']).optional(),
     priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
     title: z.string({ required_error: 'Title is required' }).trim().min(1),
-    description: z.string().trim().optional(),
-    location: z.string().trim().optional(),
-    zoneName: z.string().trim().optional(),
-    zone: z.string().regex(/^[a-f\d]{24}$/i).optional().nullable(),
+    description: z.string().trim().optional().nullable().transform((val) => val || ''),
+    location: z.string().trim().optional().nullable().transform((val) => val || ''),
+    zoneName: z.string().trim().optional().nullable().transform((val) => val || ''),
+    zone: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => (val && /^[a-f\d]{24}$/i.test(val) ? val : null)),
     coordinates: z
       .object({
         lat: z.number().nullable().optional(),
@@ -194,7 +199,11 @@ export const incidentStatusSchema = z
 
 export const incidentAssignSchema = z
   .object({
-    volunteerId: z.string({ required_error: 'Volunteer ID is required' }).regex(/^[a-f\d]{24}$/i, 'Invalid volunteer ID'),
+    volunteerId: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid volunteer ID')
+      .nullable()
+      .optional(),
     note: z.string().trim().optional(),
     reason: z.string().trim().optional(),
     override: z.boolean().optional(),

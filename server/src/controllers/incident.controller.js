@@ -224,7 +224,9 @@ export const assignIncident = async (req, res) => {
     const incident = await Incident.findById(req.params.id);
     if (!incident) return res.status(404).json({ success: false, message: 'Incident not found' });
 
-    await transitionIncident(incident, 'assigned', req.user, {
+    const targetStatus = volunteerId ? 'assigned' : 'reported';
+
+    await transitionIncident(incident, targetStatus, req.user, {
       volunteerId,
       note: sanitize(note || ''),
       reason: sanitize(reason || ''),

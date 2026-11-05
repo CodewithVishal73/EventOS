@@ -43,7 +43,7 @@ import {
   getEventUpdates,
 } from '../controllers/content.controller.js';
 import { getGateRoster } from '../controllers/qr.controller.js';
-import { getVolunteers, getVolunteerSuggestions } from '../controllers/volunteer.controller.js';
+import { getVolunteers, getVolunteerSuggestions, addVolunteer, removeVolunteer } from '../controllers/volunteer.controller.js';
 import { getEventAnalytics } from '../controllers/analytics.controller.js';
 import { getEventAuditLogs, rejectMutation } from '../controllers/audit.controller.js';
 import {
@@ -168,6 +168,8 @@ router.get('/:id/roster', getGateRoster);
 
 // Volunteer Operations & Assignment Suggestions
 router.get('/:id/volunteers', getVolunteers);
+router.post('/:id/volunteers', addVolunteer);
+router.delete('/:id/volunteers/:volunteerId', removeVolunteer);
 router.get('/:id/incidents/:incidentId/suggestions', getVolunteerSuggestions);
 router.get('/:id/volunteers/suggestions', getVolunteerSuggestions);
 

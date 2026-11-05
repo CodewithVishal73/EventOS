@@ -61,6 +61,28 @@ export default function TabOperations({ event, permissions = [], userRole }) {
   const [actionReason, setActionReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Add Volunteer modal state
+  const [addVolunteerModalOpen, setAddVolunteerModalOpen] = useState(false);
+  const [newVolunteerForm, setNewVolunteerForm] = useState({
+    email: '',
+    name: '',
+    zoneId: '',
+    availability: 'available',
+  });
+  const [isAddingVolunteer, setIsAddingVolunteer] = useState(false);
+
+  // Log Incident modal state
+  const [logIncidentModalOpen, setLogIncidentModalOpen] = useState(false);
+  const [newIncidentForm, setNewIncidentForm] = useState({
+    title: '',
+    type: 'medical',
+    priority: 'medium',
+    location: '',
+    zone: '',
+    description: '',
+  });
+  const [isLoggingIncident, setIsLoggingIncident] = useState(false);
+
   // Audio & visual alerts
   const [isMuted, setIsMuted] = useState(() => localStorage.getItem('eventos_ops_muted') === 'true');
   const [criticalBanner, setCriticalBanner] = useState(null);
@@ -204,20 +226,36 @@ export default function TabOperations({ event, permissions = [], userRole }) {
       const res = await api.get(
         `/organizer/events/${event._id}/incidents/${incident._id}/suggestions`
       );
-      setSuggestions(res.data.data || []);
-      if (res.data.data && res.data.data.length > 0) {
-        setSelectedVolunteerId(res.data.data[0].volunteer?._id || '');
-      }
-    } catch (err) {
-      console.warn('Failed to fetch suggestions, falling back to all volunteers:', err);
-      setSuggestions(
-        volunteers.map((v) => ({
+      const list = res.data.data || [];
+      if (list.length > 0) {
+        setSuggestions(list);
+        const firstId = list[0].volunteer?._id || list[0]._id;
+        setSelectedVolunteerId(firstId || '');
+      } else {
+        // Fallback to all event volunteers if ranking returns empty
+        const fallback = volunteers.map((v) => ({
           volunteer: v,
           user: v.user,
           score: v.availability === 'available' ? 100 : 30,
-          reason: v.availability,
-        }))
-      );
+          reason: v.availability === 'available' ? 'Available volunteer' : `Status: ${v.availability}`,
+        }));
+        setSuggestions(fallback);
+        if (fallback.length > 0) {
+          setSelectedVolunteerId(fallback[0].volunteer?._id || fallback[0]._id);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to fetch suggestions, falling back to all volunteers:', err);
+      const fallback = volunteers.map((v) => ({
+        volunteer: v,
+        user: v.user,
+        score: v.availability === 'available' ? 100 : 30,
+        reason: v.availability,
+      }));
+      setSuggestions(fallback);
+      if (fallback.length > 0) {
+        setSelectedVolunteerId(fallback[0].volunteer?._id || fallback[0]._id);
+      }
     } finally {
       setLoadingSuggestions(false);
     }
@@ -231,8 +269,10 @@ export default function TabOperations({ event, permissions = [], userRole }) {
       return;
     }
 
-    const selectedEntry = suggestions.find((s) => s.volunteer?._id === selectedVolunteerId);
-    const isBusy = selectedEntry?.volunteer?.availability !== 'available';
+    const selectedEntry = suggestions.find(
+      (s) => (s.volunteer?._id || s._id) === selectedVolunteerId
+    );
+    const isBusy = (selectedEntry?.volunteer?.availability || selectedEntry?.availability) !== 'available';
 
     if (isReassigning && !actionReason.trim()) {
       toast.error('A reason is required to reassign this incident');
@@ -244,10 +284,16 @@ export default function TabOperations({ event, permissions = [], userRole }) {
       return;
     }
 
+    const targetUserId =
+      selectedEntry?.user?._id ||
+      selectedEntry?.volunteer?.user?._id ||
+      selectedEntry?.volunteer?.user ||
+      selectedVolunteerId;
+
     setIsSubmitting(true);
     try {
       const res = await api.patch(`/incidents/${selectedIncident._id}/assign`, {
-        volunteerId: selectedEntry?.user?._id || selectedEntry?.volunteer?.user?._id || selectedVolunteerId,
+        volunteerId: targetUserId,
         note: assignNote,
         reason: actionReason,
         override: isBusy,
@@ -263,6 +309,89 @@ export default function TabOperations({ event, permissions = [], userRole }) {
       toast.error(err.response?.data?.message || 'Failed to assign volunteer');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Add Volunteer handler
+  const handleAddVolunteerSubmit = async (e) => {
+    e.preventDefault();
+    if (!newVolunteerForm.email.trim()) {
+      toast.error('Volunteer email is required');
+      return;
+    }
+
+    setIsAddingVolunteer(true);
+    try {
+      const res = await api.post(`/organizer/events/${event._id}/volunteers`, {
+        email: newVolunteerForm.email.trim(),
+        name: newVolunteerForm.name.trim() || undefined,
+        zoneId: newVolunteerForm.zoneId || undefined,
+        availability: newVolunteerForm.availability,
+      });
+
+      toast.success(res.data.message || 'Volunteer added successfully');
+      setAddVolunteerModalOpen(false);
+      setNewVolunteerForm({
+        email: '',
+        name: '',
+        zoneId: '',
+        availability: 'available',
+      });
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to add volunteer');
+    } finally {
+      setIsAddingVolunteer(false);
+    }
+  };
+
+  // Remove Volunteer handler
+  const handleRemoveVolunteer = async (volunteerId, volunteerName) => {
+    if (!window.confirm(`Are you sure you want to remove ${volunteerName || 'this volunteer'} from this event?`)) {
+      return;
+    }
+    try {
+      await api.delete(`/organizer/events/${event._id}/volunteers/${volunteerId}`);
+      toast.success('Volunteer removed from event');
+      setVolunteers((prev) => prev.filter((v) => v._id !== volunteerId));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove volunteer');
+    }
+  };
+
+  // Log Incident handler
+  const handleLogIncidentSubmit = async (e) => {
+    e.preventDefault();
+    if (!newIncidentForm.title.trim()) {
+      toast.error('Incident title is required');
+      return;
+    }
+
+    setIsLoggingIncident(true);
+    try {
+      const payload = {
+        ...newIncidentForm,
+        event: event._id,
+        zone: newIncidentForm.zone && /^[a-f\d]{24}$/i.test(newIncidentForm.zone) ? newIncidentForm.zone : undefined,
+      };
+      if (!payload.zone) delete payload.zone;
+
+      const res = await api.post('/incidents', payload);
+      toast.success('Incident logged successfully');
+      setLogIncidentModalOpen(false);
+      setNewIncidentForm({
+        title: '',
+        type: 'medical',
+        priority: 'medium',
+        location: '',
+        zone: '',
+        description: '',
+      });
+      setIncidents((prev) => [res.data.data, ...prev]);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to log incident');
+    } finally {
+      setIsLoggingIncident(false);
     }
   };
 
@@ -462,6 +591,15 @@ export default function TabOperations({ event, permissions = [], userRole }) {
             title="Refresh Operations Board"
           >
             🔄 Refresh
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setLogIncidentModalOpen(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            🚨 Log Incident
           </button>
         </div>
       </div>
@@ -725,16 +863,35 @@ export default function TabOperations({ event, permissions = [], userRole }) {
               top: '80px',
             }}
           >
-            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span>👥 Volunteers Roster</span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}>
-                {volunteers.length} total
-              </span>
-            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>👥 Volunteers</span>
+                <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}>
+                  ({volunteers.length})
+                </span>
+              </h3>
+              <button
+                type="button"
+                className="btn btn-outline btn-xs"
+                onClick={() => setAddVolunteerModalOpen(true)}
+                style={{ padding: '3px 8px', fontSize: '0.75rem', borderRadius: '4px' }}
+                title="Add a volunteer to this event"
+              >
+                ➕ Add
+              </button>
+            </div>
 
             {volunteers.length === 0 ? (
               <div style={{ fontSize: '0.8rem', color: '#94a3b8', textAlign: 'center', padding: '1.5rem 0' }}>
-                No registered volunteers for this event.
+                <div>No registered volunteers for this event.</div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setAddVolunteerModalOpen(true)}
+                  style={{ marginTop: '10px', fontSize: '0.75rem' }}
+                >
+                  ➕ Add Volunteer
+                </button>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '500px', overflowY: 'auto' }}>
@@ -753,10 +910,11 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                         padding: '6px 8px',
                         borderRadius: '6px',
                         background: '#f8fafc',
+                        border: '1px solid #f1f5f9',
                         fontSize: '0.8rem',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
                         <span
                           style={{
                             width: '8px',
@@ -765,14 +923,41 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                             background: dotColor,
                             flexShrink: 0,
                           }}
+                          title={`Availability: ${vol.availability}`}
                         />
-                        <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {vol.user?.name || 'Volunteer'}
-                        </span>
+                        <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                          <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {vol.user?.name || 'Volunteer'}
+                          </div>
+                          <div style={{ fontSize: '0.7rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {vol.user?.email || ''}
+                          </div>
+                        </div>
                       </div>
 
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', textAlign: 'right' }}>
-                        {vol.zone?.name || 'Floating'}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: '8px' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#64748b', textAlign: 'right' }}>
+                          {vol.zone?.name || 'Floating'}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveVolunteer(vol._id, vol.user?.name)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#94a3b8',
+                            cursor: 'pointer',
+                            fontSize: '0.85rem',
+                            padding: '2px 4px',
+                            borderRadius: '3px',
+                            lineHeight: 1,
+                          }}
+                          onMouseEnter={(e) => (e.target.style.color = '#ef4444')}
+                          onMouseLeave={(e) => (e.target.style.color = '#94a3b8')}
+                          title="Remove volunteer from event"
+                        >
+                          ✕
+                        </button>
                       </div>
                     </div>
                   );
@@ -1041,56 +1226,74 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                 <div style={{ marginBottom: '1rem' }}>
                   <label className="form-label">Recommended Volunteers</label>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
-                    {suggestions.map((sug) => {
-                      const volId = sug.volunteer?._id;
-                      const isSelected = selectedVolunteerId === volId;
-                      const isAvail = sug.volunteer?.availability === 'available';
-
-                      return (
-                        <div
-                          key={volId}
-                          onClick={() => setSelectedVolunteerId(volId)}
-                          style={{
-                            padding: '10px 12px',
-                            borderRadius: '6px',
-                            border: isSelected ? '2px solid #2563eb' : '1px solid #e2e8f0',
-                            background: isSelected ? '#eff6ff' : '#ffffff',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
+                    {suggestions.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b' }}>
+                        <p style={{ margin: '0 0 10px', fontSize: '0.85rem' }}>No volunteers currently available for this event.</p>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setAssignModalOpen(false);
+                            setAddVolunteerModalOpen(true);
                           }}
                         >
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                              {sug.user?.name || sug.volunteer?.user?.name || 'Volunteer'}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                              💡 {sug.reason || 'Match candidate'}
-                            </div>
-                          </div>
+                          ➕ Add New Volunteer
+                        </button>
+                      </div>
+                    ) : (
+                      suggestions.map((sug) => {
+                        const volId = sug.volunteer?._id || sug._id;
+                        const isSelected = selectedVolunteerId === volId;
+                        const isAvail = (sug.volunteer?.availability || sug.availability) === 'available';
 
-                          <div style={{ textAlign: 'right' }}>
-                            <span
-                              style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                textTransform: 'capitalize',
-                                padding: '2px 8px',
-                                borderRadius: '9999px',
-                                background: isAvail ? '#ecfdf5' : '#fee2e2',
-                                color: isAvail ? '#047857' : '#dc2626',
-                              }}
-                            >
-                              {sug.volunteer?.availability || 'offline'}
-                            </span>
-                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                              Score: {sug.score}
+                        return (
+                          <div
+                            key={volId}
+                            onClick={() => setSelectedVolunteerId(volId)}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: '6px',
+                              border: isSelected ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                              background: isSelected ? '#eff6ff' : '#ffffff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                                {sug.user?.name || sug.volunteer?.user?.name || 'Volunteer'}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                💡 {sug.reason || 'Match candidate'}
+                              </div>
+                            </div>
+
+                            <div style={{ textAlign: 'right' }}>
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  textTransform: 'capitalize',
+                                  padding: '2px 8px',
+                                  borderRadius: '9999px',
+                                  background: isAvail ? '#ecfdf5' : '#fee2e2',
+                                  color: isAvail ? '#047857' : '#dc2626',
+                                }}
+                              >
+                                {sug.volunteer?.availability || sug.availability || 'offline'}
+                              </span>
+                              {sug.score !== undefined && (
+                                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                                  Score: {sug.score}
+                                </div>
+                              )}
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 </div>
 
@@ -1112,8 +1315,10 @@ export default function TabOperations({ event, permissions = [], userRole }) {
 
                 {/* If selected volunteer is busy or offline, require override reason */}
                 {(() => {
-                  const entry = suggestions.find((s) => s.volunteer?._id === selectedVolunteerId);
-                  if (entry && entry.volunteer?.availability !== 'available') {
+                  const entry = suggestions.find((s) => (s.volunteer?._id || s._id) === selectedVolunteerId);
+                  const isBusy = entry && (entry.volunteer?.availability || entry.availability) !== 'available';
+                  if (isBusy) {
+                    const statusStr = entry.volunteer?.availability || entry.availability;
                     return (
                       <div
                         style={{
@@ -1125,7 +1330,7 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                         }}
                       >
                         <div style={{ fontSize: '0.8rem', color: '#9a3412', fontWeight: 600, marginBottom: '6px' }}>
-                          ⚠️ Volunteer is currently {entry.volunteer?.availability}. An override reason is required:
+                          ⚠️ Volunteer is currently {statusStr}. An override reason is required:
                         </div>
                         <input
                           type="text"
@@ -1257,6 +1462,210 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                   disabled={isSubmitting || !actionReason.trim()}
                 >
                   {isSubmitting ? 'Saving...' : 'Apply Override'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Volunteer Modal */}
+      {addVolunteerModalOpen && (
+        <div className="modal-backdrop" style={{ zIndex: 1100 }}>
+          <div className="modal-content" style={{ maxWidth: '440px' }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 12px' }}>
+              ➕ Enroll Event Volunteer
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
+              Add a volunteer to this event. If they don't have an account yet, one will be created automatically.
+            </p>
+            <form onSubmit={handleAddVolunteerSubmit}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label className="form-label">
+                  Volunteer Email <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="volunteer@example.com"
+                  value={newVolunteerForm.email}
+                  onChange={(e) => setNewVolunteerForm((prev) => ({ ...prev, email: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label className="form-label">Volunteer Full Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Rahul Sharma"
+                  value={newVolunteerForm.name}
+                  onChange={(e) => setNewVolunteerForm((prev) => ({ ...prev, name: e.target.value }))}
+                />
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label className="form-label">Assigned Zone</label>
+                <select
+                  className="form-input"
+                  value={newVolunteerForm.zoneId}
+                  onChange={(e) => setNewVolunteerForm((prev) => ({ ...prev, zoneId: e.target.value }))}
+                >
+                  <option value="">Floating / Unassigned</option>
+                  {zones.map((z) => (
+                    <option key={z._id} value={z._id}>
+                      {z.name} ({z.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label">Initial Availability</label>
+                <select
+                  className="form-input"
+                  value={newVolunteerForm.availability}
+                  onChange={(e) => setNewVolunteerForm((prev) => ({ ...prev, availability: e.target.value }))}
+                >
+                  <option value="available">🟢 Available</option>
+                  <option value="busy">🟡 Busy</option>
+                  <option value="offline">⚪ Offline</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setAddVolunteerModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={isAddingVolunteer || !newVolunteerForm.email.trim()}
+                >
+                  {isAddingVolunteer ? 'Adding...' : 'Enroll Volunteer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Log Incident Modal */}
+      {logIncidentModalOpen && (
+        <div className="modal-backdrop" style={{ zIndex: 1100 }}>
+          <div className="modal-content" style={{ maxWidth: '480px' }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 12px' }}>
+              🚨 Log New Incident
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
+              Dispatchers and ops coordinators can log on-ground incidents directly into the Command Center.
+            </p>
+            <form onSubmit={handleLogIncidentSubmit}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label className="form-label">
+                  Incident Title <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Water leak near Stage 2"
+                  value={newIncidentForm.title}
+                  onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, title: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '1rem' }}>
+                <div>
+                  <label className="form-label">Type</label>
+                  <select
+                    className="form-input"
+                    value={newIncidentForm.type}
+                    onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, type: e.target.value }))}
+                  >
+                    <option value="medical">🏥 Medical</option>
+                    <option value="crowd">👥 Crowd Control</option>
+                    <option value="access">🚪 Access Control</option>
+                    <option value="infrastructure">🔧 Infrastructure</option>
+                    <option value="lost-found">🔍 Lost & Found</option>
+                    <option value="fire">🔥 Fire Hazard</option>
+                    <option value="security">🛡️ Security</option>
+                    <option value="other">📌 Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Priority</label>
+                  <select
+                    className="form-input"
+                    value={newIncidentForm.priority}
+                    onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, priority: e.target.value }))}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">🚨 Critical</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '1rem' }}>
+                <div>
+                  <label className="form-label">Location / Gate</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. Gate 3"
+                    value={newIncidentForm.location}
+                    onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, location: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Venue Zone</label>
+                  <select
+                    className="form-input"
+                    value={newIncidentForm.zone}
+                    onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, zone: e.target.value }))}
+                  >
+                    <option value="">Unassigned Zone</option>
+                    {zones.map((z) => (
+                      <option key={z._id} value={z._id}>
+                        {z.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label">Description (Optional)</label>
+                <textarea
+                  className="form-input"
+                  rows={2}
+                  placeholder="Details, caller info, or severity notes..."
+                  value={newIncidentForm.description}
+                  onChange={(e) => setNewIncidentForm((prev) => ({ ...prev, description: e.target.value }))}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setLogIncidentModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={isLoggingIncident || !newIncidentForm.title.trim()}
+                >
+                  {isLoggingIncident ? 'Logging...' : '🚨 Log Incident'}
                 </button>
               </div>
             </form>
