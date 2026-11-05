@@ -838,9 +838,17 @@ export const getPublicMap = async (req, res) => {
     const placeFilter = { event: event._id };
     if (!isStaff) {
       if (isRegistered) {
-        placeFilter.visibility = { $in: ['public', 'registered-only'] };
+        placeFilter.$or = [
+          { visibility: { $in: ['public', 'registered-only'] } },
+          { visibility: { $exists: false } },
+          { visibility: null },
+        ];
       } else {
-        placeFilter.visibility = 'public';
+        placeFilter.$or = [
+          { visibility: 'public' },
+          { visibility: { $exists: false } },
+          { visibility: null },
+        ];
       }
     }
 
