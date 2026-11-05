@@ -57,9 +57,18 @@ const customMarkerIcon = (color = '#2563eb', emoji = '📍') =>
     iconAnchor: [16, 16],
   });
 
-// Map Controller for flying to places or bounding routes
-function MapFlyController({ targetCoords, routePath }) {
+// Map Controller for flying to places, centering venue, or bounding routes
+function MapFlyController({ centerCoords, targetCoords, routePath }) {
   const map = useMap();
+  const initialCenteredRef = useRef(false);
+
+  useEffect(() => {
+    if (centerCoords && typeof map.setView === 'function' && (!initialCenteredRef.current || (centerCoords[0] !== 28.545 && centerCoords[1] !== 77.192))) {
+      const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : 17;
+      map.setView(centerCoords, currentZoom || 17);
+      initialCenteredRef.current = true;
+    }
+  }, [centerCoords, map]);
 
   useEffect(() => {
     if (targetCoords) {
@@ -77,7 +86,30 @@ function MapFlyController({ targetCoords, routePath }) {
   return null;
 }
 
-// 11 Category Chips definition
+// 11 Category Chips definition & emoji mapping
+export const CATEGORY_EMOJIS = {
+  washroom: '🚻',
+  food: '🍔',
+  'first-aid': '🩺',
+  medical: '🩺',
+  'help-desk': 'ℹ️',
+  'registration-desk': '🎟️',
+  parking: '🅿️',
+  gate: '🚪',
+  charging: '🔋',
+  'prayer-quiet-room': '🧘',
+  atm: '🏧',
+  'accessible-entrance': '♿',
+  auditorium: '🎭',
+  stage: '🎤',
+  hall: '🏛️',
+  building: '🏢',
+  library: '📚',
+  lab: '🔬',
+  sports: '⚽',
+  other: '📍',
+};
+
 const CATEGORY_CHIPS = [
   { id: 'washroom', label: 'Washrooms', emoji: '🚻' },
   { id: 'food', label: 'Food', emoji: '🍔' },
@@ -395,8 +427,11 @@ export default function EventMapPage() {
           return;
         }
 
-        // Check if outside campus (> 500m from event center or venue coords)
-        const campusCenter = event?.map?.center || event?.venue || { lat: 28.545, lng: 77.192 };
+        // Check if outside campus (> 500m from venue coords or event center)
+        const campusCenter =
+          event?.venue?.lat != null && event?.venue?.lng != null
+            ? { lat: Number(event.venue.lat), lng: Number(event.venue.lng) }
+            : event?.map?.center || { lat: 28.545, lng: 77.192 };
         const dLat = (latitude - campusCenter.lat) * 111320;
         const dLng = (longitude - campusCenter.lng) * 111320 * Math.cos((campusCenter.lat * Math.PI) / 180);
         const distToCenter = Math.sqrt(dLat * dLat + dLng * dLng);
@@ -445,14 +480,25 @@ export default function EventMapPage() {
 
   // Venue coordinates for center
   const mapCenter = useMemo(() => {
-    if (event?.map?.center?.lat && event?.map?.center?.lng) {
-      return [event.map.center.lat, event.map.center.lng];
+    if (event?.venue?.lat != null && event?.venue?.lng != null) {
+      const vLat = Number(event.venue.lat);
+      const vLng = Number(event.venue.lng);
+      if (!isNaN(vLat) && !isNaN(vLng) && (vLat !== 0 || vLng !== 0)) {
+        return [vLat, vLng];
+      }
     }
-    if (event?.venue?.lat && event?.venue?.lng) {
-      return [Number(event.venue.lat), Number(event.venue.lng)];
+    if (event?.map?.center?.lat != null && event?.map?.center?.lng != null) {
+      const mLat = Number(event.map.center.lat);
+      const mLng = Number(event.map.center.lng);
+      if (!isNaN(mLat) && !isNaN(mLng)) {
+        return [mLat, mLng];
+      }
+    }
+    if (places && places.length > 0 && places[0].location?.lat && places[0].location?.lng) {
+      return [places[0].location.lat, places[0].location.lng];
     }
     return [28.545, 77.192];
-  }, [event]);
+  }, [event, places]);
 
   // Check if campus map or venue coordinates are available
   const hasCoordinates = useMemo(() => {
@@ -695,7 +741,7 @@ export default function EventMapPage() {
       )}
 
       {/* Search Input & 11 Category Chips */}
-      <div style={{ marginBottom: '1rem' }}>
+      <div style={{ marginBottom: '1rem', position: 'relative' }}>
         <input
           type="text"
           className="form-control"
@@ -704,6 +750,63 @@ export default function EventMapPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{ marginBottom: '8px' }}
         />
+
+        {searchQuery.trim().length > 0 && filteredPlaces.length > 0 && (
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '8px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 4px 10px rgba(0, 0, 0, 0.08)',
+              marginBottom: '10px',
+              maxHeight: '180px',
+              overflowY: 'auto',
+              padding: '4px',
+              zIndex: 10,
+            }}
+          >
+            {filteredPlaces.slice(0, 6).map((p) => (
+              <div
+                key={p._id}
+                onClick={() => {
+                  setSelectedPlace(p);
+                  if (p.level !== undefined) setCurrentLevel(String(p.level));
+                  setSearchQuery('');
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  transition: 'background 0.1s ease',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>{CATEGORY_EMOJIS[p.category] || '📍'}</span>
+                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{p.name}</span>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({p.category})</span>
+                </div>
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    background: String(p.level ?? '0') === String(currentLevel) ? '#eff6ff' : '#f8fafc',
+                    color: String(p.level ?? '0') === String(currentLevel) ? '#2563eb' : '#64748b',
+                    border: '1px solid #e2e8f0',
+                  }}
+                >
+                  Level {p.level ?? '0'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '6px' }}>
           <button
@@ -776,6 +879,7 @@ export default function EventMapPage() {
               />
 
               <MapFlyController
+                centerCoords={mapCenter}
                 targetCoords={selectedPlace?.location || destPoint}
                 routePath={activeRoute?.path}
               />
@@ -826,19 +930,47 @@ export default function EventMapPage() {
               {/* Places Pins for Current Floor */}
               {filteredPlaces
                 .filter((p) => String(p.level ?? '0') === String(currentLevel))
-                .map((place) => (
-                  <Marker
-                    key={place._id}
-                    position={[place.location.lat, place.location.lng]}
-                    icon={customMarkerIcon(
-                      place._id === selectedPlace?._id ? '#1d4ed8' : '#2563eb',
-                      place.category === 'washroom' ? '🚻' : place.category === 'food' ? '🍔' : '📍'
-                    )}
-                    eventHandlers={{
-                      click: () => setSelectedPlace(place),
-                    }}
-                  />
-                ))}
+                .map((place) => {
+                  const emoji = CATEGORY_EMOJIS[place.category] || '📍';
+                  const isSelected = place._id === selectedPlace?._id;
+                  return (
+                    <Marker
+                      key={place._id}
+                      position={[place.location.lat, place.location.lng]}
+                      icon={customMarkerIcon(
+                        isSelected ? '#1d4ed8' : '#2563eb',
+                        emoji
+                      )}
+                      eventHandlers={{
+                        click: () => setSelectedPlace(place),
+                      }}
+                    >
+                      <Popup>
+                        <div style={{ padding: '4px', minWidth: '150px' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                            {emoji} {place.name}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'capitalize', marginTop: '2px' }}>
+                            {place.category} • Level {place.level ?? '0'}
+                          </div>
+                          {place.description && (
+                            <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: '4px' }}>
+                              {place.description}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-xs"
+                            style={{ marginTop: '8px', width: '100%', fontSize: '0.75rem', padding: '4px 8px' }}
+                            onClick={() => setSelectedPlace(place)}
+                          >
+                            View Details & Directions
+                          </button>
+                        </div>
+                      </Popup>
+                    </Marker>
+                  );
+                })}
 
               {/* User Geolocation Dot */}
               {userLocation && (

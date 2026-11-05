@@ -87,6 +87,15 @@ export default function SchematicMap({
     }
 
     if (lats.length === 0 || lngs.length === 0) {
+      places.forEach((p) => {
+        if (p.location?.lat && p.location?.lng) {
+          lats.push(p.location.lat);
+          lngs.push(p.location.lng);
+        }
+      });
+    }
+
+    if (lats.length === 0 || lngs.length === 0) {
       return { minLat: 28.544, maxLat: 28.546, minLng: 77.191, maxLng: 77.193 };
     }
 
