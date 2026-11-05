@@ -237,6 +237,10 @@ app.use((err, req, res, next) => {
   if (err.name === 'CastError') {
     return res.status(400).json({ success: false, message: `Invalid ${err.path}: '${err.value}'` });
   }
+  // MulterError (file size limit, unexpected field) → 400
+  if (err.name === 'MulterError') {
+    return res.status(400).json({ success: false, message: err.message });
+  }
 
   const isProd = process.env.NODE_ENV === 'production';
   const status = err.status || err.statusCode || 500;

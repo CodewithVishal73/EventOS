@@ -28,6 +28,7 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
   // Delete state
   const [deleteId, setDeleteId] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
 
   const fetchDocuments = async () => {
     setLoading(true);
@@ -86,9 +87,7 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
       formData.append('kind', form.kind);
       formData.append('visibility', form.visibility);
 
-      const res = await api.post(`/organizer/events/${event._id}/documents`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post(`/organizer/events/${event._id}/documents`, formData);
 
       if (res.data.success) {
         toast.success('Document uploaded successfully!');
@@ -96,12 +95,35 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
         setSelectedFile(null);
         setForm({ title: '', kind: 'rulebook', visibility: 'public' });
         fetchDocuments();
-        onRefreshEvent();
+        onRefreshEvent?.();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to upload document');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleDownload = async (doc) => {
+    setDownloadingId(doc._id);
+    try {
+      const res = await api.get(`/events/${event._id}/documents/${doc._id}/download`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: doc.mimeType || 'application/octet-stream' });
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.setAttribute('download', doc.fileName || `${doc.title}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+      toast.success('Document downloaded');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to download document');
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -113,7 +135,7 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
       toast.success('Document deleted');
       setDeleteId(null);
       fetchDocuments();
-      onRefreshEvent();
+      onRefreshEvent?.();
     } catch {
       toast.error('Failed to delete document');
     } finally {
@@ -231,16 +253,15 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
               </div>
 
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <a
-                  href={`/api/events/${event._id}/documents/${doc._id}/download`}
-                  download={doc.fileName}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => handleDownload(doc)}
+                  disabled={downloadingId === doc._id}
                   className="btn btn-secondary btn-sm"
                   style={{ fontSize: '0.75rem', padding: '4px 10px' }}
                 >
-                  ⬇️ Download
-                </a>
+                  {downloadingId === doc._id ? '⏳ Downloading...' : '⬇️ Download'}
+                </button>
 
                 {canManage && (
                   <button

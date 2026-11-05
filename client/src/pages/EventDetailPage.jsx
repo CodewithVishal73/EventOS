@@ -35,6 +35,8 @@ export default function EventDetailPage() {
   const [hasPack, setHasPack] = useState(false);
   const [packMeta, setPackMeta] = useState(null);
   const [downloadingPack, setDownloadingPack] = useState(false);
+  const [documents, setDocuments] = useState([]);
+  const [downloadingDocId, setDownloadingDocId] = useState(null);
 
   useEffect(() => {
     let mounted = true;
@@ -50,6 +52,7 @@ export default function EventDetailPage() {
         if (mounted && cachedPack?.event) {
           setEvent(cachedPack.event);
           if (cachedPack.announcements) setAnnouncements(cachedPack.announcements);
+          if (cachedPack.documents) setDocuments(cachedPack.documents);
           setHasPack(true);
           setPackMeta({
             packVersion: cachedPack.packVersion || cachedPack.event.packVersion || 1,
@@ -62,10 +65,11 @@ export default function EventDetailPage() {
 
       if (isOnline) {
         try {
-          const [eventRes, annRes, myRegRes] = await Promise.all([
+          const [eventRes, annRes, myRegRes, docRes] = await Promise.all([
             api.get(`/events/${id}`),
             api.get(`/events/${id}/announcements`).catch(() => ({ data: { data: [] } })),
             user ? api.get(`/me/events/${id}/registration`).catch(() => ({ data: { registration: null } })) : Promise.resolve({ data: { registration: null } }),
+            api.get(`/events/${id}/documents`).catch(() => ({ data: { data: [] } })),
           ]);
 
           if (mounted && eventRes.data.success) {
@@ -80,6 +84,9 @@ export default function EventDetailPage() {
             }
             if (annRes.data?.data) {
               setAnnouncements(annRes.data.data);
+            }
+            if (docRes.data?.data) {
+              setDocuments(docRes.data.data);
             }
           }
         } catch (err) {
@@ -101,6 +108,29 @@ export default function EventDetailPage() {
       mounted = false;
     };
   }, [id, isOnline, user?._id]);
+
+  const handleDownloadDoc = async (doc) => {
+    setDownloadingDocId(doc._id);
+    try {
+      const res = await api.get(`/events/${id}/documents/${doc._id}/download`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: doc.mimeType || 'application/octet-stream' });
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.setAttribute('download', doc.fileName || `${doc.title}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+      toast.success('Document downloaded');
+    } catch {
+      toast.error('Failed to download document');
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
 
   const handleRegisterClick = () => {
     if (!user) return;
@@ -536,6 +566,65 @@ export default function EventDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Event Documents & Rulebooks Card */}
+            {documents.length > 0 && (
+              <div
+                style={{
+                  background: 'var(--color-surface, #ffffff)',
+                  borderRadius: 'var(--radius-md, 12px)',
+                  border: '1px solid var(--color-border, #e2e8f0)',
+                  padding: '1.5rem',
+                  marginBottom: '1.5rem',
+                }}
+              >
+                <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>📁</span>
+                  <span>Event Documents & Rulebooks ({documents.length})</span>
+                </h2>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {documents.map((doc) => (
+                    <div
+                      key={doc._id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '10px 14px',
+                        borderRadius: '8px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <span style={{ fontSize: '1.4rem' }}>
+                          {doc.kind === 'rulebook' ? '📜' : doc.kind === 'map' ? '🗺️' : '📄'}
+                        </span>
+                        <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {doc.title}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                            {doc.fileName} • {doc.kind}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadDoc(doc)}
+                        disabled={downloadingDocId === doc._id}
+                        className="btn btn-secondary btn-sm"
+                        style={{ fontSize: '0.78rem', padding: '4px 10px', flexShrink: 0 }}
+                      >
+                        {downloadingDocId === doc._id ? '⏳ Downloading...' : '⬇️ Download'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Registration Card & Offline Download */}
