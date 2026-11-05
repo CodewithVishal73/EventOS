@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.model.js';
+import '../models/College.model.js';
 
 /**
  * Generate a signed JWT with audience, id, and tokenVersion.
@@ -35,14 +36,6 @@ const runProtect = (expectedAud) => async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Verify audience if specified
-    if (expectedAud && decoded.aud !== expectedAud) {
-      return res.status(401).json({
-        success: false,
-        message: `Invalid token audience: expected '${expectedAud}', got '${decoded.aud}'`,
-      });
-    }
-
     const user = await User.findById(decoded.id).populate('college');
     if (!user) {
       return res.status(401).json({ success: false, message: 'User no longer exists' });
@@ -54,6 +47,14 @@ const runProtect = (expectedAud) => async (req, res, next) => {
 
     if (user.tokenVersion !== decoded.tokenVersion) {
       return res.status(401).json({ success: false, message: 'Session invalidated, please sign in again' });
+    }
+
+    // Verify audience if specified (platform super-admins with role === 'admin' can access both portals)
+    if (expectedAud && decoded.aud !== expectedAud && user.role !== 'admin') {
+      return res.status(401).json({
+        success: false,
+        message: `Invalid token audience: expected '${expectedAud}', got '${decoded.aud}'`,
+      });
     }
 
     req.user = user;

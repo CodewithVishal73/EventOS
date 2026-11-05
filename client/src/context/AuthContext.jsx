@@ -122,9 +122,9 @@ export function AuthProvider({ children }) {
     setOrganizerUser(userDoc);
   }, []);
 
-  const isOrganizer = organizerUser?.role === 'organizer' || organizerUser?.role === 'admin';
-  const isAdmin = organizerUser?.role === 'admin';
-  const isAffiliated = Boolean(user?.college);
+  const isOrganizer = organizerUser?.role === 'organizer' || organizerUser?.role === 'admin' || user?.role === 'admin';
+  const isAdmin = organizerUser?.role === 'admin' || user?.role === 'admin';
+  const isAffiliated = Boolean(user?.college || organizerUser?.college);
 
   return (
     <AuthContext.Provider

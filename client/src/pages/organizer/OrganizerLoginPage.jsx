@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -7,6 +7,7 @@ export default function OrganizerLoginPage() {
   const { organizerLogin } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -29,7 +30,15 @@ export default function OrganizerLoginPage() {
     try {
       const org = await organizerLogin(form.email.trim(), form.password);
       toast.success('Welcome to Ops Command!', `Signed in as ${org.name}`);
-      navigate('/organizer/dashboard');
+      const searchParams = new URLSearchParams(location.search);
+      const returnTo = searchParams.get('returnTo');
+      if (returnTo) {
+        navigate(returnTo);
+      } else if (org.role === 'admin') {
+        navigate('/admin/settings');
+      } else {
+        navigate('/organizer/dashboard');
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid credentials or unauthorized account.');
     } finally {

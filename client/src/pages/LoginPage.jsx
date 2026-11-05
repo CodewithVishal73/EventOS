@@ -29,7 +29,11 @@ export default function LoginPage() {
     try {
       const user = await login(form.email.trim(), form.password);
       toast.success('Welcome back!', `Logged in as ${user.name}`);
-      navigate('/events');
+      if (user.role === 'admin') {
+        navigate('/admin/settings');
+      } else {
+        navigate('/events');
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please check your credentials.');
     } finally {

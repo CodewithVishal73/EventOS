@@ -118,9 +118,18 @@ function AppRoutes() {
               </Suspense>
             }
           />
+          <Route path="admin" element={<Navigate to="/organizer/admin/settings" replace />} />
           <Route path="admin/colleges" element={<AdminCollegesPage />} />
           <Route path="admin/settings" element={<MasterAdminSettingsPage />} />
           <Route path="admin/smtp" element={<MasterAdminSettingsPage />} />
+        </Route>
+
+        {/* Master Admin Portal (guarded by OrganizerLayout) */}
+        <Route path="/admin" element={<OrganizerLayout />}>
+          <Route index element={<Navigate to="/admin/settings" replace />} />
+          <Route path="settings" element={<MasterAdminSettingsPage />} />
+          <Route path="smtp" element={<MasterAdminSettingsPage />} />
+          <Route path="colleges" element={<AdminCollegesPage />} />
         </Route>
 
         {/* Public & Attendee Routes */}
