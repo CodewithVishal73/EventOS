@@ -31,6 +31,9 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
     lat: event.venue?.lat ?? null,
     lng: event.venue?.lng ?? null,
     visibility: event.visibility || 'public',
+    isPaid: Boolean(event.isPaid || event.registration?.isPaid),
+    price: event.price ?? event.registration?.price ?? 0,
+    currency: event.currency || event.registration?.currency || 'USD',
     registrationMode: event.registration?.mode || 'internal',
     externalUrl: event.registration?.externalUrl || '',
     maxAttendees: event.registration?.maxAttendees || event.maxAttendees || 500,
@@ -99,8 +102,14 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
           ? { map: { center: { lat: Number(form.lat), lng: Number(form.lng) } } }
           : {}),
         visibility: form.visibility,
+        isPaid: Boolean(form.isPaid),
+        price: form.isPaid ? Number(form.price || 0) : 0,
+        currency: form.currency || 'USD',
         registration: {
           mode: form.registrationMode,
+          isPaid: Boolean(form.isPaid),
+          price: form.isPaid ? Number(form.price || 0) : 0,
+          currency: form.currency || 'USD',
           externalUrl: form.registrationMode === 'external' ? form.externalUrl.trim() : undefined,
           maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees, 10) : undefined,
           eligibility: form.eligibility.trim() || undefined,
@@ -360,6 +369,65 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
             value={form.maxAttendees}
             onChange={(e) => update('maxAttendees', e.target.value)}
           />
+        </div>
+
+        <div style={{ marginTop: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.5rem' }}>
+            Ticket Admission Pricing
+          </label>
+          <div style={{ display: 'flex', gap: '1rem', marginBottom: '0.75rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="isPaid"
+                disabled={!canEdit}
+                checked={!form.isPaid}
+                onChange={() => update('isPaid', false)}
+              />
+              <span>✨ Free RSVP</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="isPaid"
+                disabled={!canEdit}
+                checked={form.isPaid}
+                onChange={() => update('isPaid', true)}
+              />
+              <span>💳 Paid Event</span>
+            </label>
+          </div>
+
+          {form.isPaid && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
+              <FormField
+                id="detail-ticket-price"
+                label="Ticket Price"
+                type="number"
+                min="0"
+                step="0.01"
+                disabled={!canEdit}
+                value={form.price}
+                onChange={(e) => update('price', e.target.value)}
+                hint="Collected via platform Stripe account"
+              />
+              <FormField
+                id="detail-ticket-currency"
+                label="Currency"
+                type="select"
+                disabled={!canEdit}
+                value={form.currency}
+                onChange={(e) => update('currency', e.target.value)}
+              >
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="INR">INR (₹)</option>
+                <option value="CAD">CAD ($)</option>
+                <option value="AUD">AUD ($)</option>
+              </FormField>
+            </div>
+          )}
         </div>
 
         {form.registrationMode === 'external' && (

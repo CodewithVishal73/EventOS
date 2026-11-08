@@ -26,6 +26,13 @@ const PlatformSettingsSchema = new mongoose.Schema(
       fromEmail: { type: String, default: 'no-reply@eventos.io' },
       isConfigured: { type: Boolean, default: false },
     },
+    stripe: {
+      publishableKey: { type: String, default: '' },
+      secretKey: { type: String, default: '' },
+      webhookSecret: { type: String, default: '' },
+      currency: { type: String, default: 'USD' },
+      isConfigured: { type: Boolean, default: false },
+    },
     templates: {
       verification: {
         subject: {

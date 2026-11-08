@@ -6,6 +6,8 @@ import {
   getEventSchedule,
   registerForEvent,
   cancelRegistration,
+  createPaymentIntent,
+  getPlatformConfig,
   createEvent,
   updateEvent,
   updateScheduleItem,
@@ -42,6 +44,7 @@ export const assistantLimiter = rateLimit({
 });
 
 // Public attendee routes (with optional auth)
+router.get('/platform-config', getPlatformConfig);
 router.get('/', optionalAuth, getEvents);
 router.get('/:id', optionalAuth, getEvent);
 router.get('/:id/schedule', optionalAuth, getEventSchedule);
@@ -59,6 +62,7 @@ router.get('/:id/documents/:docId/download', optionalAuth, downloadDocument);
 router.get('/:id/updates', optionalAuth, getEventUpdates);
 
 // Registration routes
+router.post('/:id/create-payment-intent', protectAttendee, createPaymentIntent);
 router.post('/:id/register', protectAttendee, registerForEvent);
 router.delete('/:id/register', protectAttendee, cancelRegistration);
 

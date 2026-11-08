@@ -16,6 +16,9 @@ export default function CreateEventPage() {
     startDate: '',
     endDate: '',
     maxAttendees: 500,
+    isPaid: false,
+    price: 0,
+    currency: 'USD',
     status: 'published',
     bannerUrl: '',
     tags: '',
@@ -82,6 +85,10 @@ export default function CreateEventPage() {
 
       const payload = {
         ...formData,
+        isPaid: Boolean(formData.isPaid),
+        price: formData.isPaid ? Number(formData.price) : 0,
+        currency: formData.currency || 'USD',
+        status: 'published',
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         maxAttendees: Number(formData.maxAttendees),

@@ -26,9 +26,11 @@ export default function EventsPage() {
   const [search, setSearch] = useState('');
   const [eventType, setEventType] = useState('');
   const [status, setStatus] = useState(''); // '' (all active/upcoming), 'live', 'completed'
+  const [priceFilter, setPriceFilter] = useState('all'); // 'all', 'free', 'paid'
   const [myCollegeOnly, setMyCollegeOnly] = useState(false);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [quickRsvpId, setQuickRsvpId] = useState(null);
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -75,6 +77,11 @@ export default function EventsPage() {
             (ev) => ev.college && String(ev.college._id || ev.college) === String(user.college._id || user.college)
           );
         }
+        if (priceFilter === 'free') {
+          items = items.filter((ev) => !ev.isPaid || ev.price === 0);
+        } else if (priceFilter === 'paid') {
+          items = items.filter((ev) => ev.isPaid && ev.price > 0);
+        }
         setEvents(items);
         if (res.data.pagination) {
           setPagination(res.data.pagination);
@@ -98,7 +105,38 @@ export default function EventsPage() {
     } finally {
       setLoading(false);
     }
-  }, [isOnline, search, eventType, status, fromDate, toDate, page, myCollegeOnly, user?.college]);
+  }, [isOnline, search, eventType, status, priceFilter, fromDate, toDate, page, myCollegeOnly, user?.college]);
+
+  const handleQuickRsvp = async (e, ev) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      toast.info('Please sign in to register or RSVP for this event');
+      return;
+    }
+
+    const hasQuestions = ev.registration?.questions && ev.registration.questions.length > 0;
+    if (hasQuestions || (ev.isPaid && ev.price > 0)) {
+      window.location.href = `/events/${ev._id}`;
+      return;
+    }
+
+    setQuickRsvpId(ev._id);
+    try {
+      const res = await api.post(`/events/${ev._id}/register`);
+      if (res.data.success) {
+        toast.success('🎉 RSVP Confirmed!', 'Digital pass issued. View in My Passes.');
+        setEvents((prev) =>
+          prev.map((item) => (item._id === ev._id ? { ...item, isRegistered: true } : item))
+        );
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'RSVP failed. Please open event details.');
+    } finally {
+      setQuickRsvpId(null);
+    }
+  };
 
   useEffect(() => {
     fetchEvents();
@@ -133,6 +171,7 @@ export default function EventsPage() {
     setSearch('');
     setEventType('');
     setStatus('');
+    setPriceFilter('all');
     setFromDate('');
     setToDate('');
     setMyCollegeOnly(false);
@@ -239,6 +278,25 @@ export default function EventsPage() {
               <option value="live">🔴 Live Now</option>
               <option value="published">Upcoming</option>
               <option value="completed">Past Events</option>
+            </select>
+
+            <select
+              value={priceFilter}
+              onChange={(e) => {
+                setPriceFilter(e.target.value);
+                setPage(1);
+              }}
+              style={{
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                fontSize: '0.85rem',
+                background: '#ffffff',
+              }}
+            >
+              <option value="all">All Pricing</option>
+              <option value="free">✨ Free Events</option>
+              <option value="paid">🎟️ Paid Events</option>
             </select>
 
             <button type="submit" className="btn btn-primary btn-sm">
@@ -380,7 +438,7 @@ export default function EventsPage() {
 
                   <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
                     {/* Badges */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '4px' }}>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                         {ev.isOfflinePack && (
                           <span
@@ -398,6 +456,22 @@ export default function EventsPage() {
                         )}
                         <StatusBadge status={ev.status} />
                         <StatusBadge status={ev.visibility} />
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            background: ev.isPaid && ev.price > 0 ? '#ede9fe' : '#ecfdf5',
+                            color: ev.isPaid && ev.price > 0 ? '#6d28d9' : '#047857',
+                            border: `1px solid ${ev.isPaid && ev.price > 0 ? '#ddd6fe' : '#a7f3d0'}`,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          {ev.isPaid && ev.price > 0 ? `🎟️ ${ev.price} ${ev.currency || 'USD'}` : '✨ FREE RSVP'}
+                        </span>
                       </div>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
                         {ev.eventType || 'Event'}
@@ -434,7 +508,7 @@ export default function EventsPage() {
                     </div>
                   </div>
 
-                  {/* Action Link */}
+                  {/* Proper RSVP & Registration Action Bar */}
                   <div
                     style={{
                       padding: '0.75rem 1.25rem',
@@ -443,18 +517,65 @@ export default function EventsPage() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: '0.5rem',
+                      flexWrap: 'wrap',
                     }}
                   >
                     <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
                       {ev.registration?.mode === 'none'
                         ? 'Open Entry'
                         : ev.registration?.mode === 'external'
-                        ? 'External Sign-up'
-                        : 'Registration Open'}
+                        ? 'External Link'
+                        : ev.isRegistered
+                        ? '✅ Registered'
+                        : ev.isPaid && ev.price > 0
+                        ? `Ticket: ${ev.price} ${ev.currency || 'USD'}`
+                        : 'Free Admission'}
                     </span>
-                    <Link to={`/events/${ev._id}`} className="btn btn-primary btn-sm">
-                      View Event →
-                    </Link>
+
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {ev.isRegistered ? (
+                        <Link
+                          to="/my-tickets"
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: '0.75rem', padding: '4px 8px', color: '#047857', borderColor: '#a7f3d0' }}
+                        >
+                          ✓ My Pass
+                        </Link>
+                      ) : ev.registration?.mode === 'internal' && (!ev.isPaid || ev.price === 0) ? (
+                        <button
+                          type="button"
+                          onClick={(e) => handleQuickRsvp(e, ev)}
+                          disabled={quickRsvpId === ev._id}
+                          className="btn btn-primary btn-sm"
+                          style={{
+                            fontSize: '0.75rem',
+                            padding: '4px 10px',
+                            background: '#059669',
+                            borderColor: '#059669',
+                          }}
+                        >
+                          {quickRsvpId === ev._id ? 'RSVPing...' : '⚡ Quick RSVP'}
+                        </button>
+                      ) : ev.registration?.mode === 'internal' && ev.isPaid && ev.price > 0 ? (
+                        <Link
+                          to={`/events/${ev._id}`}
+                          className="btn btn-primary btn-sm"
+                          style={{
+                            fontSize: '0.75rem',
+                            padding: '4px 10px',
+                            background: '#4f46e5',
+                            borderColor: '#4f46e5',
+                          }}
+                        >
+                          Get Ticket (${ev.price})
+                        </Link>
+                      ) : null}
+
+                      <Link to={`/events/${ev._id}`} className="btn btn-secondary btn-sm" style={{ fontSize: '0.75rem', padding: '4px 8px' }}>
+                        Details →
+                      </Link>
+                    </div>
                   </div>
                 </div>
               );

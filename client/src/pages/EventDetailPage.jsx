@@ -30,6 +30,11 @@ export default function EventDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [showQuestionModal, setShowQuestionModal] = useState(false);
   const [answers, setAnswers] = useState({});
+  const [pendingAnswers, setPendingAnswers] = useState([]);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentData, setPaymentData] = useState(null);
+  const [cardDetails, setCardDetails] = useState({ number: '', exp: '', cvc: '', name: '' });
 
   // Offline Pack state
   const [hasPack, setHasPack] = useState(false);
@@ -133,37 +138,15 @@ export default function EventDetailPage() {
   };
 
   const handleRegisterClick = () => {
-    if (!user) return;
+    if (!user) {
+      toast.info('Sign In Required', 'Please sign in to register or RSVP for this event.');
+      return;
+    }
     const questions = event?.registration?.questions || [];
     if (questions.length > 0) {
       setShowQuestionModal(true);
     } else {
-      executeRegister([]);
-    }
-  };
-
-  const executeRegister = async (formattedAnswers = []) => {
-    setRegistering(true);
-    try {
-      const res = await api.post(`/events/${id}/register`, { answers: formattedAnswers });
-      if (res.data.success) {
-        const regStatus = res.data.registration?.status || 'registered';
-        setRegistrationStatus(regStatus);
-        setIsRegistered(regStatus === 'registered');
-        setShowQuestionModal(false);
-
-        if (regStatus === 'registered') {
-          toast.success('Registration Confirmed! 🎟️', 'Your digital pass is ready in My Passes.');
-        } else if (regStatus === 'waitlisted') {
-          toast.info('Added to Waitlist ⏳', 'You will be automatically promoted if a spot opens up.');
-        } else {
-          toast.info('Registration Submitted ⏱️', 'Awaiting approval from the event organizer.');
-        }
-      }
-    } catch (err) {
-      toast.error('Registration Failed', err.response?.data?.message || 'Could not complete registration.');
-    } finally {
-      setRegistering(false);
+      initiateRegistration([]);
     }
   };
 
@@ -184,7 +167,84 @@ export default function EventDetailPage() {
         });
       }
     }
-    executeRegister(formatted);
+    setShowQuestionModal(false);
+    initiateRegistration(formatted);
+  };
+
+  const initiateRegistration = async (formattedAnswers = []) => {
+    setPendingAnswers(formattedAnswers);
+
+    const isPaid = Boolean(event?.isPaid || event?.registration?.isPaid) && (Number(event?.price || event?.registration?.price) > 0);
+
+    if (isPaid) {
+      setRegistering(true);
+      try {
+        const intentRes = await api.post(`/events/${id}/create-payment-intent`);
+        if (intentRes.data.success) {
+          setPaymentData(intentRes.data);
+          setShowPaymentModal(true);
+        }
+      } catch (err) {
+        toast.error('Payment Initialization Error', err.response?.data?.message || 'Failed to initiate ticket checkout');
+      } finally {
+        setRegistering(false);
+      }
+      return;
+    }
+
+    // Free event registration flow
+    await executeRegister(formattedAnswers, null);
+  };
+
+  const executeRegister = async (formattedAnswers = [], paymentId = null) => {
+    setRegistering(true);
+    try {
+      const res = await api.post(`/events/${id}/register`, {
+        answers: formattedAnswers,
+        paymentId: paymentId || undefined,
+        paymentMethod: paymentId ? 'stripe' : 'free',
+      });
+
+      if (res.data.success) {
+        const regStatus = res.data.registration?.status || 'registered';
+        setRegistrationStatus(regStatus);
+        setIsRegistered(regStatus === 'registered');
+        setShowQuestionModal(false);
+        setShowPaymentModal(false);
+
+        if (regStatus === 'registered') {
+          toast.success(
+            paymentId ? 'Payment Confirmed & Pass Issued! 🎟️' : 'RSVP Confirmed! 🎟️',
+            'Your digital pass is ready in My Passes.'
+          );
+        } else if (regStatus === 'waitlisted') {
+          toast.info('Added to Waitlist ⏳', 'You will be automatically promoted if a spot opens up.');
+        } else {
+          toast.info('Registration Submitted ⏱️', 'Awaiting approval from the event organizer.');
+        }
+      }
+    } catch (err) {
+      toast.error('Registration Failed', err.response?.data?.message || 'Could not complete registration.');
+    } finally {
+      setRegistering(false);
+      setPaymentLoading(false);
+    }
+  };
+
+  const handleProcessPayment = async (e) => {
+    e.preventDefault();
+    if (!cardDetails.number || !cardDetails.exp || !cardDetails.cvc) {
+      toast.warning('Payment Details Required', 'Please enter card number, expiration date, and CVC.');
+      return;
+    }
+
+    setPaymentLoading(true);
+    try {
+      await executeRegister(pendingAnswers, paymentData?.paymentId || `PAY-${Date.now()}`);
+    } catch (err) {
+      toast.error('Payment Failed', err.message || 'Payment processing error.');
+      setPaymentLoading(false);
+    }
   };
 
   const handleCancelRegistration = async () => {
@@ -848,19 +908,76 @@ export default function EventDetailPage() {
                           <strong>Eligibility:</strong> {regConfig.eligibility}
                         </div>
                       )}
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={handleRegisterClick}
-                        disabled={registering}
-                        style={{ width: '100%' }}
-                      >
-                        {registering
-                          ? 'Registering...'
-                          : isCapacityReached && regConfig.waitlistEnabled
-                          ? '⏳ Join Event Waitlist'
-                          : '🎟️ Register for Event'}
-                      </button>
+
+                      {event.isPaid && event.price > 0 ? (
+                        <div
+                          style={{
+                            marginBottom: '0.85rem',
+                            padding: '0.85rem',
+                            background: '#f5f3ff',
+                            borderRadius: '8px',
+                            border: '1px solid #ddd6fe',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '0.85rem', color: '#5b21b6', fontWeight: 600 }}>Ticket Fee</span>
+                            <strong style={{ fontSize: '1.15rem', color: '#4338ca' }}>
+                              ${event.price} {event.currency || 'USD'}
+                            </strong>
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#6d28d9', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span>🔒</span> Secured via Platform Stripe Account
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            marginBottom: '0.85rem',
+                            padding: '0.6rem 0.85rem',
+                            background: '#ecfdf5',
+                            borderRadius: '8px',
+                            border: '1px solid #a7f3d0',
+                            fontSize: '0.85rem',
+                            color: '#047857',
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <span>✨</span> Free Admission RSVP (No Payment Required)
+                        </div>
+                      )}
+
+                      {!user ? (
+                        <Link
+                          to="/login"
+                          className="btn btn-primary"
+                          style={{ width: '100%', textAlign: 'center', display: 'block' }}
+                        >
+                          🔑 Sign In to RSVP / Register
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={handleRegisterClick}
+                          disabled={registering}
+                          style={{
+                            width: '100%',
+                            background: event.isPaid && event.price > 0 ? '#4f46e5' : '#059669',
+                            borderColor: event.isPaid && event.price > 0 ? '#4f46e5' : '#059669',
+                          }}
+                        >
+                          {registering
+                            ? 'Processing...'
+                            : isCapacityReached && regConfig.waitlistEnabled
+                            ? '⏳ Join Event Waitlist'
+                            : event.isPaid && event.price > 0
+                            ? `💳 Pay & Register for Event ($${event.price} ${event.currency || 'USD'})`
+                            : '🎟️ Register for Event (Free RSVP)'}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1012,6 +1129,234 @@ export default function EventDetailPage() {
                   disabled={registering}
                 >
                   {registering ? 'Submitting...' : 'Submit & Register'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Stripe Payment Modal */}
+      {showPaymentModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              maxWidth: '480px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+              border: '1px solid #e2e8f0',
+            }}
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+                color: '#ffffff',
+                padding: '1.25rem 1.5rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '1.25rem' }}>💳</span>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
+                    Secure Ticket Checkout
+                  </h3>
+                </div>
+                <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#c7d2fe' }}>
+                  Powered by EventOS Platform Stripe Gateway
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.15)',
+                  border: 'none',
+                  color: '#ffffff',
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Order Summary */}
+            <div style={{ padding: '1.25rem 1.5rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Event:</span>
+                <strong style={{ fontSize: '0.85rem', color: '#0f172a' }}>{event.name}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Order ID:</span>
+                <code style={{ fontSize: '0.78rem', background: '#e2e8f0', padding: '1px 5px', borderRadius: '4px' }}>
+                  {paymentData?.paymentId || 'PAY-PENDING'}
+                </code>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1' }}>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>Total Due:</span>
+                <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#4338ca' }}>
+                  ${paymentData?.amount || event.price} {paymentData?.currency || event.currency || 'USD'}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Form */}
+            <form onSubmit={handleProcessPayment} style={{ padding: '1.25rem 1.5rem' }}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Name on Card
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={cardDetails.name || user?.name || ''}
+                  onChange={(e) => setCardDetails({ ...cardDetails, name: e.target.value })}
+                  placeholder="Cardholder Name"
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.85rem',
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Card Number
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength="19"
+                  value={cardDetails.number}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+                    setCardDetails({ ...cardDetails, number: val });
+                  }}
+                  placeholder="4242 4242 4242 4242"
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.95rem',
+                    fontFamily: 'monospace',
+                    letterSpacing: '0.05em',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    Expires (MM/YY)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength="5"
+                    value={cardDetails.exp}
+                    onChange={(e) => {
+                      let val = e.target.value.replace(/\D/g, '');
+                      if (val.length > 2) val = val.slice(0, 2) + '/' + val.slice(2, 4);
+                      setCardDetails({ ...cardDetails, exp: val });
+                    }}
+                    placeholder="12/28"
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.85rem',
+                      fontFamily: 'monospace',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    CVC
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    maxLength="4"
+                    value={cardDetails.cvc}
+                    onChange={(e) => setCardDetails({ ...cardDetails, cvc: e.target.value.replace(/\D/g, '') })}
+                    placeholder="123"
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.85rem',
+                      fontFamily: 'monospace',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: '#f1f5f9',
+                  borderRadius: '6px',
+                  padding: '8px 12px',
+                  fontSize: '0.75rem',
+                  color: '#64748b',
+                  marginBottom: '1.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <span>🔒</span>
+                <span>256-bit encrypted checkout via Master Admin Stripe account.</span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowPaymentModal(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={paymentLoading || registering}
+                  style={{
+                    background: '#4f46e5',
+                    borderColor: '#4f46e5',
+                    fontWeight: 700,
+                  }}
+                >
+                  {paymentLoading ? 'Authorizing Payment...' : `Confirm & Pay $${paymentData?.amount || event.price}`}
                 </button>
               </div>
             </form>

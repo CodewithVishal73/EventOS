@@ -132,7 +132,7 @@ if (process.env.NODE_ENV !== 'test') {
 
 // ── ObjectId param and query validation middleware ─────────────────────────
 const OBJECTID_RE = /^[a-f\d]{24}$/i;
-const KNOWN_ACTIONS = ['create', 'register', 'login', 'me', 'status', 'health', 'ticket', 'update', 'validate', 'resend-verification', 'verify-email', 'accept-invite', 'assistant'];
+const KNOWN_ACTIONS = ['create', 'register', 'login', 'me', 'status', 'health', 'ticket', 'update', 'validate', 'resend-verification', 'verify-email', 'accept-invite', 'assistant', 'platform-config'];
 const ID_RESOURCES = ['events', 'incidents'];
 
 app.use((req, res, next) => {

@@ -42,9 +42,16 @@ export const createEventSchema = z
     eventType: z.enum(['fest', 'hackathon', 'workshop', 'conference', 'exhibition', 'sports', 'other']).optional(),
     tags: z.array(z.string().trim()).optional(),
     rules: z.array(z.string().trim()).optional(),
+    isPaid: z.boolean().optional(),
+    price: z.number().min(0).optional(),
+    currency: z.string().trim().optional(),
+    status: z.enum(['draft', 'published', 'live', 'completed', 'cancelled']).optional(),
     registration: z
       .object({
         mode: z.enum(['internal', 'external', 'none']).optional(),
+        isPaid: z.boolean().optional(),
+        price: z.number().min(0).optional(),
+        currency: z.string().trim().optional(),
         externalUrl: z.string().trim().optional(),
         opensAt: z.string().nullable().optional(),
         closesAt: z.string().nullable().optional(),
@@ -71,14 +78,13 @@ export const createEventSchema = z
     organizer: z.any().optional(),
     college: z.any().optional(),
     createdBy: z.any().optional(),
-    status: z.any().optional(),
     packVersion: z.any().optional(),
     registrations: z.any().optional(),
     maxAttendees: z.number().optional(), // legacy top-level
     isPublic: z.boolean().optional(), // legacy top-level
   })
   .strip()
-  .transform(({ organizer, college, createdBy, status, packVersion, registrations, ...rest }) => rest);
+  .transform(({ organizer, college, createdBy, packVersion, registrations, ...rest }) => rest);
 
 export const updateEventSchema = z
   .object({
@@ -93,9 +99,16 @@ export const updateEventSchema = z
     eventType: z.enum(['fest', 'hackathon', 'workshop', 'conference', 'exhibition', 'sports', 'other']).optional(),
     tags: z.array(z.string().trim()).optional(),
     rules: z.array(z.string().trim()).optional(),
+    isPaid: z.boolean().optional(),
+    price: z.number().min(0).optional(),
+    currency: z.string().trim().optional(),
+    status: z.enum(['draft', 'published', 'live', 'completed', 'cancelled']).optional(),
     registration: z
       .object({
         mode: z.enum(['internal', 'external', 'none']).optional(),
+        isPaid: z.boolean().optional(),
+        price: z.number().min(0).optional(),
+        currency: z.string().trim().optional(),
         externalUrl: z.string().trim().optional(),
         opensAt: z.string().nullable().optional(),
         closesAt: z.string().nullable().optional(),

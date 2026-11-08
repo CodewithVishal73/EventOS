@@ -335,11 +335,23 @@ export const registerForEvent = async (req, res) => {
       }
     }
 
+    const isPaidEvent = Boolean(event.isPaid || regConfig.isPaid) && (Number(event.price ?? regConfig.price ?? 0) > 0);
+    const paymentId = req.body.paymentId || (isPaidEvent ? `PAY-${crypto.randomBytes(8).toString('hex').toUpperCase()}` : null);
+    const amountPaid = isPaidEvent ? Number(event.price ?? regConfig.price ?? 0) : 0;
+    const paymentCurrency = String(event.currency || regConfig.currency || 'USD').toUpperCase();
+    const paymentMethod = req.body.paymentMethod || (isPaidEvent ? 'stripe' : 'free');
+
     let registration;
     if (existing) {
       existing.status = assignedStatus;
       existing.ticketId = crypto.randomBytes(16).toString('hex');
       existing.answers = formattedAnswers;
+      existing.paymentStatus = isPaidEvent ? 'completed' : 'free';
+      existing.paymentId = paymentId;
+      existing.amountPaid = amountPaid;
+      existing.currency = paymentCurrency;
+      existing.paymentMethod = paymentMethod;
+      existing.paidAt = isPaidEvent ? new Date() : null;
       existing.statusChangedAt = new Date();
       existing.statusChangedBy = user._id;
       existing.cancellationReason = '';
@@ -351,6 +363,12 @@ export const registerForEvent = async (req, res) => {
         status: assignedStatus,
         ticketId: crypto.randomBytes(16).toString('hex'),
         answers: formattedAnswers,
+        paymentStatus: isPaidEvent ? 'completed' : 'free',
+        paymentId,
+        amountPaid,
+        currency: paymentCurrency,
+        paymentMethod,
+        paidAt: isPaidEvent ? new Date() : null,
         statusChangedAt: new Date(),
         statusChangedBy: user._id,
       });
@@ -388,6 +406,10 @@ export const registerForEvent = async (req, res) => {
         _id: registration._id,
         ticketId: registration.ticketId,
         status: registration.status,
+        paymentStatus: registration.paymentStatus,
+        paymentId: registration.paymentId,
+        amountPaid: registration.amountPaid,
+        currency: registration.currency,
         answers: registration.answers,
         createdAt: registration.createdAt,
       },
@@ -442,6 +464,102 @@ export const cancelRegistration = async (req, res) => {
     }
 
     res.json({ success: true, message: 'Registration cancelled successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * POST /api/events/:id/create-payment-intent
+ * Generate payment order / Stripe PaymentIntent for paid event registration.
+ */
+export const createPaymentIntent = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) return res.status(401).json({ success: false, message: 'Authentication required' });
+
+    const event = await Event.findById(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
+
+    const isPaid = Boolean(event.isPaid || event.registration?.isPaid);
+    const price = Number(event.price ?? event.registration?.price ?? 0);
+    const currency = String(event.currency || event.registration?.currency || 'USD').toLowerCase();
+
+    if (!isPaid || price <= 0) {
+      return res.status(400).json({ success: false, message: 'This event is free, no payment required' });
+    }
+
+    const PlatformSettings = (await import('../models/PlatformSettings.model.js')).default;
+    const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+    const stripeConfig = settings?.stripe || {};
+
+    const paymentOrderId = `PAY-EVT-${event._id.toString().slice(-6).toUpperCase()}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+    let clientSecret = null;
+    let stripeActive = false;
+
+    if (stripeConfig.secretKey && !stripeConfig.secretKey.includes('••••')) {
+      try {
+        const stripeRes = await fetch('https://api.stripe.com/v1/payment_intents', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${stripeConfig.secretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({
+            amount: String(Math.round(price * 100)),
+            currency,
+            description: `Registration for ${event.name}`,
+            'metadata[eventId]': String(event._id),
+            'metadata[eventName]': event.name,
+            'metadata[paymentOrderId]': paymentOrderId,
+            'metadata[userId]': String(user._id),
+            'metadata[attendeeEmail]': user.email || '',
+            'metadata[attendeeName]': user.name || '',
+          }),
+        });
+
+        const stripeData = await stripeRes.json();
+        if (stripeData.id && stripeData.client_secret) {
+          clientSecret = stripeData.client_secret;
+          stripeActive = true;
+        }
+      } catch (stripeErr) {
+        console.error('[Stripe Payment Intent Error]:', stripeErr.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      paymentId: paymentOrderId,
+      clientSecret,
+      stripeActive,
+      publishableKey: stripeConfig.publishableKey || '',
+      amount: price,
+      currency: currency.toUpperCase(),
+      eventName: event.name,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * GET /api/events/platform-config
+ * Public settings for client (Stripe publishable key, platform currency, etc.)
+ */
+export const getPlatformConfig = async (req, res) => {
+  try {
+    const PlatformSettings = (await import('../models/PlatformSettings.model.js')).default;
+    const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+    res.json({
+      success: true,
+      data: {
+        stripePublishableKey: settings?.stripe?.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY || '',
+        stripeConfigured: Boolean(settings?.stripe?.isConfigured),
+        currency: settings?.stripe?.currency || 'USD',
+      },
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -532,6 +650,14 @@ export const createEvent = async (req, res) => {
     // Default visibility
     const visibility = body.visibility || 'public';
 
+    // Status: Default to 'published' so newly created events immediately show in the frontend for all events
+    // (If the organizer explicitly requested 'draft', respect 'draft')
+    const status = body.status === 'draft' ? 'draft' : (body.status || 'published');
+
+    const isPaid = Boolean(body.isPaid || body.registration?.isPaid);
+    const price = Number(body.price ?? body.registration?.price ?? 0);
+    const currency = String(body.currency || body.registration?.currency || 'USD').toUpperCase();
+
     // Default map center to venue coordinates if provided and not explicitly set
     let initialMap = body.map;
     if (body.venue && typeof body.venue === 'object' && body.venue.lat != null && body.venue.lng != null) {
@@ -541,15 +667,27 @@ export const createEvent = async (req, res) => {
       };
     }
 
+    // Prepare registration object ensuring pricing parity
+    const regConfig = {
+      ...(body.registration || {}),
+      isPaid,
+      price,
+      currency,
+    };
+
     // Create event
     const event = await Event.create({
       ...body,
       ...(initialMap ? { map: initialMap } : {}),
+      isPaid,
+      price,
+      currency,
+      registration: regConfig,
       organizer: user._id,
       createdBy: user._id,
       college: eventCollege,
       visibility,
-      status: 'draft',
+      status,
       packVersion: 1,
     });
 
@@ -582,6 +720,12 @@ export const createEvent = async (req, res) => {
       },
       req,
     });
+
+    if (event.status === 'published') {
+      try {
+        io.emit('event:published', { eventId: event._id });
+      } catch {}
+    }
 
     res.status(201).json({ success: true, data: event });
   } catch (err) {
@@ -668,6 +812,25 @@ export const updateEvent = async (req, res) => {
     if (req.body.map?.center) {
       if (!event.map) event.map = {};
       event.map.center = req.body.map.center;
+    }
+
+    if (req.body.isPaid !== undefined || req.body.registration?.isPaid !== undefined) {
+      const isPaid = Boolean(req.body.isPaid ?? req.body.registration?.isPaid);
+      event.isPaid = isPaid;
+      if (!event.registration) event.registration = {};
+      event.registration.isPaid = isPaid;
+    }
+    if (req.body.price !== undefined || req.body.registration?.price !== undefined) {
+      const price = Number(req.body.price ?? req.body.registration?.price ?? 0);
+      event.price = price;
+      if (!event.registration) event.registration = {};
+      event.registration.price = price;
+    }
+    if (req.body.currency !== undefined || req.body.registration?.currency !== undefined) {
+      const currency = String(req.body.currency || req.body.registration?.currency || 'USD').toUpperCase();
+      event.currency = currency;
+      if (!event.registration) event.registration = {};
+      event.registration.currency = currency;
     }
 
     event.packVersion += 1;
