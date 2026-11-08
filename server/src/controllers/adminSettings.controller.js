@@ -131,7 +131,7 @@ export const updateSmtpSettings = async (req, res) => {
 
 /**
  * POST /api/admin/settings/smtp/test
- * Test SMTP connection and dispatch sample email.
+ * Test SMTP connection and dispatch preview verification email.
  */
 export const testSmtpSettings = async (req, res) => {
   try {
@@ -192,4 +192,214 @@ export const testSmtpSettings = async (req, res) => {
     });
   }
 };
+
+/**
+ * GET /api/admin/settings/stripe
+ * Retrieve platform Stripe payment credentials (secret key masked).
+ */
+export const getStripeSettings = async (req, res) => {
+  try {
+    let settings = await PlatformSettings.findOne({ key: 'system_settings' });
+    if (!settings) {
+      settings = await PlatformSettings.create({ key: 'system_settings' });
+    }
+
+    const hasSecret = Boolean(settings.stripe?.secretKey || process.env.STRIPE_SECRET_KEY);
+    const hasPublishable = Boolean(settings.stripe?.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY);
+
+    res.json({
+      success: true,
+      data: {
+        publishableKey: settings.stripe?.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY || '',
+        hasSecretKey: hasSecret,
+        secretKeyMasked: hasSecret ? '••••••••••••••••' : '',
+        webhookSecretMasked: settings.stripe?.webhookSecret ? '••••••••••••••••' : '',
+        currency: settings.stripe?.currency || 'USD',
+        isConfigured: Boolean(hasSecret && hasPublishable),
+        updatedAt: settings.updatedAt,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * PUT /api/admin/settings/stripe
+ * Update platform Stripe credentials and currency.
+ */
+export const updateStripeSettings = async (req, res) => {
+  try {
+    const { publishableKey, secretKey, webhookSecret, currency } = req.body;
+
+    let settings = await PlatformSettings.findOne({ key: 'system_settings' });
+    if (!settings) {
+      settings = new PlatformSettings({ key: 'system_settings' });
+    }
+
+    if (!settings.stripe) settings.stripe = {};
+
+    if (publishableKey !== undefined) settings.stripe.publishableKey = String(publishableKey).trim();
+    if (currency !== undefined) settings.stripe.currency = String(currency).trim().toUpperCase();
+
+    // Only update secret keys if non-empty and not masked
+    if (secretKey && typeof secretKey === 'string' && secretKey.trim() && !secretKey.includes('••••')) {
+      settings.stripe.secretKey = secretKey.trim();
+    }
+    if (webhookSecret && typeof webhookSecret === 'string' && webhookSecret.trim() && !webhookSecret.includes('••••')) {
+      settings.stripe.webhookSecret = webhookSecret.trim();
+    }
+
+    settings.stripe.isConfigured = Boolean(
+      settings.stripe.publishableKey && (settings.stripe.secretKey || process.env.STRIPE_SECRET_KEY)
+    );
+
+    settings.updatedBy = req.user?._id;
+    await settings.save();
+
+    await recordAudit({
+      user: req.user,
+      action: 'settings:stripe_update',
+      entityType: 'PlatformSettings',
+      entityId: settings._id,
+      summary: `Updated platform Stripe payment configuration (Currency: ${settings.stripe.currency})`,
+      req,
+    });
+
+    res.json({
+      success: true,
+      message: 'Stripe credentials updated successfully',
+      data: {
+        publishableKey: settings.stripe.publishableKey,
+        hasSecretKey: Boolean(settings.stripe.secretKey),
+        currency: settings.stripe.currency,
+        isConfigured: settings.stripe.isConfigured,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * POST /api/admin/settings/stripe/test
+ * Test Stripe connection with API key.
+ */
+export const testStripeSettings = async (req, res) => {
+  try {
+    const { secretKey } = req.body;
+
+    let keyToTest = secretKey;
+    if (!keyToTest || keyToTest.includes('••••')) {
+      const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+      keyToTest = settings?.stripe?.secretKey || process.env.STRIPE_SECRET_KEY;
+    }
+
+    if (!keyToTest) {
+      return res.status(400).json({
+        success: false,
+        message: 'Stripe Secret Key is required to test connection',
+      });
+    }
+
+    // Call Stripe API to verify credentials
+    const stripeRes = await fetch('https://api.stripe.com/v1/balance', {
+      headers: {
+        Authorization: `Bearer ${keyToTest.trim()}`,
+      },
+    });
+
+    const stripeData = await stripeRes.json();
+
+    if (!stripeRes.ok) {
+      return res.status(400).json({
+        success: false,
+        message: `Stripe connection rejected: ${stripeData.error?.message || 'Invalid API Key'}`,
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Stripe connection verified successfully! Live API key is active.',
+      livemode: stripeData.livemode ?? false,
+      availableCurrencies: stripeData.available?.map((b) => b.currency.toUpperCase()) || ['USD'],
+    });
+  } catch (err) {
+    res.status(400).json({
+      success: false,
+      message: `Stripe test failed: ${err.message}`,
+    });
+  }
+};
+
+/**
+ * GET /api/admin/overview
+ * Extensive metrics for single master admin dashboard.
+ */
+export const getPlatformOverviewStats = async (req, res) => {
+  try {
+    const User = (await import('../models/User.model.js')).default;
+    const Event = (await import('../models/Event.model.js')).default;
+    const Registration = (await import('../models/Registration.model.js')).default;
+    const College = (await import('../models/College.model.js')).default;
+
+    const [
+      totalUsers,
+      totalAttendees,
+      totalOrganizers,
+      totalColleges,
+      totalEvents,
+      publishedEvents,
+      draftEvents,
+      totalRegistrations,
+      paidRegistrations,
+      revenueResult,
+    ] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ role: 'attendee' }),
+      User.countDocuments({ role: { $in: ['organizer', 'admin'] } }),
+      College.countDocuments(),
+      Event.countDocuments(),
+      Event.countDocuments({ status: { $in: ['published', 'live'] } }),
+      Event.countDocuments({ status: 'draft' }),
+      Registration.countDocuments({ status: 'registered' }),
+      Registration.countDocuments({ paymentStatus: 'completed' }),
+      Registration.aggregate([
+        { $match: { paymentStatus: 'completed' } },
+        { $group: { _id: null, total: { $sum: '$amountPaid' } } },
+      ]),
+    ]);
+
+    const totalRevenue = revenueResult[0]?.total || 0;
+
+    let settings = await PlatformSettings.findOne({ key: 'system_settings' });
+
+    res.json({
+      success: true,
+      data: {
+        metrics: {
+          totalUsers,
+          totalAttendees,
+          totalOrganizers,
+          totalColleges,
+          totalEvents,
+          publishedEvents,
+          draftEvents,
+          totalRegistrations,
+          paidRegistrations,
+          freeRegistrations: Math.max(0, totalRegistrations - paidRegistrations),
+          totalRevenue,
+        },
+        services: {
+          smtp: Boolean(settings?.smtp?.isConfigured),
+          stripe: Boolean(settings?.stripe?.isConfigured),
+          currency: settings?.stripe?.currency || 'USD',
+        },
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 

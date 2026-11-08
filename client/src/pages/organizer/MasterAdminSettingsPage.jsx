@@ -14,7 +14,7 @@ const TEMPLATE_VARS = {
 const TEMPLATE_PREVIEWS = {
   verification: {
     name: 'Alex Johnson',
-    verifyUrl: 'https://eventos.io/verify-email?token=example_token_123',
+    verifyUrl: 'https://eventos.io/verify-email?token=token_preview_123',
     appName: 'EventOS',
   },
   ticketConfirmation: {
@@ -29,7 +29,7 @@ const TEMPLATE_PREVIEWS = {
     collegeName: 'State University',
     eventName: 'Spring Tech Fest',
     eventText: ' for event "Spring Tech Fest"',
-    inviteUrl: 'https://eventos.io/organizer/accept-invite?token=invite_456',
+    inviteUrl: 'https://eventos.io/organizer/accept-invite?token=invite_preview_456',
     appName: 'EventOS',
   },
   incidentAlert: {
@@ -50,10 +50,25 @@ const TEMPLATE_PREVIEWS = {
 
 export default function MasterAdminSettingsPage() {
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState('smtp'); // 'smtp' | 'templates'
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'stripe' | 'smtp' | 'templates' | 'colleges' | 'organizers' | 'audit'
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
+
+  // Overview metrics
+  const [overview, setOverview] = useState(null);
+
+  // Stripe Settings
+  const [stripe, setStripe] = useState({
+    publishableKey: '',
+    secretKey: '',
+    webhookSecret: '',
+    currency: 'USD',
+    hasSecretKey: false,
+    isConfigured: false,
+  });
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [savingStripe, setSavingStripe] = useState(false);
+  const [testingStripe, setTestingStripe] = useState(false);
+  const [stripeTestResult, setStripeTestResult] = useState(null);
 
   // SMTP Settings
   const [smtp, setSmtp] = useState({
@@ -66,52 +81,192 @@ export default function MasterAdminSettingsPage() {
     fromEmail: 'no-reply@eventos.io',
     hasPassword: false,
     isConfigured: false,
-    source: 'none',
   });
-
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
+  const [savingSmtp, setSavingSmtp] = useState(false);
+  const [testingSmtp, setTestingSmtp] = useState(false);
   const [testRecipient, setTestRecipient] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   // Email Templates
   const [templates, setTemplates] = useState({});
   const [selectedTemplateKey, setSelectedTemplateKey] = useState('verification');
+  const [savingTemplates, setSavingTemplates] = useState(false);
 
-  const loadSettings = async () => {
+  // Colleges
+  const [colleges, setColleges] = useState([]);
+  const [loadingColleges, setLoadingColleges] = useState(false);
+  const [showCollegeModal, setShowCollegeModal] = useState(false);
+  const [newCollege, setNewCollege] = useState({ name: '', slug: '', emailDomains: '', status: 'active', isVerified: true });
+  const [creatingCollege, setCreatingCollege] = useState(false);
+
+  // Organizers
+  const [organizers, setOrganizers] = useState([]);
+  const [loadingOrganizers, setLoadingOrganizers] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteCollegeId, setInviteCollegeId] = useState('');
+  const [sendingInvite, setSendingInvite] = useState(false);
+
+  // Audit Logs
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+
+  const loadAllData = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/settings/smtp');
-      if (res.data.success) {
-        const d = res.data.data;
-        setSmtp({
-          host: d.host || '',
-          port: d.port || 587,
-          secure: Boolean(d.secure),
-          user: d.user || '',
-          pass: d.hasPassword ? '••••••••' : '',
-          fromName: d.fromName || 'EventOS',
-          fromEmail: d.fromEmail || 'no-reply@eventos.io',
-          hasPassword: d.hasPassword,
-          isConfigured: d.isConfigured,
-          source: d.source,
+      const [ovRes, stRes, smRes] = await Promise.all([
+        api.get('/admin/overview').catch(() => ({ data: { success: false } })),
+        api.get('/admin/settings/stripe').catch(() => ({ data: { success: false } })),
+        api.get('/admin/settings/smtp').catch(() => ({ data: { success: false } })),
+      ]);
+
+      if (ovRes.data?.success) {
+        setOverview(ovRes.data.data);
+      }
+
+      if (stRes.data?.success) {
+        const sd = stRes.data.data;
+        setStripe({
+          publishableKey: sd.publishableKey || '',
+          secretKey: sd.hasSecretKey ? '••••••••••••••••' : '',
+          webhookSecret: sd.webhookSecretMasked || '',
+          currency: sd.currency || 'USD',
+          hasSecretKey: sd.hasSecretKey,
+          isConfigured: sd.isConfigured,
         });
-        if (d.templates) {
-          setTemplates(d.templates);
+      }
+
+      if (smRes.data?.success) {
+        const md = smRes.data.data;
+        setSmtp({
+          host: md.host || '',
+          port: md.port || 587,
+          secure: Boolean(md.secure),
+          user: md.user || '',
+          pass: md.hasPassword ? '••••••••' : '',
+          fromName: md.fromName || 'EventOS',
+          fromEmail: md.fromEmail || 'no-reply@eventos.io',
+          hasPassword: md.hasPassword,
+          isConfigured: md.isConfigured,
+        });
+        if (md.templates) {
+          setTemplates(md.templates);
         }
       }
     } catch {
-      toast.error('Failed to load platform SMTP settings');
+      toast.error('Failed to load administrator settings');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadSettings();
+    loadAllData();
   }, []);
 
-  const handleSmtpSubmit = async (e) => {
+  // Lazy loaders for individual tabs
+  useEffect(() => {
+    if (activeTab === 'colleges' && colleges.length === 0) {
+      loadColleges();
+    } else if (activeTab === 'organizers' && organizers.length === 0) {
+      loadOrganizers();
+    } else if (activeTab === 'audit' && auditLogs.length === 0) {
+      loadAudit();
+    }
+  }, [activeTab]);
+
+  const loadColleges = async () => {
+    setLoadingColleges(true);
+    try {
+      const res = await api.get('/admin/colleges');
+      if (res.data?.success) setColleges(res.data.data || []);
+    } catch {
+      toast.error('Failed to load colleges directory');
+    } finally {
+      setLoadingColleges(false);
+    }
+  };
+
+  const loadOrganizers = async () => {
+    setLoadingOrganizers(true);
+    try {
+      const res = await api.get('/admin/organizers');
+      if (res.data?.success) setOrganizers(res.data.data || []);
+    } catch {
+      toast.error('Failed to load organizers queue');
+    } finally {
+      setLoadingOrganizers(false);
+    }
+  };
+
+  const loadAudit = async () => {
+    setLoadingAudit(true);
+    try {
+      const res = await api.get('/admin/audit');
+      if (res.data?.success) setAuditLogs(res.data.data || []);
+    } catch {
+      toast.error('Failed to load platform audit trail');
+    } finally {
+      setLoadingAudit(false);
+    }
+  };
+
+  // Stripe Handlers
+  const handleSaveStripe = async (e) => {
     e.preventDefault();
-    setSaving(true);
+    setSavingStripe(true);
+    try {
+      const payload = {
+        publishableKey: stripe.publishableKey,
+        currency: stripe.currency,
+        secretKey: stripe.secretKey.includes('••••') ? undefined : stripe.secretKey,
+        webhookSecret: stripe.webhookSecret.includes('••••') ? undefined : stripe.webhookSecret,
+      };
+
+      const res = await api.put('/admin/settings/stripe', payload);
+      if (res.data?.success) {
+        toast.success('Stripe payment credentials updated and active! 💳');
+        setStripe((prev) => ({
+          ...prev,
+          isConfigured: res.data.data.isConfigured,
+          hasSecretKey: res.data.data.hasSecretKey,
+          secretKey: res.data.data.hasSecretKey ? '••••••••••••••••' : '',
+        }));
+        // Refresh overview
+        const ov = await api.get('/admin/overview').catch(() => null);
+        if (ov?.data?.success) setOverview(ov.data.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update Stripe credentials');
+    } finally {
+      setSavingStripe(false);
+    }
+  };
+
+  const handleTestStripe = async () => {
+    setTestingStripe(true);
+    setStripeTestResult(null);
+    try {
+      const res = await api.post('/admin/settings/stripe/test', {
+        secretKey: stripe.secretKey.includes('••••') ? undefined : stripe.secretKey,
+      });
+      if (res.data?.success) {
+        setStripeTestResult({ success: true, message: res.data.message });
+        toast.success('Stripe connection verified successfully! ⚡');
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Stripe API connection test failed';
+      setStripeTestResult({ success: false, message: msg });
+      toast.error(msg);
+    } finally {
+      setTestingStripe(false);
+    }
+  };
+
+  // SMTP Handlers
+  const handleSaveSmtp = async (e) => {
+    e.preventDefault();
+    setSavingSmtp(true);
     try {
       const payload = {
         host: smtp.host,
@@ -124,8 +279,8 @@ export default function MasterAdminSettingsPage() {
       };
 
       const res = await api.put('/admin/settings/smtp', payload);
-      if (res.data.success) {
-        toast.success('SMTP configuration saved and active! 🚀');
+      if (res.data?.success) {
+        toast.success('SMTP configuration saved and operational! ✉️');
         setSmtp((prev) => ({
           ...prev,
           isConfigured: res.data.data.isConfigured,
@@ -136,7 +291,7 @@ export default function MasterAdminSettingsPage() {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save SMTP settings');
     } finally {
-      setSaving(false);
+      setSavingSmtp(false);
     }
   };
 
@@ -146,7 +301,7 @@ export default function MasterAdminSettingsPage() {
       return;
     }
 
-    setTesting(true);
+    setTestingSmtp(true);
     try {
       const res = await api.post('/admin/settings/smtp/test', {
         host: smtp.host,
@@ -158,17 +313,17 @@ export default function MasterAdminSettingsPage() {
         fromEmail: smtp.fromEmail,
         testRecipient: testRecipient.trim(),
       });
-
-      if (res.data.success) {
+      if (res.data?.success) {
         toast.success(res.data.message || 'Test email dispatched successfully! ✅');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'SMTP test failed. Check credentials and server logs.');
+      toast.error(err.response?.data?.message || 'SMTP test failed. Check credentials.');
     } finally {
-      setTesting(false);
+      setTestingSmtp(false);
     }
   };
 
+  // Templates Handlers
   const handleTemplateChange = (field, val) => {
     setTemplates((prev) => ({
       ...prev,
@@ -180,16 +335,88 @@ export default function MasterAdminSettingsPage() {
   };
 
   const handleSaveTemplates = async () => {
-    setSaving(true);
+    setSavingTemplates(true);
     try {
       const res = await api.put('/admin/settings/smtp', { templates });
-      if (res.data.success) {
-        toast.success('Email templates updated and ready for live notifications! ✉️');
+      if (res.data?.success) {
+        toast.success('Email templates updated and ready! 📄');
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save email templates');
     } finally {
-      setSaving(false);
+      setSavingTemplates(false);
+    }
+  };
+
+  // College Creation
+  const handleCreateCollege = async (e) => {
+    e.preventDefault();
+    if (!newCollege.name || !newCollege.slug) {
+      toast.error('College name and slug are required');
+      return;
+    }
+    setCreatingCollege(true);
+    try {
+      const domains = newCollege.emailDomains
+        ? newCollege.emailDomains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean)
+        : [];
+      const res = await api.post('/admin/colleges', {
+        name: newCollege.name.trim(),
+        slug: newCollege.slug.trim().toLowerCase(),
+        emailDomains: domains,
+        status: newCollege.status,
+        isVerified: newCollege.isVerified,
+      });
+      if (res.data?.success) {
+        toast.success(`College "${newCollege.name}" created! 🏛️`);
+        setShowCollegeModal(false);
+        setNewCollege({ name: '', slug: '', emailDomains: '', status: 'active', isVerified: true });
+        loadColleges();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to create college');
+    } finally {
+      setCreatingCollege(false);
+    }
+  };
+
+  // Organizer Status Toggle
+  const handleUpdateOrganizerStatus = async (organizerId, newStatus) => {
+    try {
+      const res = await api.patch(`/admin/organizers/${organizerId}/status`, { status: newStatus });
+      if (res.data?.success) {
+        toast.success(`Organizer status updated to ${newStatus}`);
+        setOrganizers((prev) =>
+          prev.map((o) => (o._id === organizerId ? { ...o, organizerStatus: newStatus } : o))
+        );
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update organizer status');
+    }
+  };
+
+  // Send Organizer Invite
+  const handleSendInvite = async (e) => {
+    e.preventDefault();
+    if (!inviteEmail.trim() || !inviteCollegeId) {
+      toast.error('Email and college affiliation are required');
+      return;
+    }
+    setSendingInvite(true);
+    try {
+      const res = await api.post('/admin/organizer-invites', {
+        email: inviteEmail.trim().toLowerCase(),
+        college: inviteCollegeId,
+      });
+      if (res.data?.success) {
+        toast.success(`Organizer invite dispatched to ${inviteEmail}! ✉️`);
+        setShowInviteModal(false);
+        setInviteEmail('');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to create organizer invite');
+    } finally {
+      setSendingInvite(false);
     }
   };
 
@@ -200,7 +427,7 @@ export default function MasterAdminSettingsPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1000px', margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1rem' }}>
         <SkeletonLoader count={4} type="card" />
       </div>
     );
@@ -210,91 +437,376 @@ export default function MasterAdminSettingsPage() {
   const currentPreviewVars = TEMPLATE_PREVIEWS[selectedTemplateKey] || {};
 
   return (
-    <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '2rem 1.25rem 4rem' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem 1.25rem 5rem' }}>
       {/* Page Header */}
-      <div style={{ marginBottom: '1.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-            ⚙️ Master Admin & System Settings
-          </h1>
-          <span
+      <div style={{ marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+              🛡️ Master Admin Unified Dashboard
+            </h1>
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+                background: stripe.isConfigured ? '#ecfdf5' : '#fffbeb',
+                color: stripe.isConfigured ? '#047857' : '#b45309',
+                border: `1px solid ${stripe.isConfigured ? '#a7f3d0' : '#fde68a'}`,
+              }}
+            >
+              {stripe.isConfigured ? '🟢 Stripe Active' : '🟡 Stripe Config Needed'}
+            </span>
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+                background: smtp.isConfigured ? '#ecfdf5' : '#fffbeb',
+                color: smtp.isConfigured ? '#047857' : '#b45309',
+                border: `1px solid ${smtp.isConfigured ? '#a7f3d0' : '#fde68a'}`,
+              }}
+            >
+              {smtp.isConfigured ? '🟢 SMTP Active' : '🟡 SMTP Fallback'}
+            </span>
+          </div>
+          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '6px 0 0' }}>
+            Extensive single dashboard for platform credentials (Stripe & SMTP), colleges, organizer approvals, payment orders, and audit trail.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadAllData}
+          className="btn btn-secondary btn-sm"
+          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+        >
+          🔄 Refresh Platform Data
+        </button>
+      </div>
+
+      {/* Navigation Tabs Bar */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '6px',
+          borderBottom: '2px solid #e2e8f0',
+          marginBottom: '2rem',
+          overflowX: 'auto',
+          paddingBottom: '2px',
+        }}
+      >
+        {[
+          { key: 'overview', label: '📊 Command Center' },
+          { key: 'stripe', label: '💳 Stripe Credentials' },
+          { key: 'smtp', label: '🔌 SMTP Mail Gateway' },
+          { key: 'templates', label: '✉️ Email Templates' },
+          { key: 'colleges', label: '🏛️ Colleges Directory' },
+          { key: 'organizers', label: '👥 Organizer Queue' },
+          { key: 'audit', label: '📜 Audit Logs' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
             style={{
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              padding: '3px 10px',
-              borderRadius: '9999px',
-              background: smtp.isConfigured ? '#ecfdf5' : '#fffbeb',
-              color: smtp.isConfigured ? '#047857' : '#b45309',
-              border: `1px solid ${smtp.isConfigured ? '#a7f3d0' : '#fde68a'}`,
+              padding: '10px 16px',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              background: 'none',
+              border: 'none',
+              borderBottom: activeTab === tab.key ? '3px solid #2563eb' : '3px solid transparent',
+              color: activeTab === tab.key ? '#2563eb' : '#64748b',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              marginBottom: '-2px',
+              transition: 'color 0.15s ease',
             }}
           >
-            {smtp.isConfigured ? '🟢 SMTP Active' : '🟡 SMTP Fallback (Console)'}
-          </span>
-        </div>
-        <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '6px 0 0' }}>
-          Configure platform SMTP email gateway, verification triggers, ticket confirmations, and live message templates.
-        </p>
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e2e8f0', marginBottom: '2rem' }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('smtp')}
-          style={{
-            padding: '10px 18px',
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            background: 'none',
-            border: 'none',
-            borderBottom: activeTab === 'smtp' ? '3px solid #2563eb' : '3px solid transparent',
-            color: activeTab === 'smtp' ? '#2563eb' : '#64748b',
-            cursor: 'pointer',
-            marginBottom: '-2px',
-          }}
-        >
-          🔌 SMTP Configuration & Test
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('templates')}
-          style={{
-            padding: '10px 18px',
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            background: 'none',
-            border: 'none',
-            borderBottom: activeTab === 'templates' ? '3px solid #2563eb' : '3px solid transparent',
-            color: activeTab === 'templates' ? '#2563eb' : '#64748b',
-            cursor: 'pointer',
-            marginBottom: '-2px',
-          }}
-        >
-          ✉️ Email Templates & Live Previews
-        </button>
-      </div>
-
-      {/* TAB 1: SMTP CONFIGURATION */}
-      {activeTab === 'smtp' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem' }}>
+      {/* TAB 1: OVERVIEW & COMMAND CENTER */}
+      {activeTab === 'overview' && (
+        <div>
+          {/* Key Metric Highlights */}
           <div
             style={{
-              background: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '1.75rem',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '1.25rem',
+              marginBottom: '2rem',
             }}
           >
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Users</span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
+                {overview?.metrics?.totalUsers ?? 0}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#475569' }}>
+                {overview?.metrics?.totalAttendees ?? 0} Attendees · {overview?.metrics?.totalOrganizers ?? 0} Organizers
+              </span>
+            </div>
+
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Campus Events</span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
+                {overview?.metrics?.totalEvents ?? 0}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>
+                {overview?.metrics?.publishedEvents ?? 0} Live & Published · {overview?.metrics?.draftEvents ?? 0} Draft
+              </span>
+            </div>
+
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Ticket Registrations</span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#4338ca', margin: '4px 0' }}>
+                {overview?.metrics?.totalRegistrations ?? 0}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#4338ca', fontWeight: 600 }}>
+                {overview?.metrics?.paidRegistrations ?? 0} Paid Passes · {overview?.metrics?.freeRegistrations ?? 0} Free RSVPs
+              </span>
+            </div>
+
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Platform Ticket Volume</span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#059669', margin: '4px 0' }}>
+                ${(overview?.metrics?.totalRevenue ?? 0).toLocaleString()} {overview?.services?.currency || 'USD'}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>
+                Processed via Master Stripe
+              </span>
+            </div>
+          </div>
+
+          {/* Quick Config Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+            {/* Stripe Box */}
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>💳 Stripe Payment Account</h3>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: stripe.isConfigured ? '#ecfdf5' : '#fef3c7', color: stripe.isConfigured ? '#047857' : '#b45309' }}>
+                  {stripe.isConfigured ? 'Connected' : 'Action Required'}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.25rem' }}>
+                One unified Stripe account processes ticket payments for all paid events across all organizers.
+              </p>
+              <div style={{ fontSize: '0.8rem', marginBottom: '1rem', color: '#334155' }}>
+                <div><strong>Default Currency:</strong> {stripe.currency || 'USD'}</div>
+                <div><strong>Live Secret Key:</strong> {stripe.hasSecretKey ? '•••••••••••••••• (Installed)' : 'Missing'}</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setActiveTab('stripe')}
+              >
+                Configure Stripe Credentials →
+              </button>
+            </div>
+
+            {/* SMTP Box */}
+            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>🔌 SMTP Mail Relay</h3>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: smtp.isConfigured ? '#ecfdf5' : '#fef3c7', color: smtp.isConfigured ? '#047857' : '#b45309' }}>
+                  {smtp.isConfigured ? 'Connected' : 'Fallback'}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.25rem' }}>
+                Platform email sender for account verifications, ticket passes, QR invitations, and incident alerts.
+              </p>
+              <div style={{ fontSize: '0.8rem', marginBottom: '1rem', color: '#334155' }}>
+                <div><strong>Server Host:</strong> {smtp.host || 'Not set (console fallback)'}</div>
+                <div><strong>Sender Address:</strong> {smtp.fromEmail || 'no-reply@eventos.io'}</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveTab('smtp')}
+              >
+                Configure SMTP Server →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: STRIPE CREDENTIALS & PAYMENTS */}
+      {activeTab === 'stripe' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem' }}>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                Stripe Platform Account Credentials
+              </h2>
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  padding: '3px 10px',
+                  borderRadius: '9999px',
+                  background: stripe.isConfigured ? '#ecfdf5' : '#fef3c7',
+                  color: stripe.isConfigured ? '#047857' : '#b45309',
+                  border: `1px solid ${stripe.isConfigured ? '#a7f3d0' : '#fde68a'}`,
+                }}
+              >
+                {stripe.isConfigured ? '🟢 Gateway Ready' : '🟡 Needs Keys'}
+              </span>
+            </div>
+
+            <div
+              style={{
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: '8px',
+                padding: '1rem',
+                marginBottom: '1.75rem',
+                fontSize: '0.85rem',
+                color: '#1e3a8a',
+                lineHeight: 1.5,
+              }}
+            >
+              <strong>Master Stripe Account Architecture:</strong> Organizers can mark events as Free or Paid with a specific ticket price. Every paid event checkout processes through this master Stripe account, generating its own unique payment order ID and ticket confirmation.
+            </div>
+
+            <form onSubmit={handleSaveStripe}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Stripe Publishable Key
+                  </label>
+                  <input
+                    type="text"
+                    value={stripe.publishableKey}
+                    onChange={(e) => setStripe({ ...stripe, publishableKey: e.target.value })}
+                    placeholder="pk_test_..."
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'monospace' }}
+                  />
+                  <small style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '2px', display: 'block' }}>
+                    Safe for browser client usage
+                  </small>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Stripe Secret Key
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showSecretKey ? 'text' : 'password'}
+                      value={stripe.secretKey}
+                      onChange={(e) => setStripe({ ...stripe, secretKey: e.target.value })}
+                      placeholder="sk_test_..."
+                      style={{ width: '100%', padding: '9px 40px 9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'monospace' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSecretKey(!showSecretKey)}
+                      style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem' }}
+                      title="Toggle Key Visibility"
+                    >
+                      {showSecretKey ? '🙈' : '👁️'}
+                    </button>
+                  </div>
+                  <small style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '2px', display: 'block' }}>
+                    Stored securely on the server; never exposed to attendees
+                  </small>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Stripe Webhook Secret (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={stripe.webhookSecret}
+                    onChange={(e) => setStripe({ ...stripe, webhookSecret: e.target.value })}
+                    placeholder="whsec_..."
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'monospace' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Platform Default Currency
+                  </label>
+                  <select
+                    value={stripe.currency}
+                    onChange={(e) => setStripe({ ...stripe, currency: e.target.value })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff' }}
+                  >
+                    <option value="USD">USD ($ - US Dollar)</option>
+                    <option value="EUR">EUR (€ - Euro)</option>
+                    <option value="GBP">GBP (£ - British Pound)</option>
+                    <option value="INR">INR (₹ - Indian Rupee)</option>
+                    <option value="CAD">CAD ($ - Canadian Dollar)</option>
+                    <option value="AUD">AUD ($ - Australian Dollar)</option>
+                  </select>
+                </div>
+              </div>
+
+              {stripeTestResult && (
+                <div
+                  style={{
+                    padding: '0.75rem 1rem',
+                    borderRadius: '8px',
+                    marginBottom: '1.25rem',
+                    background: stripeTestResult.success ? '#ecfdf5' : '#fef2f2',
+                    border: `1px solid ${stripeTestResult.success ? '#a7f3d0' : '#fecaca'}`,
+                    color: stripeTestResult.success ? '#047857' : '#b91c1c',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  {stripeTestResult.message}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={savingStripe}
+                  style={{ fontWeight: 700 }}
+                >
+                  {savingStripe ? 'Saving Credentials...' : '💾 Save Stripe Credentials'}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleTestStripe}
+                  disabled={testingStripe || !stripe.publishableKey}
+                  style={{ fontWeight: 600 }}
+                >
+                  {testingStripe ? 'Testing Connection...' : '⚡ Test Stripe Connection'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SMTP MAIL CONFIGURATION */}
+      {activeTab === 'smtp' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem' }}>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 1rem', color: '#0f172a' }}>
               SMTP Server Details
             </h2>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
-              Provide credentials for your mail provider (e.g. Gmail App Password, Mailgun, Brevo, AWS SES, or custom college relay). Once saved, all verification codes, ticket passes, and alerts will be dispatched through this connection.
+              Credentials for your mail provider. Dispatches verification emails, tickets, and event notifications.
             </p>
 
-            <form onSubmit={handleSmtpSubmit}>
+            <form onSubmit={handleSaveSmtp}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
@@ -303,329 +815,530 @@ export default function MasterAdminSettingsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. smtp.gmail.com or mail.college.edu"
                     value={smtp.host}
                     onChange={(e) => setSmtp({ ...smtp, host: e.target.value })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    placeholder="smtp.gmail.com or smtp.mailgun.org"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    Port *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="587, 465, or 25"
-                    value={smtp.port}
-                    onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                      Port
+                    </label>
+                    <input
+                      type="number"
+                      value={smtp.port}
+                      onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                      SSL / TLS
+                    </label>
+                    <select
+                      value={smtp.secure ? 'ssl' : 'tls'}
+                      onChange={(e) => setSmtp({ ...smtp, secure: e.target.value === 'ssl' })}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff' }}
+                    >
+                      <option value="tls">STARTTLS (587)</option>
+                      <option value="ssl">SSL / TLS (465)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    SMTP Username / Email *
+                    Username / Auth Account *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. notifications@college.edu"
                     value={smtp.user}
                     onChange={(e) => setSmtp({ ...smtp, user: e.target.value })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    placeholder="account@gmail.com"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    SMTP Password / App Secret *
+                    Password / App Password *
                   </label>
                   <div style={{ position: 'relative' }}>
                     <input
-                      type={showPassword ? 'text' : 'password'}
-                      required={!smtp.hasPassword}
-                      placeholder={smtp.hasPassword ? '•••••••• (leave unchanged to keep current)' : 'Enter password'}
+                      type={showSmtpPassword ? 'text' : 'password'}
                       value={smtp.pass}
                       onChange={(e) => setSmtp({ ...smtp, pass: e.target.value })}
-                      style={{ width: '100%', padding: '9px 40px 9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                      placeholder="Password or App Password"
+                      style={{ width: '100%', padding: '9px 40px 9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      style={{
-                        position: 'absolute',
-                        right: '10px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.85rem',
-                      }}
+                      onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                      style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem' }}
                     >
-                      {showPassword ? '🙈' : '👁️'}
+                      {showSmtpPassword ? '🙈' : '👁️'}
                     </button>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.75rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    Sender Display Name
+                    Sender Name
                   </label>
                   <input
                     type="text"
-                    placeholder="EventOS Notifications"
                     value={smtp.fromName}
                     onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
-
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    Sender From Email
+                    Sender Email Address
                   </label>
                   <input
                     type="email"
-                    placeholder="no-reply@eventos.io"
                     value={smtp.fromEmail}
                     onChange={(e) => setSmtp({ ...smtp, fromEmail: e.target.value })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
               </div>
 
-              <div style={{ marginBottom: '1.5rem' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.9rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={smtp.secure}
-                    onChange={(e) => setSmtp({ ...smtp, secure: e.target.checked })}
-                  />
-                  <span>Use SSL/TLS Direct Encryption (typically for Port 465; leave unchecked for STARTTLS / Port 587)</span>
-                </label>
-              </div>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={savingSmtp}
+                style={{ fontWeight: 700 }}
+              >
+                {savingSmtp ? 'Saving SMTP...' : '💾 Save SMTP Settings'}
+              </button>
+            </form>
 
-              <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ marginTop: '2rem', paddingTop: '1.75rem', borderTop: '1px solid #e2e8f0' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 0.5rem', color: '#0f172a' }}>
+                Test SMTP Mail Dispatch
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
+                Dispatch a live verification email to confirm authentication and firewall settings.
+              </p>
+              <div style={{ display: 'flex', gap: '10px', maxWidth: '520px', flexWrap: 'wrap' }}>
+                <input
+                  type="email"
+                  value={testRecipient}
+                  onChange={(e) => setTestRecipient(e.target.value)}
+                  placeholder="recipient@example.com"
+                  style={{ flex: 1, minWidth: '220px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                />
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn btn-primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleTestSmtp}
+                  disabled={testingSmtp || !testRecipient.trim()}
+                  style={{ fontWeight: 600 }}
                 >
-                  {saving ? 'Saving...' : '💾 Save SMTP Configuration'}
+                  {testingSmtp ? 'Dispatching...' : '✉️ Send Test Email'}
                 </button>
               </div>
-            </form>
-          </div>
-
-          {/* Test Dispatcher Card */}
-          <div
-            style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '1.5rem',
-            }}
-          >
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 6px', color: '#0f172a' }}>
-              🧪 Send Test Email
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
-              Verify connectivity to the configured mail server without saving placeholder details.
-            </p>
-
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <input
-                type="email"
-                placeholder="Enter recipient email (e.g. you@domain.com)"
-                value={testRecipient}
-                onChange={(e) => setTestRecipient(e.target.value)}
-                style={{ flex: 1, minWidth: '260px', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
-              />
-              <button
-                type="button"
-                onClick={handleTestSmtp}
-                disabled={testing}
-                className="btn btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                {testing ? 'Verifying & Sending...' : '🚀 Test Connection & Send'}
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: EMAIL TEMPLATES */}
+      {/* TAB 4: EMAIL TEMPLATES */}
       {activeTab === 'templates' && (
-        <div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
-            {[
-              { key: 'verification', label: '✉️ Attendee Verification' },
-              { key: 'ticketConfirmation', label: '🎟️ Ticket Confirmation & QR' },
-              { key: 'organizerInvite', label: '💌 Organizer Invitation' },
-              { key: 'incidentAlert', label: '🚨 Operations Incident Alert' },
-              { key: 'announcement', label: '📢 Event Announcement' },
-            ].map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setSelectedTemplateKey(t.key)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: '8px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  border: selectedTemplateKey === t.key ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                  background: selectedTemplateKey === t.key ? '#eff6ff' : '#ffffff',
-                  color: selectedTemplateKey === t.key ? '#2563eb' : '#334155',
-                  cursor: 'pointer',
-                }}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+          {/* Template Editor */}
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.5rem' }}>
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                Select Notification Trigger
+              </label>
+              <select
+                value={selectedTemplateKey}
+                onChange={(e) => setSelectedTemplateKey(e.target.value)}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff' }}
               >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-            {/* Template Editor */}
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                padding: '1.5rem',
-              }}
-            >
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 1rem', color: '#0f172a' }}>
-                Edit Template
-              </h3>
-
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                  Email Subject
-                </label>
-                <input
-                  type="text"
-                  value={currentTpl.subject || ''}
-                  onChange={(e) => handleTemplateChange('subject', e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                  Email HTML Body
-                </label>
-                <textarea
-                  rows={14}
-                  value={currentTpl.body || ''}
-                  onChange={(e) => handleTemplateChange('body', e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.85rem',
-                    fontFamily: 'monospace',
-                    lineHeight: 1.5,
-                  }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '1.25rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b' }}>
-                  Supported Dynamic Placeholders:
-                </span>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
-                  {TEMPLATE_VARS[selectedTemplateKey]?.map((v) => (
-                    <code
-                      key={v}
-                      style={{
-                        fontSize: '0.75rem',
-                        padding: '2px 6px',
-                        background: '#f1f5f9',
-                        borderRadius: '4px',
-                        color: '#2563eb',
-                      }}
-                    >
-                      {v}
-                    </code>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSaveTemplates}
-                className="btn btn-primary"
-                style={{ width: '100%' }}
-              >
-                {saving ? 'Saving...' : '💾 Save All Templates'}
-              </button>
+                <option value="verification">Verification Email (Email verification)</option>
+                <option value="ticketConfirmation">Ticket Confirmation (Pass + QR confirmation)</option>
+                <option value="organizerInvite">Organizer Invitation (Campus organizer onboard)</option>
+                <option value="incidentAlert">Incident Alert (Ops priority notification)</option>
+                <option value="announcement">Announcement Broadcast (Public fest updates)</option>
+              </select>
             </div>
 
-            {/* Live Preview */}
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                padding: '1.5rem',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
-                  👁️ Live Client Preview
-                </h3>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Simulated with sample values</span>
-              </div>
-
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '10px 14px',
-                  marginBottom: '1rem',
-                  fontSize: '0.85rem',
-                }}
-              >
-                <div><strong>Subject:</strong> {renderPreview(currentTpl.subject, currentPreviewVars)}</div>
-                <div style={{ color: '#64748b', marginTop: '2px' }}>
-                  <strong>From:</strong> {smtp.fromName} &lt;{smtp.fromEmail}&gt;
-                </div>
-              </div>
-
-              <div
-                style={{
-                  flex: 1,
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '1.25rem',
-                  background: '#ffffff',
-                  overflowY: 'auto',
-                  maxHeight: '450px',
-                }}
-                dangerouslySetInnerHTML={{
-                  __html: renderPreview(currentTpl.body, currentPreviewVars),
-                }}
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                Subject Line
+              </label>
+              <input
+                type="text"
+                value={currentTpl.subject}
+                onChange={(e) => handleTemplateChange('subject', e.target.value)}
+                style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
               />
             </div>
+
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                HTML Body Template
+              </label>
+              <textarea
+                rows={10}
+                value={currentTpl.body}
+                onChange={(e) => handleTemplateChange('body', e.target.value)}
+                style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontFamily: 'monospace' }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '1.25rem' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
+                Supported Placeholders:
+              </span>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {(TEMPLATE_VARS[selectedTemplateKey] || []).map((v) => (
+                  <code key={v} style={{ fontSize: '0.75rem', background: '#f1f5f9', color: '#1e293b', padding: '2px 6px', borderRadius: '4px' }}>
+                    {v}
+                  </code>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveTemplates}
+              disabled={savingTemplates}
+              style={{ fontWeight: 700 }}
+            >
+              {savingTemplates ? 'Updating Templates...' : '💾 Update Live Templates'}
+            </button>
+          </div>
+
+          {/* Real-Time Preview */}
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                Live Message Preview
+              </h3>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Simulated with preview values</span>
+            </div>
+            <div style={{ padding: '10px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', marginBottom: '1rem', fontSize: '0.85rem' }}>
+              <strong>Subject:</strong> {renderPreview(currentTpl.subject, currentPreviewVars)}
+            </div>
+            <div
+              style={{
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                padding: '1.25rem',
+                minHeight: '260px',
+                background: '#ffffff',
+              }}
+              dangerouslySetInnerHTML={{ __html: renderPreview(currentTpl.body, currentPreviewVars) }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: COLLEGES DIRECTORY */}
+      {activeTab === 'colleges' && (
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '8px' }}>
+            <div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                Campus & College Affiliations ({colleges.length})
+              </h2>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>
+                Manage verified campus domains, college slugs, and organizers association.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setShowCollegeModal(true)}
+            >
+              ➕ Register New College
+            </button>
+          </div>
+
+          {loadingColleges ? (
+            <SkeletonLoader count={3} type="card" />
+          ) : colleges.length === 0 ? (
+            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>No colleges registered yet.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>
+                    <th style={{ padding: '10px 12px' }}>Institution Name</th>
+                    <th style={{ padding: '10px 12px' }}>Slug</th>
+                    <th style={{ padding: '10px 12px' }}>Email Domains</th>
+                    <th style={{ padding: '10px 12px' }}>Verification</th>
+                    <th style={{ padding: '10px 12px' }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {colleges.map((c) => (
+                    <tr key={c._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 600 }}>{c.name}</td>
+                      <td style={{ padding: '10px 12px', fontFamily: 'monospace' }}>{c.slug}</td>
+                      <td style={{ padding: '10px 12px' }}>
+                        {c.emailDomains?.map((d) => (
+                          <span key={d} style={{ background: '#e2e8f0', padding: '1px 6px', borderRadius: '4px', marginRight: '4px' }}>
+                            @{d}
+                          </span>
+                        ))}
+                      </td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, background: c.isVerified ? '#ecfdf5' : '#fef3c7', color: c.isVerified ? '#047857' : '#b45309' }}>
+                          {c.isVerified ? '✓ Verified' : 'Pending'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <span style={{ textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: 600, color: c.status === 'active' ? '#059669' : '#dc2626' }}>
+                          {c.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 6: ORGANIZER APPROVAL QUEUE */}
+      {activeTab === 'organizers' && (
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '8px' }}>
+            <div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                Organizer Requests & Approvals ({organizers.length})
+              </h2>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>
+                Review and approve organizer applications representing verified campus institutions.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                if (colleges.length === 0) loadColleges();
+                setShowInviteModal(true);
+              }}
+            >
+              ✉️ Send Organizer Invitation
+            </button>
+          </div>
+
+          {loadingOrganizers ? (
+            <SkeletonLoader count={3} type="card" />
+          ) : organizers.length === 0 ? (
+            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>No pending organizer requests found.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>
+                    <th style={{ padding: '10px 12px' }}>Organizer Name</th>
+                    <th style={{ padding: '10px 12px' }}>Email</th>
+                    <th style={{ padding: '10px 12px' }}>College</th>
+                    <th style={{ padding: '10px 12px' }}>Current Status</th>
+                    <th style={{ padding: '10px 12px' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {organizers.map((org) => (
+                    <tr key={org._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 600 }}>{org.name}</td>
+                      <td style={{ padding: '10px 12px' }}>{org.email}</td>
+                      <td style={{ padding: '10px 12px' }}>{org.college?.name || 'Independent'}</td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <span style={{ textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: org.organizerStatus === 'approved' ? '#ecfdf5' : org.organizerStatus === 'pending' ? '#fffbeb' : '#fef2f2', color: org.organizerStatus === 'approved' ? '#047857' : org.organizerStatus === 'pending' ? '#b45309' : '#b91c1c' }}>
+                          {org.organizerStatus}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          {org.organizerStatus !== 'approved' && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              style={{ fontSize: '0.75rem', padding: '3px 8px', background: '#059669', borderColor: '#059669' }}
+                              onClick={() => handleUpdateOrganizerStatus(org._id, 'approved')}
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {org.organizerStatus !== 'rejected' && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              style={{ fontSize: '0.75rem', padding: '3px 8px', color: '#dc2626', borderColor: '#fca5a5' }}
+                              onClick={() => handleUpdateOrganizerStatus(org._id, 'rejected')}
+                            >
+                              Reject
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 7: PLATFORM AUDIT LOGS */}
+      {activeTab === 'audit' && (
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem' }}>
+          <div style={{ marginBottom: '1.25rem' }}>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+              Append-Only Platform Audit Log
+            </h2>
+            <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>
+              Immutable chronological record of administrator, college, settings, and credential mutations.
+            </p>
+          </div>
+
+          {loadingAudit ? (
+            <SkeletonLoader count={4} type="card" />
+          ) : auditLogs.length === 0 ? (
+            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>No audit logs recorded yet.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>
+                    <th style={{ padding: '8px 10px' }}>Timestamp</th>
+                    <th style={{ padding: '8px 10px' }}>Actor</th>
+                    <th style={{ padding: '8px 10px' }}>Action</th>
+                    <th style={{ padding: '8px 10px' }}>Summary</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.slice(0, 30).map((log) => (
+                    <tr key={log._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '8px 10px', color: '#64748b', whiteSpace: 'nowrap' }}>
+                        {new Date(log.createdAt).toLocaleString()}
+                      </td>
+                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>{log.user?.name || log.user?.email || 'System'}</td>
+                      <td style={{ padding: '8px 10px' }}>
+                        <code style={{ background: '#e2e8f0', padding: '1px 5px', borderRadius: '4px' }}>
+                          {log.action}
+                        </code>
+                      </td>
+                      <td style={{ padding: '8px 10px' }}>{log.summary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* College Modal */}
+      {showCollegeModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', maxWidth: '480px', width: '100%', padding: '1.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)' }}>
+            <h3 style={{ margin: '0 0 1rem', fontSize: '1.2rem', fontWeight: 700 }}>Register New Campus Institution</h3>
+            <form onSubmit={handleCreateCollege}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>College Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCollege.name}
+                  onChange={(e) => setNewCollege({ ...newCollege, name: e.target.value })}
+                  placeholder="e.g. Apex University"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>College Slug *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCollege.slug}
+                  onChange={(e) => setNewCollege({ ...newCollege, slug: e.target.value })}
+                  placeholder="e.g. apex"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Allowed Email Domains (comma-separated)</label>
+                <input
+                  type="text"
+                  value={newCollege.emailDomains}
+                  onChange={(e) => setNewCollege({ ...newCollege, emailDomains: e.target.value })}
+                  placeholder="apex.edu, alumni.apex.edu"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowCollegeModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={creatingCollege}>
+                  {creatingCollege ? 'Creating...' : 'Register College'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Invite Modal */}
+      {showInviteModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', maxWidth: '480px', width: '100%', padding: '1.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)' }}>
+            <h3 style={{ margin: '0 0 1rem', fontSize: '1.2rem', fontWeight: 700 }}>Invite Event Organizer</h3>
+            <form onSubmit={handleSendInvite}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Organizer Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="lead@college.edu"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Affiliated Institution *</label>
+                <select
+                  required
+                  value={inviteCollegeId}
+                  onChange={(e) => setInviteCollegeId(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
+                >
+                  <option value="">-- Choose College --</option>
+                  {colleges.map((c) => (
+                    <option key={c._id} value={c._id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowInviteModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={sendingInvite}>
+                  {sendingInvite ? 'Sending...' : 'Dispatch Invitation'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
     </div>
   );
 }
-

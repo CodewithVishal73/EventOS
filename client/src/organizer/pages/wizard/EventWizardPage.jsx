@@ -122,6 +122,9 @@ export default function EventWizardPage() {
 
     // Step 4: Registration
     registrationMode: 'internal', // internal | external | none
+    isPaid: false,
+    price: 0,
+    currency: 'USD',
     externalUrl: '',
     registrationOpensAt: '',
     registrationClosesAt: '',
@@ -236,8 +239,15 @@ export default function EventWizardPage() {
       ? undefined
       : { name: 'TBD' };
 
+    const isPaid = Boolean(formData.isPaid);
+    const price = isPaid ? Number(formData.price || 0) : 0;
+    const currency = String(formData.currency || 'USD').toUpperCase();
+
     const registration = {
       mode: formData.registrationMode,
+      isPaid,
+      price,
+      currency,
       externalUrl: formData.registrationMode === 'external' ? formData.externalUrl.trim() : undefined,
       opensAt: formData.registrationOpensAt ? new Date(formData.registrationOpensAt).toISOString() : undefined,
       closesAt: formData.registrationClosesAt ? new Date(formData.registrationClosesAt).toISOString() : undefined,
@@ -255,6 +265,10 @@ export default function EventWizardPage() {
       description: formData.description.trim() || undefined,
       eventType: formData.eventType,
       tags: tagsArray,
+      isPaid,
+      price,
+      currency,
+      status: 'published',
       bannerUrl: formData.bannerUrl.trim() || undefined,
       startDate: formData.startDate
         ? new Date(formData.startDate).toISOString()
@@ -742,6 +756,89 @@ export default function EventWizardPage() {
               <option value="external">🔗 External Registration Link (Google Form, Unstop, etc.)</option>
               <option value="none">🚫 No Registration Required (Walk-in / Open Entry)</option>
             </FormField>
+
+            {/* Event Pricing Option */}
+            <div style={{ marginBottom: '1.25rem', padding: '1rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.5rem' }}>
+                Event Admission & Ticket Pricing
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '0.75rem',
+                    borderRadius: '8px',
+                    border: `2px solid ${!formData.isPaid ? 'var(--color-primary, #2563eb)' : '#cbd5e1'}`,
+                    background: !formData.isPaid ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="isPaid"
+                    checked={!formData.isPaid}
+                    onChange={() => updateField('isPaid', false)}
+                  />
+                  <span>✨ Free Admission (Open RSVP)</span>
+                </label>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '0.75rem',
+                    borderRadius: '8px',
+                    border: `2px solid ${formData.isPaid ? 'var(--color-primary, #2563eb)' : '#cbd5e1'}`,
+                    background: formData.isPaid ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="isPaid"
+                    checked={formData.isPaid}
+                    onChange={() => updateField('isPaid', true)}
+                  />
+                  <span>💳 Paid Ticket Event</span>
+                </label>
+              </div>
+
+              {formData.isPaid && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #cbd5e1' }}>
+                  <FormField
+                    id="ticket-price"
+                    label="Ticket Price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 25.00"
+                    value={formData.price}
+                    onChange={(e) => updateField('price', e.target.value)}
+                    hint="Collected via platform Stripe account"
+                  />
+                  <FormField
+                    id="ticket-currency"
+                    label="Currency"
+                    type="select"
+                    value={formData.currency}
+                    onChange={(e) => updateField('currency', e.target.value)}
+                  >
+                    <option value="USD">USD ($ - US Dollar)</option>
+                    <option value="EUR">EUR (€ - Euro)</option>
+                    <option value="GBP">GBP (£ - British Pound)</option>
+                    <option value="INR">INR (₹ - Indian Rupee)</option>
+                    <option value="CAD">CAD ($ - Canadian Dollar)</option>
+                    <option value="AUD">AUD ($ - Australian Dollar)</option>
+                  </FormField>
+                </div>
+              )}
+            </div>
 
             {formData.registrationMode === 'external' && (
               <FormField

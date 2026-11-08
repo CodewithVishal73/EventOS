@@ -312,7 +312,7 @@ export async function sendAnnouncementEmail(to, event, title, message) {
 }
 
 /**
- * Tests connection to an SMTP server and sends a sample test email
+ * Tests connection to an SMTP server and sends a test email
  */
 export async function testSmtpConnection(customConfig, testRecipient) {
   const testTransporter = await getTransporter(customConfig);

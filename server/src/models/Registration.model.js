@@ -51,6 +51,33 @@ const registrationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    paymentStatus: {
+      type: String,
+      enum: ['free', 'pending', 'completed', 'refunded', 'failed'],
+      default: 'free',
+      index: true,
+    },
+    paymentId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    amountPaid: {
+      type: Number,
+      default: 0,
+    },
+    currency: {
+      type: String,
+      default: 'USD',
+    },
+    paymentMethod: {
+      type: String,
+      default: '',
+    },
+    paidAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

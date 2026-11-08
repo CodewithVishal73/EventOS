@@ -13,6 +13,10 @@ import {
   getSmtpSettings,
   updateSmtpSettings,
   testSmtpSettings,
+  getStripeSettings,
+  updateStripeSettings,
+  testStripeSettings,
+  getPlatformOverviewStats,
 } from '../controllers/adminSettings.controller.js';
 import { protectOrganizer, authorize } from '../middleware/auth.middleware.js';
 import {
@@ -44,10 +48,18 @@ router.put('/audit', rejectMutation);
 router.patch('/audit', rejectMutation);
 router.delete('/audit', rejectMutation);
 
+// Master Platform Overview
+router.get('/overview', getPlatformOverviewStats);
+
 // SMTP Configuration & Email Templates
 router.get('/settings/smtp', getSmtpSettings);
 router.put('/settings/smtp', updateSmtpSettings);
 router.post('/settings/smtp/test', testSmtpSettings);
+
+// Stripe Payment Credentials
+router.get('/settings/stripe', getStripeSettings);
+router.put('/settings/stripe', updateStripeSettings);
+router.post('/settings/stripe/test', testStripeSettings);
 
 export default router;
 
