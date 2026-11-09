@@ -38,6 +38,43 @@ export async function resolveCollegeAffiliation(email) {
     }
   }
 
+  // 3. Institutional domain recognition & auto-registration
+  const isEduDomain =
+    domain.endsWith('.edu') ||
+    domain.endsWith('.edu.in') ||
+    domain.endsWith('.ac.in') ||
+    domain.endsWith('.ernet.in');
+
+  if (isEduDomain) {
+    const slug = domain.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+    let college = await College.findOne({
+      $or: [{ emailDomains: domain }, { slug }],
+    });
+
+    if (!college) {
+      const baseName = domain.split('.')[0].toUpperCase();
+      const derivedName =
+        baseName === 'JKLU' ? 'JK Lakshmipat University (JKLU)' : `${baseName} University`;
+      try {
+        college = await College.create({
+          name: derivedName,
+          slug,
+          emailDomains: [domain],
+          allowSubdomains: true,
+          status: 'active',
+          isVerified: true,
+        });
+      } catch {
+        college = await College.findOne({ slug });
+      }
+    } else if (college && college.status !== 'active') {
+      college.status = 'active';
+      college.isVerified = true;
+      await college.save();
+    }
+    return college || null;
+  }
+
   return null;
 }
 

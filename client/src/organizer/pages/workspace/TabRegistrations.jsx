@@ -14,9 +14,11 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
                   userRole === 'admin';
 
   const [registrations, setRegistrations] = useState([]);
+  const [financials, setFinancials] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 1 });
 
@@ -48,6 +50,9 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
       const res = await api.get(`/organizer/events/${event._id}/registrations?${q.toString()}`);
       if (res.data.success) {
         setRegistrations(res.data.data);
+        if (res.data.financials) {
+          setFinancials(res.data.financials);
+        }
         if (res.data.pagination) {
           setPagination(res.data.pagination);
         }
@@ -133,6 +138,58 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
         </button>
       </div>
 
+      {/* Financial & Revenue Highlights */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: '1rem',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+            Event Ticket Pricing
+          </div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
+            {financials?.isPaid || event.isPaid ? (
+              <span style={{ color: '#4338ca' }}>
+                ${financials?.ticketPrice ?? event.price} {financials?.currency || event.currency || 'USD'}
+              </span>
+            ) : (
+              <span style={{ color: '#059669' }}>Free Admission</span>
+            )}
+          </div>
+          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+            {financials?.isPaid || event.isPaid ? 'Processed via Master Stripe' : 'Open RSVP ticket'}
+          </div>
+        </div>
+
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+            Total Revenue Collected
+          </div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>
+            ${(financials?.totalRevenue || 0).toLocaleString()} {financials?.currency || event.currency || 'USD'}
+          </div>
+          <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+            {financials?.paidCount || 0} Paid Registrations
+          </div>
+        </div>
+
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+            Total Roster Volume
+          </div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
+            {pagination.total} Passes
+          </div>
+          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+            {financials?.freeCount || 0} Free / Unpaid RSVPs
+          </div>
+        </div>
+      </div>
+
       {/* Filter toolbar */}
       <form
         onSubmit={handleSearchSubmit}
@@ -180,6 +237,22 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
           <option value="rejected">Rejected</option>
         </select>
 
+        <select
+          value={paymentFilter}
+          onChange={(e) => setPaymentFilter(e.target.value)}
+          style={{
+            padding: '6px 10px',
+            borderRadius: '6px',
+            border: '1px solid #cbd5e1',
+            fontSize: '0.85rem',
+            background: '#ffffff',
+          }}
+        >
+          <option value="">All Payments</option>
+          <option value="paid">Paid Passes Only</option>
+          <option value="free">Free Passes Only</option>
+        </select>
+
         <button type="submit" className="btn btn-primary btn-sm">
           Search
         </button>
@@ -217,12 +290,19 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Attendee</th>
                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Email</th>
                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Status</th>
+                <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Payment & Amount</th>
                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Answers</th>
                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {registrations.map((reg) => (
+              {registrations
+                .filter((reg) => {
+                  if (paymentFilter === 'paid') return reg.paymentStatus === 'completed' || Number(reg.amountPaid) > 0;
+                  if (paymentFilter === 'free') return reg.paymentStatus === 'free' || !reg.amountPaid;
+                  return true;
+                })
+                .map((reg) => (
                 <tr key={reg._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 600 }}>
                     {reg.ticketId || reg._id}
@@ -235,6 +315,68 @@ export default function TabRegistrations({ event, permissions = [], userRole = '
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
                     <StatusBadge status={reg.status} />
+                  </td>
+                  <td style={{ padding: '0.75rem 1rem' }}>
+                    {reg.paymentStatus === 'completed' ? (
+                      <div>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            background: '#ecfdf5',
+                            color: '#059669',
+                            border: '1px solid #a7f3d0',
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
+                          }}
+                        >
+                          ✓ Paid ${reg.amountPaid || event.price} {reg.currency || event.currency || 'USD'}
+                        </span>
+                        {reg.paymentId && (
+                          <div
+                            style={{
+                              fontSize: '0.7rem',
+                              fontFamily: 'monospace',
+                              color: '#64748b',
+                              marginTop: '2px',
+                            }}
+                            title={`Order ID: ${reg.paymentId}`}
+                          >
+                            {reg.paymentId.length > 20 ? `${reg.paymentId.slice(0, 18)}…` : reg.paymentId}
+                          </div>
+                        )}
+                      </div>
+                    ) : reg.paymentStatus === 'free' ? (
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          background: '#f1f5f9',
+                          color: '#64748b',
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          fontWeight: 600,
+                          fontSize: '0.75rem',
+                        }}
+                      >
+                        Free Entry
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          background: '#fef3c7',
+                          color: '#b45309',
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          fontWeight: 600,
+                          fontSize: '0.75rem',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {reg.paymentStatus || 'Free'}
+                      </span>
+                    )}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
                     {Array.isArray(reg.answers) && reg.answers.length > 0 ? (

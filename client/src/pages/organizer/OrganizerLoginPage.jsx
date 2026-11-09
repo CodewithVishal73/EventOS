@@ -1,22 +1,54 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { loadGoogleScript, promptGoogleOAuth } from '../../lib/googleAuth';
 
 export default function OrganizerLoginPage() {
-  const { organizerLogin } = useAuth();
+  const { organizerLogin, organizerGoogleLogin } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
 
   // Keep fields clean on mount and prevent aggressive browser autofill
   useEffect(() => {
     setForm({ email: '', password: '' });
   }, []);
+
+  // Pre-load Google script on mount
+  useEffect(() => {
+    loadGoogleScript().catch(() => {});
+  }, []);
+
+  const handleGoogleOrgLogin = useCallback(async () => {
+    setError('');
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      setError('Google Client ID is not configured. Please add VITE_GOOGLE_CLIENT_ID to client/.env');
+      return;
+    }
+
+    setGoogleLoading(true);
+    try {
+      const tokenResponse = await promptGoogleOAuth(clientId);
+      const org = await organizerGoogleLogin(tokenResponse);
+      toast.success('Welcome to Ops Command!', `Signed in as ${org.name}`);
+      const searchParams = new URLSearchParams(location.search);
+      const returnTo = searchParams.get('returnTo');
+      if (returnTo) navigate(returnTo);
+      else if (org.role === 'admin') navigate('/admin/settings');
+      else navigate('/organizer/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Google sign-in failed for organizer portal. Please try again.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  }, [organizerGoogleLogin, navigate, location.search, toast]);
 
   const handleChange = (e) => {
     const field = e.target.dataset.field || e.target.name;
@@ -159,6 +191,52 @@ export default function OrganizerLoginPage() {
                 {loading ? <><span className="spinner" /> Authenticating...</> : 'Enter Command Center'}
               </button>
             </form>
+
+            {/* Google OAuth Divider */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', margin: '1.25rem 0' }}>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>or continue with</span>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+            </div>
+
+            {/* Google Sign-In Button */}
+            <button
+              id="google-signin-btn-org"
+              type="button"
+              onClick={handleGoogleOrgLogin}
+              disabled={googleLoading}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                padding: '0.75rem 1rem',
+                background: '#ffffff',
+                border: '1.5px solid #d1d5db',
+                borderRadius: 'var(--radius-md, 8px)',
+                cursor: googleLoading ? 'not-allowed' : 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                color: '#374151',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                opacity: googleLoading ? 0.7 : 1,
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = '#9ca3af'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.12)'; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = '#d1d5db'; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)'; }}
+            >
+              {googleLoading ? (
+                <span className="spinner" style={{ borderTopColor: '#4285F4' }} />
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
+                  <path d="M47.532 24.552c0-1.636-.146-3.2-.418-4.698H24.48v8.883h12.964c-.558 2.908-2.254 5.374-4.806 7.026v5.84h7.78c4.552-4.192 7.114-10.36 7.114-17.05z" fill="#4285F4"/>
+                  <path d="M24.48 48c6.48 0 11.916-2.148 15.888-5.826l-7.78-5.84c-2.148 1.44-4.896 2.292-8.108 2.292-6.228 0-11.502-4.206-13.388-9.864H2.956v6.03C6.914 42.68 15.112 48 24.48 48z" fill="#34A853"/>
+                  <path d="M11.092 28.762A14.49 14.49 0 0 1 10.36 24c0-1.656.286-3.264.732-4.762v-6.03H2.956A23.964 23.964 0 0 0 .48 24c0 3.864.924 7.524 2.476 10.792l8.136-6.03z" fill="#FBBC05"/>
+                  <path d="M24.48 9.374c3.51 0 6.654 1.206 9.13 3.576l6.846-6.846C36.388 2.388 30.96 0 24.48 0 15.112 0 6.914 5.32 2.956 13.208l8.136 6.03C12.978 13.58 18.252 9.374 24.48 9.374z" fill="#EA4335"/>
+                </svg>
+              )}
+              {googleLoading ? 'Signing in with Google...' : 'Continue with Google'}
+            </button>
 
             <div className="el-auth-footer">
               <div>

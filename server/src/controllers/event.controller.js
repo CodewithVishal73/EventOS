@@ -6,6 +6,7 @@ import EventAccess from '../models/EventAccess.model.js';
 import OrganizerInvite from '../models/OrganizerInvite.model.js';
 import User from '../models/User.model.js';
 import Zone from '../models/Zone.model.js';
+import PlatformSettings from '../models/PlatformSettings.model.js';
 import {
   buildEventVisibilityFilter,
   canViewEvent,
@@ -336,10 +337,48 @@ export const registerForEvent = async (req, res) => {
     }
 
     const isPaidEvent = Boolean(event.isPaid || regConfig.isPaid) && (Number(event.price ?? regConfig.price ?? 0) > 0);
-    const paymentId = req.body.paymentId || (isPaidEvent ? `PAY-${crypto.randomBytes(8).toString('hex').toUpperCase()}` : null);
+    let paymentId = req.body.paymentId || (isPaidEvent ? `PAY-${crypto.randomBytes(8).toString('hex').toUpperCase()}` : null);
     const amountPaid = isPaidEvent ? Number(event.price ?? regConfig.price ?? 0) : 0;
     const paymentCurrency = String(event.currency || regConfig.currency || 'USD').toUpperCase();
     const paymentMethod = req.body.paymentMethod || (isPaidEvent ? 'stripe' : 'free');
+
+    // If live Stripe is configured and card details were provided for a Stripe payment intent, confirm with Stripe API
+    if (isPaidEvent && paymentId?.startsWith('pi_') && req.body.cardDetails) {
+      try {
+        const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+        const secretKey = settings?.stripe?.secretKey || process.env.STRIPE_SECRET_KEY;
+        if (secretKey && !secretKey.includes('••••')) {
+          const { number, exp, cvc } = req.body.cardDetails;
+          const [exp_month, exp_year] = (exp || '').split('/');
+          if (number && exp_month && exp_year && cvc) {
+            const expYearFull = exp_year.trim().length === 2 ? `20${exp_year.trim()}` : exp_year.trim();
+            const stripeConfirmRes = await fetch(`https://api.stripe.com/v1/payment_intents/${paymentId}/confirm`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${secretKey.trim()}`,
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: new URLSearchParams({
+                'payment_method_data[type]': 'card',
+                'payment_method_data[card][number]': number.replace(/\s+/g, ''),
+                'payment_method_data[card][exp_month]': exp_month.trim(),
+                'payment_method_data[card][exp_year]': expYearFull,
+                'payment_method_data[card][cvc]': cvc.trim(),
+              }),
+            });
+            const stripeConfirmData = await stripeConfirmRes.json();
+            if (!stripeConfirmRes.ok) {
+              return res.status(400).json({
+                success: false,
+                message: stripeConfirmData.error?.message || 'Payment confirmation failed with Stripe',
+              });
+            }
+          }
+        }
+      } catch (stripeErr) {
+        console.error('[Stripe Confirmation Error]:', stripeErr.message);
+      }
+    }
 
     let registration;
     if (existing) {
@@ -521,6 +560,7 @@ export const createPaymentIntent = async (req, res) => {
 
         const stripeData = await stripeRes.json();
         if (stripeData.id && stripeData.client_secret) {
+          paymentOrderId = stripeData.id;
           clientSecret = stripeData.client_secret;
           stripeActive = true;
         }
@@ -879,6 +919,14 @@ export const publishEvent = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Name, startDate, endDate, and venue are required to publish',
+      });
+    }
+
+    if (event.status === 'published') {
+      return res.json({
+        success: true,
+        message: 'Event is already published',
+        data: event,
       });
     }
 
@@ -1357,7 +1405,7 @@ export const getEventRegistrations = async (req, res) => {
       ];
     }
 
-    const [total, registrations] = await Promise.all([
+    const [total, registrations, revenueStats] = await Promise.all([
       Registration.countDocuments(query),
       Registration.find(query)
         .populate('user', 'name email college')
@@ -1365,11 +1413,44 @@ export const getEventRegistrations = async (req, res) => {
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)
         .lean(),
+      Registration.aggregate([
+        { $match: { event: event._id } },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', 'completed'] }, '$amountPaid', 0],
+              },
+            },
+            paidCount: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', 'completed'] }, 1, 0],
+              },
+            },
+            freeCount: {
+              $sum: {
+                $cond: [{ $ne: ['$paymentStatus', 'completed'] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]),
     ]);
+
+    const financials = {
+      isPaid: Boolean(event.isPaid || event.registration?.isPaid),
+      ticketPrice: Number(event.price ?? event.registration?.price ?? 0),
+      currency: String(event.currency || event.registration?.currency || 'USD').toUpperCase(),
+      totalRevenue: revenueStats[0]?.totalRevenue || 0,
+      paidCount: revenueStats[0]?.paidCount || 0,
+      freeCount: revenueStats[0]?.freeCount || 0,
+    };
 
     res.json({
       success: true,
       data: registrations,
+      financials,
       pagination: {
         page: pageNum,
         limit: limitNum,
@@ -1469,6 +1550,12 @@ export const exportEventRegistrationsCsv = async (req, res) => {
       'Attendee Name',
       'Attendee Email',
       'Status',
+      'Payment Status',
+      'Amount Paid',
+      'Currency',
+      'Payment ID',
+      'Payment Method',
+      'Paid At',
       'Registered At',
       'Checked In At',
       ...questions.map((q) => q.label),
@@ -1480,6 +1567,12 @@ export const exportEventRegistrationsCsv = async (req, res) => {
         sanitizeCsvCell(r.user?.name),
         sanitizeCsvCell(r.user?.email),
         sanitizeCsvCell(r.status),
+        sanitizeCsvCell(r.paymentStatus || 'free'),
+        sanitizeCsvCell(r.amountPaid || 0),
+        sanitizeCsvCell(r.currency || event.currency || 'USD'),
+        sanitizeCsvCell(r.paymentId || ''),
+        sanitizeCsvCell(r.paymentMethod || ''),
+        sanitizeCsvCell(r.paidAt ? new Date(r.paidAt).toISOString() : ''),
         sanitizeCsvCell(r.createdAt ? new Date(r.createdAt).toISOString() : ''),
         sanitizeCsvCell(r.checkedInAt ? new Date(r.checkedInAt).toISOString() : ''),
       ];

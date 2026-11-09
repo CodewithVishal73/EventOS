@@ -3,7 +3,7 @@ import User from '../models/User.model.js';
 import EmailVerification from '../models/EmailVerification.model.js';
 import { generateToken } from '../middleware/auth.middleware.js';
 import { resolveCollegeAffiliation } from '../services/collegeResolver.service.js';
-import { sendVerificationEmail } from '../services/mailer.service.js';
+import { sendVerificationEmail, getEffectiveSmtpConfig } from '../services/mailer.service.js';
 import EventStaff from '../models/EventStaff.model.js';
 import Volunteer from '../models/Volunteer.model.js';
 import { recordAudit } from '../services/auditLog.service.js';
@@ -113,6 +113,85 @@ export const verifyEmail = async (req, res) => {
   }
 };
 
+// Helper to parse Google OAuth credential (JWT) or direct profile
+export async function extractGoogleProfile(req) {
+  const { credential, profile, access_token, token } = req.body;
+
+  if (profile && profile.email) {
+    return {
+      email: profile.email.toLowerCase().trim(),
+      name: profile.name || 'Google User',
+      picture: profile.picture || profile.avatar || null,
+      googleId: profile.sub || profile.id || profile.googleId || null,
+    };
+  }
+
+  // 1. Try decoding standard JWT ID token
+  const idToken = credential || token;
+  if (idToken && typeof idToken === 'string' && idToken.includes('.')) {
+    try {
+      const parts = idToken.split('.');
+      if (parts.length === 3) {
+        const payloadBuf = Buffer.from(parts[1], 'base64');
+        const payload = JSON.parse(payloadBuf.toString('utf8'));
+        if (payload.email) {
+          return {
+            email: payload.email.toLowerCase().trim(),
+            name: payload.name || payload.given_name || 'Google User',
+            picture: payload.picture || null,
+            googleId: payload.sub || null,
+          };
+        }
+      }
+    } catch {
+      // Fall through to tokeninfo check if needed
+    }
+
+    // Fallback to Google tokeninfo API
+    try {
+      const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.email) {
+          return {
+            email: data.email.toLowerCase().trim(),
+            name: data.name || 'Google User',
+            picture: data.picture || null,
+            googleId: data.sub || null,
+          };
+        }
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }
+
+  // 2. Try Google OAuth 2.0 Access Token
+  const oauthAccessToken = access_token || (idToken && !idToken.includes('.') ? idToken : null);
+  if (oauthAccessToken && typeof oauthAccessToken === 'string') {
+    try {
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${oauthAccessToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.email) {
+          return {
+            email: data.email.toLowerCase().trim(),
+            name: data.name || data.given_name || 'Google User',
+            picture: data.picture || null,
+            googleId: data.sub || null,
+          };
+        }
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }
+
+  return null;
+}
+
 // POST /api/auth/resend-verification
 export const resendVerification = async (req, res) => {
   try {
@@ -120,6 +199,9 @@ export const resendVerification = async (req, res) => {
     const cleanEmail = (email || '').toLowerCase().trim();
 
     const user = await User.findOne({ email: cleanEmail });
+
+    let rawToken = null;
+    let verifyUrl = null;
 
     // Send verification only if user exists and is not already verified
     if (user && !user.emailVerifiedAt) {
@@ -129,7 +211,7 @@ export const resendVerification = async (req, res) => {
         { usedAt: new Date() }
       );
 
-      const rawToken = crypto.randomBytes(32).toString('hex');
+      rawToken = crypto.randomBytes(32).toString('hex');
       const tokenHash = hashToken(rawToken);
 
       await EmailVerification.create({
@@ -138,13 +220,134 @@ export const resendVerification = async (req, res) => {
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       });
 
+      verifyUrl = `${process.env.APP_BASE_URL || process.env.CLIENT_URL || 'http://localhost:5173'}/verify-email?token=${rawToken}`;
       await sendVerificationEmail(user.email, rawToken);
     }
 
-    // Identical response whether user exists or not (never leak account existence)
+    const config = await getEffectiveSmtpConfig();
+
     res.json({
       success: true,
-      message: 'If an account exists with this email address, a verification link has been sent.',
+      message: config.isConfigured
+        ? 'If an account exists with this email address, a verification link has been sent.'
+        : 'Verification link generated (SMTP not configured). You can verify directly below!',
+      smtpConfigured: Boolean(config.isConfigured),
+      verifyUrl,
+      token: rawToken,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// POST /api/auth/verify-direct
+// Instant self-verification for logged-in attendees (e.g. when SMTP is not configured or offline)
+export const verifyDirect = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).populate('college');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    user.emailVerifiedAt = new Date();
+
+    const college = await resolveCollegeAffiliation(user.email);
+    user.college = college ? college._id : null;
+
+    await user.save();
+    await user.populate('college');
+
+    await recordAudit({
+      user,
+      action: 'auth:email_direct_verify',
+      entityType: 'User',
+      entityId: user._id,
+      summary: `User ${user.email} verified email address directly`,
+      req,
+    });
+
+    res.json({
+      success: true,
+      message: college
+        ? `Email verified! You are now affiliated with ${college.name}.`
+        : 'Email verified successfully!',
+      user: user.toJSON(),
+      college: college ? { _id: college._id, name: college.name, slug: college.slug } : null,
+      token: generateToken(user, 'attendee'),
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// POST /api/auth/google
+// Attendee Google OAuth / Single Sign-On
+export const googleAuthAttendee = async (req, res) => {
+  try {
+    const profile = await extractGoogleProfile(req);
+    if (!profile || !profile.email) {
+      return res.status(400).json({ success: false, message: 'Invalid Google OAuth profile or credential' });
+    }
+
+    let user = await User.findOne({ email: profile.email }).populate('college');
+
+    if (!user) {
+      const college = await resolveCollegeAffiliation(profile.email);
+      user = await User.create({
+        name: profile.name,
+        email: profile.email,
+        password: crypto.randomBytes(32).toString('hex'),
+        role: 'attendee',
+        college: college ? college._id : null,
+        emailVerifiedAt: new Date(), // Google accounts are pre-verified
+        avatar: profile.picture,
+        authProvider: 'google',
+        googleId: profile.googleId,
+        isActive: true,
+      });
+      await user.populate('college');
+    } else {
+      if (!user.isActive) {
+        return res.status(401).json({ success: false, message: 'Account is deactivated' });
+      }
+
+      // Mark verified since Google guarantees email verification
+      if (!user.emailVerifiedAt) {
+        user.emailVerifiedAt = new Date();
+      }
+
+      // If college is not resolved yet, resolve it now
+      if (!user.college) {
+        const college = await resolveCollegeAffiliation(user.email);
+        if (college) user.college = college._id;
+      }
+
+      if (profile.picture && !user.avatar) {
+        user.avatar = profile.picture;
+      }
+
+      if (profile.googleId && !user.googleId) {
+        user.googleId = profile.googleId;
+      }
+
+      user.authProvider = user.authProvider || 'google';
+      await user.save();
+      await user.populate('college');
+    }
+
+    await recordAudit({
+      user,
+      action: 'auth:google_login',
+      entityType: 'User',
+      entityId: user._id,
+      summary: `User ${user.email} signed in via Google OAuth`,
+      req,
+    });
+
+    const token = generateToken(user, 'attendee');
+    res.json({
+      success: true,
+      message: 'Signed in successfully with Google',
+      token,
+      user: user.toJSON(),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

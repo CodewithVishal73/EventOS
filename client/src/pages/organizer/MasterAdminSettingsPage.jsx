@@ -111,17 +111,26 @@ export default function MasterAdminSettingsPage() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
 
+  // Platform Payments & Revenue
+  const [payments, setPayments] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [ovRes, stRes, smRes] = await Promise.all([
+      const [ovRes, stRes, smRes, pmRes] = await Promise.all([
         api.get('/admin/overview').catch(() => ({ data: { success: false } })),
         api.get('/admin/settings/stripe').catch(() => ({ data: { success: false } })),
         api.get('/admin/settings/smtp').catch(() => ({ data: { success: false } })),
+        api.get('/admin/payments').catch(() => ({ data: { success: false } })),
       ]);
 
       if (ovRes.data?.success) {
         setOverview(ovRes.data.data);
+      }
+
+      if (pmRes.data?.success) {
+        setPayments(pmRes.data.data || []);
       }
 
       if (stRes.data?.success) {
@@ -634,6 +643,100 @@ export default function MasterAdminSettingsPage() {
                 Configure SMTP Server →
               </button>
             </div>
+          </div>
+
+          {/* Platform Payment Transactions Ledger */}
+          <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+                  💳 Platform Payment Transactions & Revenue Ledger
+                </h3>
+                <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '2px 0 0' }}>
+                  Live record of paid ticket purchases processed across all organizer events.
+                </p>
+              </div>
+              <span
+                style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  background: '#ecfdf5',
+                  color: '#059669',
+                }}
+              >
+                Total Collected: ${(overview?.metrics?.totalRevenue ?? 0).toLocaleString()} {overview?.services?.currency || 'USD'}
+              </span>
+            </div>
+
+            {payments.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
+                <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>💸</div>
+                <div style={{ fontWeight: 600, color: '#334155' }}>No transactions recorded yet</div>
+                <div style={{ fontSize: '0.85rem', marginTop: '4px' }}>
+                  When attendees RSVP and complete payment on paid events, their order IDs and ticket payments will appear here automatically.
+                </div>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Date</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Event</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Attendee</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Ticket ID</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Order / Stripe ID</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Amount</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#475569' }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payments.map((p) => (
+                      <tr key={p._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '0.75rem 1rem', color: '#64748b', whiteSpace: 'nowrap' }}>
+                          {p.paidAt || p.createdAt ? new Date(p.paidAt || p.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#0f172a' }}>
+                          {p.event?.name || 'Event'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem' }}>
+                          <div style={{ fontWeight: 600, color: '#1e293b' }}>{p.user?.name || 'Attendee'}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{p.user?.email || '—'}</div>
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                          {p.ticketId}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontSize: '0.78rem', color: '#475569' }}>
+                          {p.paymentId || '—'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#059669' }}>
+                          ${p.amountPaid || p.event?.price || 0} {p.currency || p.event?.currency || 'USD'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              background: p.paymentStatus === 'completed' ? '#ecfdf5' : '#fef3c7',
+                              color: p.paymentStatus === 'completed' ? '#047857' : '#b45309',
+                              border: `1px solid ${p.paymentStatus === 'completed' ? '#a7f3d0' : '#fde68a'}`,
+                              textTransform: 'capitalize',
+                            }}
+                          >
+                            {p.paymentStatus || 'completed'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

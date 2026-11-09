@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,6 +13,8 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
+  const [verifyLink, setVerifyLink] = useState(null);
+  const [verifyingDirect, setVerifyingDirect] = useState(false);
   const [form, setForm] = useState({
     name: user?.name || '',
     phone: user?.phone || '',
@@ -43,13 +45,36 @@ export default function ProfilePage() {
 
   const handleResend = async () => {
     setResending(true);
+    setVerifyLink(null);
     try {
       const res = await api.post('/auth/resend-verification', { email: user.email });
-      toast.success('Verification Email Sent', res.data.message || 'Check your inbox for the link.');
+      if (res.data.smtpConfigured === false && res.data.verifyUrl) {
+        // No SMTP configured — show link directly in UI
+        setVerifyLink(res.data.verifyUrl);
+        toast.info('Verification Link Ready', 'SMTP not configured. Use the link below to verify your email.');
+      } else {
+        toast.success('Verification Email Sent', res.data.message || 'Check your inbox for the link.');
+      }
     } catch (err) {
       toast.error('Error', err.response?.data?.message || 'Could not send verification email.');
     } finally {
       setResending(false);
+    }
+  };
+
+  const handleVerifyDirect = async () => {
+    setVerifyingDirect(true);
+    try {
+      const res = await api.post('/auth/verify-direct');
+      if (res.data.success) {
+        toast.success('Email Verified!', 'Your email has been verified successfully.');
+        // Reload user from server to get updated emailVerifiedAt
+        window.location.reload();
+      }
+    } catch (err) {
+      toast.error('Verification Failed', err.response?.data?.message || 'Could not verify email directly.');
+    } finally {
+      setVerifyingDirect(false);
     }
   };
 
@@ -219,14 +244,62 @@ export default function ProfilePage() {
             <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.4, marginBottom: '1rem' }}>
               Verification is required before you can register for events or access college-restricted activities.
             </p>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleResend}
-              disabled={resending}
-            >
-              {resending ? 'Sending...' : 'Resend Verification Link'}
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleResend}
+                disabled={resending}
+              >
+                {resending ? 'Sending...' : 'Resend Verification Link'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleVerifyDirect}
+                disabled={verifyingDirect}
+                style={{ background: '#059669', borderColor: '#059669', fontSize: '0.8rem' }}
+              >
+                {verifyingDirect ? 'Verifying...' : '⚡ Verify Directly (Dev)'}
+              </button>
+            </div>
+
+            {verifyLink && (
+              <div style={{
+                marginTop: '1rem',
+                padding: '0.85rem 1rem',
+                background: '#f0fdf4',
+                border: '1px solid #bbf7d0',
+                borderRadius: '8px',
+              }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#15803d', marginBottom: '0.4rem' }}>
+                  🔗 Verification Link (SMTP not configured — use this link):
+                </div>
+                <a
+                  href={verifyLink}
+                  style={{
+                    fontSize: '0.78rem',
+                    color: '#1d4ed8',
+                    wordBreak: 'break-all',
+                    display: 'block',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  {verifyLink}
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '0.75rem', padding: '3px 10px' }}
+                  onClick={() => {
+                    navigator.clipboard.writeText(verifyLink);
+                    toast.success('Copied!', 'Verification link copied to clipboard.');
+                  }}
+                >
+                  📋 Copy Link
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

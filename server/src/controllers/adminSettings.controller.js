@@ -402,4 +402,83 @@ export const getPlatformOverviewStats = async (req, res) => {
   }
 };
 
+/**
+ * GET /api/admin/payments
+ * Retrieve platform-wide transactions / payments for master admin oversight.
+ */
+export const getPlatformPayments = async (req, res) => {
+  try {
+    const Registration = (await import('../models/Registration.model.js')).default;
+    const { page = 1, limit = 20, search = '' } = req.query;
+    const pageNum = Math.max(1, parseInt(page, 10));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+
+    const query = {
+      $or: [
+        { paymentStatus: { $in: ['completed', 'refunded', 'pending'] } },
+        { amountPaid: { $gt: 0 } },
+      ],
+    };
+
+    if (search && search.trim()) {
+      const term = search.trim();
+      const User = (await import('../models/User.model.js')).default;
+      const Event = (await import('../models/Event.model.js')).default;
+
+      const [matchingUsers, matchingEvents] = await Promise.all([
+        User.find({
+          $or: [
+            { name: { $regex: term, $options: 'i' } },
+            { email: { $regex: term, $options: 'i' } },
+          ],
+        }).select('_id'),
+        Event.find({ name: { $regex: term, $options: 'i' } }).select('_id'),
+      ]);
+
+      query.$and = [
+        {
+          $or: [
+            { paymentId: { $regex: term, $options: 'i' } },
+            { ticketId: { $regex: term, $options: 'i' } },
+            { user: { $in: matchingUsers.map((u) => u._id) } },
+            { event: { $in: matchingEvents.map((e) => e._id) } },
+          ],
+        },
+      ];
+    }
+
+    const [total, payments, revenueResult] = await Promise.all([
+      Registration.countDocuments(query),
+      Registration.find(query)
+        .populate('user', 'name email college')
+        .populate('event', 'name slug isPaid price currency')
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean(),
+      Registration.aggregate([
+        { $match: { paymentStatus: 'completed' } },
+        { $group: { _id: null, total: { $sum: '$amountPaid' }, count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    res.json({
+      success: true,
+      data: payments,
+      summary: {
+        totalRevenue: revenueResult[0]?.total || 0,
+        paidCount: revenueResult[0]?.count || 0,
+      },
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        pages: Math.ceil(total / limitNum),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 
