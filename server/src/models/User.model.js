@@ -51,6 +51,16 @@ const userSchema = new mongoose.Schema(
     avatar: {
       type: String,
     },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google', 'oauth'],
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      default: null,
+      sparse: true,
+    },
     registeredEvents: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Event',

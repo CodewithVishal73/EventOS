@@ -17,6 +17,7 @@ import {
   updateStripeSettings,
   testStripeSettings,
   getPlatformOverviewStats,
+  getPlatformPayments,
 } from '../controllers/adminSettings.controller.js';
 import { protectOrganizer, authorize } from '../middleware/auth.middleware.js';
 import {
@@ -48,8 +49,9 @@ router.put('/audit', rejectMutation);
 router.patch('/audit', rejectMutation);
 router.delete('/audit', rejectMutation);
 
-// Master Platform Overview
+// Master Platform Overview & Payment Activity
 router.get('/overview', getPlatformOverviewStats);
+router.get('/payments', getPlatformPayments);
 
 // SMTP Configuration & Email Templates
 router.get('/settings/smtp', getSmtpSettings);

@@ -101,9 +101,37 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Attendee Google OAuth login
+  const googleLogin = useCallback(async (tokenOrCredential) => {
+    const payload = typeof tokenOrCredential === 'object' && tokenOrCredential !== null
+      ? tokenOrCredential
+      : typeof tokenOrCredential === 'string' && tokenOrCredential.includes('.')
+        ? { credential: tokenOrCredential }
+        : { access_token: tokenOrCredential };
+    const res = await api.post('/auth/google', payload);
+    localStorage.setItem('eventos_token', res.data.token);
+    localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
+    setUser(res.data.user);
+    return res.data.user;
+  }, []);
+
   // Organizer authentication
   const organizerLogin = useCallback(async (email, password) => {
     const res = await api.post('/organizer/auth/login', { email, password });
+    localStorage.setItem('eventos_organizer_token', res.data.token);
+    localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
+    setOrganizerUser(res.data.user);
+    return res.data.user;
+  }, []);
+
+  // Organizer Google OAuth login
+  const organizerGoogleLogin = useCallback(async (tokenOrCredential) => {
+    const payload = typeof tokenOrCredential === 'object' && tokenOrCredential !== null
+      ? tokenOrCredential
+      : typeof tokenOrCredential === 'string' && tokenOrCredential.includes('.')
+        ? { credential: tokenOrCredential }
+        : { access_token: tokenOrCredential };
+    const res = await api.post('/organizer/auth/google', payload);
     localStorage.setItem('eventos_organizer_token', res.data.token);
     localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
     setOrganizerUser(res.data.user);
@@ -136,7 +164,9 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        googleLogin,
         organizerLogin,
+        organizerGoogleLogin,
         organizerLogout,
         setOrganizerFromInvite,
         isOrganizer,

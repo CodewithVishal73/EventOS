@@ -196,13 +196,14 @@ export default function EventDetailPage() {
     await executeRegister(formattedAnswers, null);
   };
 
-  const executeRegister = async (formattedAnswers = [], paymentId = null) => {
+  const executeRegister = async (formattedAnswers = [], paymentId = null, card = null) => {
     setRegistering(true);
     try {
       const res = await api.post(`/events/${id}/register`, {
         answers: formattedAnswers,
         paymentId: paymentId || undefined,
         paymentMethod: paymentId ? 'stripe' : 'free',
+        cardDetails: card || undefined,
       });
 
       if (res.data.success) {
@@ -233,14 +234,57 @@ export default function EventDetailPage() {
 
   const handleProcessPayment = async (e) => {
     e.preventDefault();
-    if (!cardDetails.number || !cardDetails.exp || !cardDetails.cvc) {
-      toast.warning('Payment Details Required', 'Please enter card number, expiration date, and CVC.');
+    const cleanNumber = (cardDetails.number || '').replace(/\D/g, '');
+    if (!cleanNumber || cleanNumber.length < 13 || cleanNumber.length > 19) {
+      toast.warning('Invalid Card Number', 'Please enter a valid debit or credit card number.');
+      return;
+    }
+
+    // Luhn checksum algorithm (validates standard Visa, Mastercard, Amex, RuPay digits)
+    let sum = 0;
+    let shouldDouble = false;
+    for (let i = cleanNumber.length - 1; i >= 0; i--) {
+      let digit = parseInt(cleanNumber.charAt(i), 10);
+      if (shouldDouble) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+      shouldDouble = !shouldDouble;
+    }
+    if (sum % 10 !== 0) {
+      toast.error('Card Number Invalid', 'The card number you entered failed checksum validation. Please check your card number.');
+      return;
+    }
+
+    // Validate Expiry (MM/YY)
+    const expParts = (cardDetails.exp || '').split('/');
+    if (expParts.length !== 2) {
+      toast.warning('Invalid Expiry', 'Please enter expiration date as MM/YY.');
+      return;
+    }
+    const expMonth = parseInt(expParts[0], 10);
+    const expYear = parseInt(expParts[1], 10);
+    if (isNaN(expMonth) || isNaN(expYear) || expMonth < 1 || expMonth > 12) {
+      toast.warning('Invalid Expiry Month', 'Expiration month must be between 01 and 12.');
+      return;
+    }
+    const fullExpYear = expYear < 100 ? 2000 + expYear : expYear;
+    if (new Date(fullExpYear, expMonth, 0) < new Date()) {
+      toast.error('Card Expired', 'This card has already expired. Please use a valid card.');
+      return;
+    }
+
+    // Validate CVC
+    const cleanCvc = (cardDetails.cvc || '').replace(/\D/g, '');
+    if (cleanCvc.length < 3 || cleanCvc.length > 4) {
+      toast.warning('Invalid CVC', 'Please enter a 3 or 4-digit security code (CVC/CVV).');
       return;
     }
 
     setPaymentLoading(true);
     try {
-      await executeRegister(pendingAnswers, paymentData?.paymentId || `PAY-${Date.now()}`);
+      await executeRegister(pendingAnswers, paymentData?.paymentId || `PAY-${Date.now()}`, cardDetails);
     } catch (err) {
       toast.error('Payment Failed', err.message || 'Payment processing error.');
       setPaymentLoading(false);
@@ -1323,19 +1367,24 @@ export default function EventDetailPage() {
 
               <div
                 style={{
-                  background: '#f1f5f9',
+                  background: paymentData?.stripeActive ? '#ecfdf5' : '#fffbeb',
+                  border: `1px solid ${paymentData?.stripeActive ? '#a7f3d0' : '#fde68a'}`,
                   borderRadius: '6px',
                   padding: '8px 12px',
                   fontSize: '0.75rem',
-                  color: '#64748b',
+                  color: paymentData?.stripeActive ? '#065f46' : '#92400e',
                   marginBottom: '1.25rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                 }}
               >
-                <span>🔒</span>
-                <span>256-bit encrypted checkout via Master Admin Stripe account.</span>
+                <span>{paymentData?.stripeActive ? '🟢' : '🟡'}</span>
+                <span>
+                  {paymentData?.stripeActive
+                    ? 'Live Stripe Gateway Active. Card will be verified directly by Stripe.'
+                    : 'Simulation Mode: Live Stripe keys not set in Master Admin (/admin/settings). Real cards require Stripe keys.'}
+                </span>
               </div>
 
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>

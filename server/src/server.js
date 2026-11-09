@@ -3,6 +3,13 @@
  * Entry point — connects DB and starts the HTTP server.
  * Business logic lives in app.js so tests can import the app without binding a port.
  */
+import dns from 'node:dns';
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch (e) {
+  // Ignore if not supported in environment
+}
+
 import mongoose from 'mongoose';
 import { httpServer, connectDB } from './app.js';
 import notificationService from './services/notification.service.js';

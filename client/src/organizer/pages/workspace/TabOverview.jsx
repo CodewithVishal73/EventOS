@@ -198,6 +198,27 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
             padding: '1.25rem',
           }}
         >
+          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>💰 TICKET & PRICING</div>
+          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: (event.isPaid || event.registration?.isPaid) ? '#4338ca' : '#059669' }}>
+            {(event.isPaid || event.registration?.isPaid)
+              ? `$${event.price ?? event.registration?.price ?? 0} ${event.currency || event.registration?.currency || 'USD'}`
+              : 'Free Admission'}
+          </div>
+          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+            {(event.isPaid || event.registration?.isPaid)
+              ? 'Paid passes via Master Stripe'
+              : 'Free open RSVP registration'}
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: 'var(--color-surface, #ffffff)',
+            borderRadius: 'var(--radius-md, 12px)',
+            border: '1px solid var(--color-border, #e2e8f0)',
+            padding: '1.25rem',
+          }}
+        >
           <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>🎟️ REGISTRATION</div>
           <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a', textTransform: 'capitalize' }}>
             {event.registration?.mode || 'internal'} Mode

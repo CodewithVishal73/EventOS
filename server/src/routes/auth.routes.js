@@ -3,7 +3,9 @@ import {
   register,
   login,
   verifyEmail,
+  verifyDirect,
   resendVerification,
+  googleAuthAttendee,
   getMe,
   updateMe,
   becomeOrganizer,
@@ -24,7 +26,9 @@ const router = Router();
 
 router.post('/register', validateBody(registerSchema), register);
 router.post('/login', validateBody(loginSchema), login);
+router.post('/google', googleAuthAttendee);
 router.post('/verify-email', validateBody(verifyEmailSchema), verifyEmail);
+router.post('/verify-direct', protectAttendee, verifyDirect);
 router.post('/resend-verification', validateBody(resendVerificationSchema), resendVerification);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);

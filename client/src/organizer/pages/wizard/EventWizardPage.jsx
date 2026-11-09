@@ -268,7 +268,7 @@ export default function EventWizardPage() {
       isPaid,
       price,
       currency,
-      status: 'published',
+      status: publishImmediately ? 'published' : 'draft',
       bannerUrl: formData.bannerUrl.trim() || undefined,
       startDate: formData.startDate
         ? new Date(formData.startDate).toISOString()
@@ -342,13 +342,15 @@ export default function EventWizardPage() {
 
     setSubmitting(true);
     try {
-      const payload = buildPayload(false);
+      const payload = buildPayload(true);
       const createRes = await api.post('/organizer/events', payload);
       if (createRes.data.success) {
         const eventId = createRes.data.data._id;
 
-        // Publish event
-        await api.post(`/organizer/events/${eventId}/publish`);
+        // Ensure published if backend didn't set published status on creation
+        if (createRes.data.data.status !== 'published') {
+          await api.post(`/organizer/events/${eventId}/publish`);
+        }
         toast.success('Event created and published successfully! 🚀');
         navigate(`/organizer/events/${eventId}`);
       }

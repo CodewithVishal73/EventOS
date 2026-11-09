@@ -5,7 +5,7 @@ import OrganizerInvite from '../models/OrganizerInvite.model.js';
 import EventStaff from '../models/EventStaff.model.js';
 import EmailVerification from '../models/EmailVerification.model.js';
 import { generateToken } from '../middleware/auth.middleware.js';
-import { hashToken } from './auth.controller.js';
+import { hashToken, extractGoogleProfile } from './auth.controller.js';
 import { recordAudit, recordLoginFailure } from '../services/auditLog.service.js';
 import { resolveCollegeAffiliation } from '../services/collegeResolver.service.js';
 import { sendVerificationEmail } from '../services/mailer.service.js';
@@ -266,5 +266,86 @@ export const acceptInvite = async (req, res) => {
 // GET /api/organizer/auth/me
 export const getOrganizerMe = async (req, res) => {
   res.json({ success: true, user: req.user });
+};
+
+// POST /api/organizer/auth/google
+// Organizer Google OAuth / Single Sign-On
+export const googleAuthOrganizer = async (req, res) => {
+  try {
+    const profile = await extractGoogleProfile(req);
+    if (!profile || !profile.email) {
+      return res.status(400).json({ success: false, message: 'Invalid Google OAuth profile or credential' });
+    }
+
+    let user = await User.findOne({ email: profile.email }).populate('college');
+
+    if (!user) {
+      const college = await resolveCollegeAffiliation(profile.email);
+      user = await User.create({
+        name: profile.name,
+        email: profile.email,
+        password: crypto.randomBytes(32).toString('hex'),
+        role: 'organizer',
+        organizerStatus: 'approved',
+        college: college ? college._id : null,
+        emailVerifiedAt: new Date(),
+        avatar: profile.picture,
+        authProvider: 'google',
+        googleId: profile.googleId,
+        isActive: true,
+      });
+      await user.populate('college');
+    } else {
+      if (!user.isActive) {
+        return res.status(401).json({ success: false, message: 'Account is deactivated' });
+      }
+
+      // Allow attendee to sign in to organizer portal if they choose Google OAuth
+      if (user.role === 'attendee') {
+        user.role = 'organizer';
+        user.organizerStatus = 'approved';
+      }
+
+      if (!user.emailVerifiedAt) {
+        user.emailVerifiedAt = new Date();
+      }
+
+      if (!user.college) {
+        const college = await resolveCollegeAffiliation(user.email);
+        if (college) user.college = college._id;
+      }
+
+      if (profile.picture && !user.avatar) {
+        user.avatar = profile.picture;
+      }
+
+      if (profile.googleId && !user.googleId) {
+        user.googleId = profile.googleId;
+      }
+
+      user.authProvider = user.authProvider || 'google';
+      await user.save();
+      await user.populate('college');
+    }
+
+    await recordAudit({
+      user,
+      action: 'organizer:google_login',
+      entityType: 'User',
+      entityId: user._id,
+      summary: `Organizer ${user.email} signed in via Google OAuth`,
+      req,
+    });
+
+    const token = generateToken(user, 'organizer');
+    res.json({
+      success: true,
+      message: 'Signed in successfully to Ops Command with Google',
+      token,
+      user: user.toJSON(),
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 };
 

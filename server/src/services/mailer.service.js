@@ -121,18 +121,23 @@ export function invalidateTransporterCache() {
 /**
  * Helper to dispatch email via transporter or dev fallback
  */
-async function dispatchEmail({ to, subject, html, text }) {
+async function dispatchEmail({ to, subject, html, text, verifyUrl = null }) {
   const config = await getEffectiveSmtpConfig();
   const transporter = await getTransporter();
 
   if (!transporter) {
     if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-      console.log(`\n✉️  [DEV MAIL FALLBACK - NO SMTP CONFIGURED]`);
+      console.log(`\n========================================================`);
+      console.log(`✉️  [DEV MAIL FALLBACK - NO SMTP CONFIGURED]`);
       console.log(`   To: ${to}`);
       console.log(`   Subject: ${subject}`);
-      console.log(`   Content: ${text || html?.replace(/<[^>]+>/g, '').slice(0, 150)}...\n`);
+      if (verifyUrl) {
+        console.log(`   🔗 Clickable Link: ${verifyUrl}`);
+      }
+      console.log(`   Content: ${text || html?.replace(/<[^>]+>/g, '').slice(0, 250)}...`);
+      console.log(`========================================================\n`);
     }
-    return { dev: true, to, subject };
+    return { dev: true, to, subject, verifyUrl };
   }
 
   const from = `"${config.fromName}" <${config.fromEmail}>`;
@@ -152,6 +157,13 @@ export async function sendVerificationEmail(to, token, name = 'Attendee') {
   const verifyUrl = `${getBaseUrl()}/verify-email?token=${token}`;
   const config = await getEffectiveSmtpConfig();
   const tpl = config.templates?.verification;
+
+  console.log(`\n========================================================`);
+  console.log(`✉️  [EventOS Verification Dispatch]`);
+  console.log(`   Recipient: ${to}`);
+  console.log(`   🔗 Direct Verification Link: ${verifyUrl}`);
+  console.log(`   SMTP Status: ${config.isConfigured ? '🟢 Live SMTP Relay' : '🟡 Dev Fallback (Configure SMTP in Master Admin)'}`);
+  console.log(`========================================================\n`);
 
   const vars = {
     name,
