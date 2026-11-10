@@ -1,0 +1,93 @@
+/* Button component — front-desk v1 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 40px;
+  min-height: 44px; /* touch target */
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-control);
+  font: 600 var(--text-sm)/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity var(--dur-micro) var(--ease-out),
+              background var(--dur-micro) var(--ease-out);
+  text-decoration: none;
+  user-select: none;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* primary: ink fill */
+.primary {
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  border-color: var(--color-ink);
+}
+.primary:hover:not(:disabled) { opacity: 0.85; }
+.primary:active:not(:disabled) { opacity: 0.72; }
+
+/* secondary: paper-2, border */
+.secondary {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+.secondary:hover:not(:disabled) { background: var(--color-paper-3); }
+.secondary:active:not(:disabled) { opacity: 0.8; }
+
+/* ghost: text only */
+.ghost {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: transparent;
+  padding: 0 var(--space-xs);
+}
+.ghost:hover:not(:disabled) { text-decoration: underline; }
+
+/* danger: danger fill */
+.danger {
+  background: var(--color-danger);
+  color: var(--color-on-ink);
+  border-color: var(--color-danger);
+}
+.danger:hover:not(:disabled) { opacity: 0.85; }
+
+/* size modifiers */
+.sm {
+  height: 32px;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  font-size: var(--text-xs);
+}
+.lg {
+  height: 48px;
+  padding: 0 var(--space-xl);
+  font-size: var(--text-md);
+}
+.full { width: 100%; }
+
+/* spinner */
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: spin 600ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: currentColor; opacity: 0.6; }
+}
+

@@ -164,3 +164,4 @@ md += '| Organizer Check-in (`TabRegistrations` / Scanner) | Skeleton table | "N
 
 fs.writeFileSync(OUT_FILE, md, 'utf8');
 console.log(`✅ Generated ${OUT_FILE}`);
+

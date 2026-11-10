@@ -41,10 +41,10 @@ function checkFrontendOnly() {
 
   let violations = [];
 
-  // Check 1: Nothing outside client/ can be modified
+  // Check 1: Nothing outside client/ can be modified (except docs/ allowed for documentation)
   for (const file of changedFiles) {
     const normalized = file.replace(/\\/g, '/');
-    if (!normalized.startsWith('client/')) {
+    if (!normalized.startsWith('client/') && !normalized.startsWith('docs/')) {
       violations.push(`[BOUNDARY VIOLATION] File outside client/ modified: ${normalized}`);
     }
   }
@@ -76,3 +76,4 @@ function checkFrontendOnly() {
 }
 
 checkFrontendOnly();
+

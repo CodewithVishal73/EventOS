@@ -4,13 +4,18 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api from '../lib/api';
 import SyncStatus from './SyncStatus';
+import LogoMark from '../ui/LogoMark';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import styles from './Navbar.module.css';
 
 let lastUnreadFetchTime = 0;
 const UNREAD_FETCH_COOLDOWN = 15000;
 
 export default function Navbar() {
   const { user, organizerUser, logout } = useAuth();
-  const socket = useSocket();
+  const socketCtx = useSocket();
+  const socket = socketCtx?.socket;
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -36,7 +41,6 @@ export default function Navbar() {
     fetchUnreadCount();
   }, [user?._id]);
 
-  // Real-time unread counter update & reconnect catch-up
   useEffect(() => {
     if (!socket || !user) return;
 
@@ -63,234 +67,87 @@ export default function Navbar() {
   };
 
   return (
-    <header className="navbar">
-      <div className="navbar-inner">
-        <Link to="/" className="navbar-logo">
-          <span className="navbar-logo-badge">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
-              <path d="M13 3L6 14H12L11 21L18 10H12L13 3Z" fill="#2563eb" />
-            </svg>
-          </span>
-          <span className="navbar-logo-text">
-            Event<span className="navbar-logo-accent">OS</span>
-          </span>
+    <header className={styles.navbar}>
+      <div className={styles.inner}>
+        <Link to="/" className={styles.wordmark}>
+          <LogoMark size={28} />
+          <span>EventOS</span>
         </Link>
 
-        <nav className="navbar-links">
-          <Link to="/events" className="navbar-link">
+        <nav className={styles.links}>
+          <Link to="/events" className={styles.link}>
             Discover
           </Link>
           {user && (
             <>
-              <Link to="/my-tickets" className="navbar-link">
-                My Passes
+              <Link to="/my-tickets" className={styles.link}>
+                My tickets
               </Link>
-              <Link to="/my-reports" className="navbar-link">
-                My Reports
+              <Link to="/my-reports" className={styles.link}>
+                My reports
               </Link>
-              <Link to="/profile" className="navbar-link">
+              <Link to="/profile" className={styles.link}>
                 Profile
               </Link>
-              <Link to="/volunteer" className="navbar-link" style={{ color: '#059669', fontWeight: 600 }}>
-                🤝 Volunteer Tools
+              <Link to="/volunteer" className={styles.link}>
+                Volunteer
               </Link>
             </>
           )}
           {(organizerUser || user?.role === 'organizer' || user?.role === 'admin') && (
-            <Link to="/organizer/dashboard" className="navbar-link" style={{ color: '#4f46e5', fontWeight: 700 }}>
-              ⚡ Ops Portal ↗
+            <Link to="/organizer/dashboard" className={styles.link}>
+              Organizer workspace
             </Link>
           )}
           {(organizerUser?.role === 'admin' || user?.role === 'admin') && (
-            <Link to="/admin/settings" className="navbar-link" style={{ color: '#db2777', fontWeight: 700 }}>
-              ⚙️ Admin Panel
+            <Link to="/admin/settings" className={styles.link}>
+              Admin
             </Link>
           )}
         </nav>
 
-        <div className="navbar-right flex items-center gap-3">
+        <div className={styles.right}>
           <SyncStatus />
           {user ? (
-            <div className="navbar-user">
+            <div className={styles.userRow}>
               <Link
                 to="/notifications"
-                className="navbar-bell-btn"
+                className={styles.bell}
                 title="Notifications"
                 aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '6px 8px',
-                  borderRadius: '8px',
-                  fontSize: '1.15rem',
-                  color: '#475569',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  textDecoration: 'none',
-                }}
               >
-                <span>🔔</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
                 {unreadCount > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '-4px',
-                      right: '-4px',
-                      background: '#ef4444',
-                      color: '#ffffff',
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      minWidth: '18px',
-                      height: '18px',
-                      borderRadius: '999px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '0 4px',
-                      boxShadow: '0 0 0 2px #ffffff',
-                    }}
-                  >
+                  <span className={styles.badge}>
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </Link>
               {user.college && (
-                <span className="navbar-college-pill" title={`Affiliated with ${user.college.name}`}>
-                  🏛️ {user.college.name}
-                </span>
+                <Pill variant="neutral">{user.college.name}</Pill>
               )}
-              <span className="navbar-role-pill">
-                <span className="navbar-role-dot" style={{ background: '#2563eb' }} />
-                <span className="navbar-username">{user.name.split(' ')[0]}</span>
+              <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)' }}>
+                {user.name.split(' ')[0]}
               </span>
-              <button className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                Sign Out
-              </button>
+              <Button variant="secondary" size="sm" onClick={handleLogout}>
+                Sign out
+              </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
-              <Link to="/login" className="navbar-login-link">
-                Login
-              </Link>
-              <Link to="/register" className="btn btn-primary btn-sm">
-                Get Started
-              </Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
+              <Button as={Link} to="/login" variant="ghost">
+                Sign in
+              </Button>
+              <Button as={Link} to="/register" variant="primary">
+                Sign up
+              </Button>
             </div>
           )}
         </div>
       </div>
-
-      <style>{`
-        .navbar {
-          position: sticky;
-          top: 0;
-          z-index: var(--z-header);
-          background: rgba(255, 255, 255, 0.9);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
-          border-bottom: 1px solid var(--color-border);
-        }
-        .navbar-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 0 var(--sp-4);
-          height: 68px;
-          display: flex;
-          align-items: center;
-          gap: var(--sp-6);
-        }
-        .navbar-logo {
-          display: flex;
-          align-items: center;
-          gap: var(--sp-2);
-          font-weight: 800;
-          font-size: 1.3rem;
-          color: #0f172a;
-          letter-spacing: -0.03em;
-          flex-shrink: 0;
-        }
-        .navbar-logo-badge {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .navbar-logo-accent {
-          color: var(--color-primary);
-        }
-        .navbar-links {
-          display: flex;
-          align-items: center;
-          gap: var(--sp-2);
-          flex: 1;
-        }
-        .navbar-link {
-          padding: 6px 14px;
-          border-radius: var(--radius-full);
-          font-size: 0.875rem;
-          font-weight: 500;
-          color: var(--color-text-secondary);
-          transition: all var(--transition-fast);
-        }
-        .navbar-link:hover {
-          color: var(--color-text-primary);
-          background: var(--color-surface-2);
-        }
-        .navbar-right {
-          margin-left: auto;
-          flex-shrink: 0;
-        }
-        .navbar-login-link {
-          font-size: 0.875rem;
-          font-weight: 600;
-          color: var(--color-text-secondary);
-          padding: 6px 12px;
-          transition: color var(--transition-fast);
-        }
-        .navbar-login-link:hover {
-          color: var(--color-text-primary);
-        }
-        .navbar-user {
-          display: flex;
-          align-items: center;
-          gap: var(--sp-3);
-        }
-        .navbar-college-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          background: #eff6ff;
-          border: 1px solid #bfdbfe;
-          color: #1d4ed8;
-          font-size: 0.75rem;
-          font-weight: 700;
-          padding: 3px 10px;
-          border-radius: var(--radius-full);
-        }
-        .navbar-role-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          background: var(--color-surface-2);
-          border: 1px solid var(--color-border);
-          padding: 4px 12px;
-          border-radius: var(--radius-full);
-          font-size: 0.825rem;
-          font-weight: 600;
-          color: var(--color-text-primary);
-        }
-        .navbar-role-dot {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-        }
-        @media (max-width: 640px) {
-          .navbar-links { display: none; }
-          .navbar-college-pill { display: none; }
-        }
-      `}</style>
     </header>
   );
 }
