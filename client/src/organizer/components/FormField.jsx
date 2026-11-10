@@ -20,21 +20,32 @@ export default function FormField({
 
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
 
+  const commonStyle = {
+    width: '100%',
+    padding: '8px 12px',
+    borderRadius: 'var(--radius-sm)',
+    border: `1px solid ${error ? 'var(--color-danger)' : 'var(--color-border)'}`,
+    background: disabled ? 'var(--color-paper-2)' : 'var(--color-paper)',
+    color: 'var(--color-ink)',
+    fontSize: 'var(--text-sm)',
+    outline: 'none',
+  };
+
   return (
-    <div className={`form-field ${className}`} style={{ marginBottom: '1.25rem' }}>
+    <div className={`form-field ${className}`} style={{ marginBottom: 'var(--space-4)' }}>
       {label && (
         <label
           htmlFor={inputId}
           style={{
             display: 'block',
-            fontSize: '0.875rem',
+            fontSize: 'var(--text-xs)',
             fontWeight: 600,
-            color: 'var(--color-text-primary, #0f172a)',
-            marginBottom: '0.375rem',
+            color: 'var(--color-ink)',
+            marginBottom: '4px',
           }}
         >
           {label}
-          {required && <span style={{ color: 'var(--color-error, #ef4444)', marginLeft: '4px' }}>*</span>}
+          {required && <span style={{ color: 'var(--color-danger)', marginLeft: '4px' }}>*</span>}
         </label>
       )}
 
@@ -50,16 +61,8 @@ export default function FormField({
           aria-describedby={describedBy}
           className={`form-input ${error ? 'input-error' : ''}`}
           style={{
-            width: '100%',
-            padding: '0.625rem 0.875rem',
-            borderRadius: 'var(--radius-sm, 8px)',
-            border: `1px solid ${error ? 'var(--color-error, #ef4444)' : 'var(--color-border, #e2e8f0)'}`,
-            background: disabled ? 'var(--color-surface-2, #f1f5f9)' : 'var(--color-surface, #ffffff)',
-            color: 'var(--color-text-primary, #0f172a)',
-            fontSize: '0.9rem',
+            ...commonStyle,
             resize: 'vertical',
-            outline: 'none',
-            transition: 'border-color 0.15s ease',
           }}
           {...rest}
         />
@@ -72,16 +75,7 @@ export default function FormField({
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           className={`form-input ${error ? 'input-error' : ''}`}
-          style={{
-            width: '100%',
-            padding: '0.625rem 0.875rem',
-            borderRadius: 'var(--radius-sm, 8px)',
-            border: `1px solid ${error ? 'var(--color-error, #ef4444)' : 'var(--color-border, #e2e8f0)'}`,
-            background: disabled ? 'var(--color-surface-2, #f1f5f9)' : 'var(--color-surface, #ffffff)',
-            color: 'var(--color-text-primary, #0f172a)',
-            fontSize: '0.9rem',
-            outline: 'none',
-          }}
+          style={commonStyle}
           {...rest}
         >
           {children}
@@ -97,17 +91,7 @@ export default function FormField({
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           className={`form-input ${error ? 'input-error' : ''}`}
-          style={{
-            width: '100%',
-            padding: '0.625rem 0.875rem',
-            borderRadius: 'var(--radius-sm, 8px)',
-            border: `1px solid ${error ? 'var(--color-error, #ef4444)' : 'var(--color-border, #e2e8f0)'}`,
-            background: disabled ? 'var(--color-surface-2, #f1f5f9)' : 'var(--color-surface, #ffffff)',
-            color: 'var(--color-text-primary, #0f172a)',
-            fontSize: '0.9rem',
-            outline: 'none',
-            transition: 'border-color 0.15s ease',
-          }}
+          style={commonStyle}
           {...rest}
         />
       )}
@@ -117,9 +101,9 @@ export default function FormField({
           id={errorId}
           role="alert"
           style={{
-            color: 'var(--color-error, #ef4444)',
-            fontSize: '0.8rem',
-            marginTop: '0.375rem',
+            color: 'var(--color-danger)',
+            fontSize: 'var(--text-xs)',
+            marginTop: '4px',
             fontWeight: 500,
           }}
         >
@@ -131,9 +115,9 @@ export default function FormField({
         <p
           id={hintId}
           style={{
-            color: 'var(--color-text-muted, #94a3b8)',
-            fontSize: '0.8rem',
-            marginTop: '0.375rem',
+            color: 'var(--color-muted)',
+            fontSize: 'var(--text-xs)',
+            marginTop: '4px',
           }}
         >
           {hint}
@@ -142,4 +126,3 @@ export default function FormField({
     </div>
   );
 }
-

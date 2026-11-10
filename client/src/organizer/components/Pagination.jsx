@@ -1,3 +1,6 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Button from '../../ui/Button';
+
 export default function Pagination({
   currentPage = 1,
   totalPages = 1,
@@ -14,44 +17,46 @@ export default function Pagination({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '1rem 0',
-        marginTop: '1rem',
-        borderTop: '1px solid var(--color-border, #e2e8f0)',
+        padding: 'var(--space-4) 0',
+        marginTop: 'var(--space-4)',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
-        gap: '0.75rem',
+        gap: 'var(--space-3)',
       }}
     >
-      <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary, #64748b)' }}>
-        Showing page <strong>{currentPage}</strong> of <strong>{totalPages}</strong>
-        {totalItems > 0 && ` (${totalItems} total items)`}
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
+        Showing page <strong style={{ color: 'var(--color-ink)' }}>{currentPage}</strong> of{' '}
+        <strong style={{ color: 'var(--color-ink)' }}>{totalPages}</strong>
+        {totalItems > 0 && ` (${totalItems} total)`}
       </div>
 
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-        <button
+      <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm"
+          variant="secondary"
+          size="sm"
           disabled={currentPage <= 1 || loading}
           onClick={() => onPageChange(currentPage - 1)}
           aria-label="Previous Page"
         >
-          ← Prev
-        </button>
+          <ChevronLeft size={14} style={{ marginRight: '4px' }} /> Prev
+        </Button>
 
-        <span style={{ fontSize: '0.85rem', fontWeight: 600, padding: '0 0.5rem' }}>
+        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, padding: '0 8px', fontFamily: 'var(--font-mono)' }}>
           {currentPage} / {totalPages}
         </span>
 
-        <button
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm"
+          variant="secondary"
+          size="sm"
           disabled={currentPage >= totalPages || loading}
           onClick={() => onPageChange(currentPage + 1)}
           aria-label="Next Page"
         >
-          Next →
-        </button>
+          Next <ChevronRight size={14} style={{ marginLeft: '4px' }} />
+        </Button>
       </div>
     </nav>
   );
 }
-

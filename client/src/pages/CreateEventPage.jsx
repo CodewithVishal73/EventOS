@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Calendar, Plus, MapPin, Tag, FileText, ArrowLeft } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
 
 export default function CreateEventPage() {
   const navigate = useNavigate();
@@ -74,7 +77,6 @@ export default function CreateEventPage() {
 
     setLoading(true);
     try {
-      // Process schedule
       const processedSchedule = scheduleItems
         .filter(item => item.title.trim())
         .map(item => ({
@@ -94,11 +96,11 @@ export default function CreateEventPage() {
         maxAttendees: Number(formData.maxAttendees),
         tags: formData.tags ? formData.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
         rules: formData.rules ? formData.rules.split('\n').map(r => r.trim()).filter(Boolean) : [],
-        schedule: processedSchedule
+        schedule: processedSchedule,
       };
 
       const res = await api.post('/organizer/events', payload);
-      if (res.data.success) {
+      if (res.data?.success) {
         toast.success('Event published successfully!');
         navigate(`/events/${res.data.data._id}`);
       }
@@ -109,167 +111,213 @@ export default function CreateEventPage() {
     }
   };
 
+  const inputStyle = {
+    width: '100%',
+    padding: '8px 12px',
+    borderRadius: 'var(--radius-sm)',
+    border: '1px solid var(--color-border)',
+    background: 'var(--color-paper-2)',
+    color: 'var(--color-ink)',
+    fontSize: 'var(--text-sm)',
+    outline: 'none',
+  };
+
+  const labelStyle = {
+    display: 'block',
+    fontSize: 'var(--text-xs)',
+    fontWeight: 600,
+    color: 'var(--color-ink)',
+    marginBottom: '4px',
+  };
+
   return (
-    <div className="container" style={{ maxWidth: '800px', padding: '2rem 1rem 5rem' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.85rem', fontWeight: 800 }}>Create New Event</h1>
-        <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-          Configure offline packs, initial schedule, and venue details for seamless operations.
+    <div style={{ maxWidth: '900px', margin: '0 auto', padding: 'var(--space-6) var(--space-4) 5rem' }}>
+      <header style={{ marginBottom: 'var(--space-6)' }}>
+        <button
+          type="button"
+          onClick={() => navigate('/events')}
+          style={{
+            background: 'none',
+            border: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            fontSize: 'var(--text-xs)',
+            color: 'var(--color-muted)',
+            cursor: 'pointer',
+            padding: 0,
+            marginBottom: 'var(--space-2)',
+          }}
+        >
+          <ArrowLeft size={14} /> Back to Events
+        </button>
+        <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
+          Create & Publish Event
+        </h1>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', margin: '4px 0 0' }}>
+          Define the event parameters, sub-events agenda, and participant capacity.
         </p>
-      </div>
+      </header>
 
       <form onSubmit={handleSubmit}>
         {/* Core Info */}
-        <div className="card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 1.25rem' }}>Basic Event Info</h2>
+        <section
+          style={{
+            background: 'var(--color-paper)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: 'var(--space-6)',
+            marginBottom: 'var(--space-6)',
+          }}
+        >
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
+            Basic Event Information
+          </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--space-4)', marginBottom: 'var(--space-4)' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Event Name *
-              </label>
+              <label style={labelStyle}>Event Name *</label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="e.g. Apex Tech Fest 2026"
-                className="form-control"
+                style={inputStyle}
                 required
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Tagline
-              </label>
+              <label style={labelStyle}>Tagline</label>
               <input
                 type="text"
                 value={formData.tagline}
                 onChange={e => setFormData({ ...formData, tagline: e.target.value })}
                 placeholder="e.g. Where Resilience Meets Innovation"
-                className="form-control"
+                style={inputStyle}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Description
-              </label>
+              <label style={labelStyle}>Description</label>
               <textarea
                 rows="3"
                 value={formData.description}
                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Summary of the fest, tracks, and target audience..."
-                className="form-control"
+                style={{ ...inputStyle, resize: 'vertical' }}
               />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Primary Venue *
-              </label>
+              <label style={labelStyle}>Primary Venue *</label>
               <input
                 type="text"
                 value={formData.venue}
                 onChange={e => setFormData({ ...formData, venue: e.target.value })}
                 placeholder="e.g. Campus Convention Center"
-                className="form-control"
+                style={inputStyle}
                 required
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Capacity (Max Attendees)
-              </label>
+              <label style={labelStyle}>Capacity (Max Attendees)</label>
               <input
                 type="number"
                 value={formData.maxAttendees}
                 onChange={e => setFormData({ ...formData, maxAttendees: e.target.value })}
-                className="form-control"
+                style={inputStyle}
               />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Schedule & Dates */}
-        <div className="card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 1.25rem' }}>Date & Timeline</h2>
+        <section
+          style={{
+            background: 'var(--color-paper)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: 'var(--space-6)',
+            marginBottom: 'var(--space-6)',
+          }}
+        >
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
+            Date & Timeline
+          </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Start Date & Time *
-              </label>
+              <label style={labelStyle}>Start Date & Time *</label>
               <input
                 type="datetime-local"
                 value={formData.startDate}
                 onChange={e => setFormData({ ...formData, startDate: e.target.value })}
-                className="form-control"
+                style={inputStyle}
                 required
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                End Date & Time *
-              </label>
+              <label style={labelStyle}>End Date & Time *</label>
               <input
                 type="datetime-local"
                 value={formData.endDate}
                 onChange={e => setFormData({ ...formData, endDate: e.target.value })}
-                className="form-control"
+                style={inputStyle}
                 required
               />
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Initial Schedule Items</h3>
-            <button
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 700 }}>Initial Schedule Items</h3>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={handleAddScheduleItem}
-              className="btn btn-sm btn-outline"
             >
-              + Add Item
-            </button>
+              <Plus size={12} style={{ marginRight: '4px' }} /> Add Item
+            </Button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             {scheduleItems.map((item, idx) => (
               <div
                 key={idx}
                 style={{
-                  padding: '1rem',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  border: '1px solid var(--border)'
+                  padding: 'var(--space-4)',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--color-paper-2)',
+                  border: '1px solid var(--color-border)'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
+                  <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
                     ITEM #{idx + 1}
                   </span>
                   {scheduleItems.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveScheduleItem(idx)}
-                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem' }}
+                      style={{ background: 'none', border: 'none', color: 'var(--color-danger)', cursor: 'pointer', fontSize: 'var(--text-xs)', fontWeight: 600 }}
                     >
                       ✕ Remove
                     </button>
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
                   <input
                     type="text"
                     value={item.title}
                     onChange={e => handleScheduleChange(idx, 'title', e.target.value)}
                     placeholder="Session / Activity Title *"
-                    className="form-control"
+                    style={inputStyle}
                     required
                   />
                   <input
@@ -277,12 +325,12 @@ export default function CreateEventPage() {
                     value={item.speaker}
                     onChange={e => handleScheduleChange(idx, 'speaker', e.target.value)}
                     placeholder="Speaker or Host"
-                    className="form-control"
+                    style={inputStyle}
                   />
                   <select
                     value={item.type}
                     onChange={e => handleScheduleChange(idx, 'type', e.target.value)}
-                    className="form-control"
+                    style={inputStyle}
                   >
                     <option value="session">Session</option>
                     <option value="workshop">Workshop</option>
@@ -292,73 +340,81 @@ export default function CreateEventPage() {
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-3)' }}>
                   <input
                     type="datetime-local"
                     value={item.startTime}
                     onChange={e => handleScheduleChange(idx, 'startTime', e.target.value)}
-                    className="form-control"
+                    style={inputStyle}
                   />
                   <input
                     type="datetime-local"
                     value={item.endTime}
                     onChange={e => handleScheduleChange(idx, 'endTime', e.target.value)}
-                    className="form-control"
+                    style={inputStyle}
                   />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
         {/* Extra Information */}
-        <div className="card" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 1.25rem' }}>Offline Guidelines & Tags</h2>
+        <section
+          style={{
+            background: 'var(--color-paper)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: 'var(--space-6)',
+            marginBottom: 'var(--space-6)',
+          }}
+        >
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
+            Offline Guidelines & Tags
+          </h2>
 
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-              Tags (comma separated)
-            </label>
+          <div style={{ marginBottom: 'var(--space-4)' }}>
+            <label style={labelStyle}>Tags (comma separated)</label>
             <input
               type="text"
               value={formData.tags}
               onChange={e => setFormData({ ...formData, tags: e.target.value })}
               placeholder="hackathon, tech, outdoor, coding"
-              className="form-control"
+              style={inputStyle}
             />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-              Guidelines & Rules (one per line)
-            </label>
+            <label style={labelStyle}>Guidelines & Rules (one per line)</label>
             <textarea
               rows="3"
               value={formData.rules}
               onChange={e => setFormData({ ...formData, rules: e.target.value })}
               placeholder="Keep student ID visible&#10;Follow designated emergency exits&#10;Report network disruptions to booth #4"
-              className="form-control"
+              style={{ ...inputStyle, resize: 'vertical' }}
             />
           </div>
-        </div>
+        </section>
 
         {/* Submit Actions */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-          <button
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => navigate('/events')}
-            className="btn btn-ghost"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={loading}
-            className="btn btn-primary"
             style={{ minWidth: '160px' }}
           >
             {loading ? 'Creating...' : 'Publish Event'}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

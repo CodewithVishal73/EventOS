@@ -1,25 +1,23 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Check, MapPin, Clock, ArrowRight, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocket } from '../context/SocketContext';
-import { format } from 'date-fns';
 import { addToSyncQueue } from '../lib/db';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import styles from './IncidentPages.module.css';
 
 const STATUS_FLOW = ['reported', 'assigned', 'accepted', 'on-the-way', 'arrived', 'resolved'];
 const NEXT_ACTION = {
-  assigned: { label: '✅ Accept', next: 'accepted' },
-  accepted: { label: '🚗 On the Way', next: 'on-the-way' },
-  'on-the-way': { label: '📍 Arrived', next: 'arrived' },
-  arrived: { label: '✅ Mark Resolved', next: 'resolved' },
-};
-
-const PRIORITY_CONFIG = {
-  low: { color: '#6b7280', label: 'Low' },
-  medium: { color: '#3b82f6', label: 'Medium' },
-  high: { color: '#f59e0b', label: 'High' },
-  critical: { color: '#ef4444', label: '🚨 Critical' },
+  assigned: { label: 'Accept Assignment', next: 'accepted' },
+  accepted: { label: 'On The Way', next: 'on-the-way' },
+  'on-the-way': { label: 'Arrived at Location', next: 'arrived' },
+  arrived: { label: 'Mark Resolved', next: 'resolved' },
 };
 
 export default function MyAssignmentsPage() {
@@ -32,7 +30,7 @@ export default function MyAssignmentsPage() {
   const loadIncidents = async () => {
     try {
       const res = await api.get(`/incidents?assignedTo=${user._id}`);
-      setIncidents(res.data.data);
+      setIncidents(res.data?.data || []);
     } catch {
       toast.error('Error', 'Could not load assignments');
     } finally {
@@ -58,237 +56,174 @@ export default function MyAssignmentsPage() {
     return () => socket.off('incident:updated', handler);
   }, [socket]);
 
-  const handleStatusUpdate = async (incident) => {
-    const action = NEXT_ACTION[incident.status];
-    if (!action) return;
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      const opId = `inc_stat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const updateStatus = async (incident, newStatus) => {
+    try {
+      await api.patch(`/incidents/${incident._id}/status`, { status: newStatus });
+      setIncidents((prev) =>
+        prev.map((i) => (i._id === incident._id ? { ...i, status: newStatus } : i))
+      );
+      toast.success('Status updated', `Incident marked as ${newStatus}`);
+    } catch {
+      // Offline fallback: queue update
       await addToSyncQueue({
-        operationId: opId,
-        entityType: 'incident',
-        action: 'status',
-        entityId: incident._id,
-        eventId: incident.event?._id || incident.event,
-        payload: { status: action.next },
-        clientTimestamp: new Date().toISOString(),
-        label: `Incident ${action.next.toUpperCase()}: ${incident.title}`,
+        url: `/incidents/${incident._id}/status`,
+        method: 'PATCH',
+        payload: { status: newStatus },
       });
       setIncidents((prev) =>
-        prev.map((i) => (i._id === incident._id ? { ...i, status: action.next, offlineQueued: true } : i))
+        prev.map((i) => (i._id === incident._id ? { ...i, status: newStatus } : i))
       );
-      toast.info('Queued Offline 📦', 'Status update queued. It will sync when reconnected.');
-      return;
-    }
-
-    try {
-      const res = await api.patch(`/incidents/${incident._id}/status`, { status: action.next });
-      setIncidents((prev) => prev.map((i) => (i._id === incident._id ? res.data.data : i)));
-      toast.success('Status Updated', `Incident is now: ${action.next.toUpperCase()}`);
-    } catch (err) {
-      toast.error('Error', err.response?.data?.message || 'Update failed');
+      toast.info('Offline', 'Status queued for synchronization');
     }
   };
 
-  const StatusProgress = ({ status }) => {
-    const currentIdx = STATUS_FLOW.indexOf(status);
-    return (
-      <div className="status-progress">
-        {STATUS_FLOW.map((s, i) => (
-          <div key={s} className={`status-step ${i <= currentIdx ? 'done' : ''} ${i === currentIdx ? 'current' : ''}`}>
-            <div className="status-step-dot" />
-            {i < STATUS_FLOW.length - 1 && <div className="status-step-line" />}
-          </div>
-        ))}
-      </div>
-    );
-  };
+  const activeIncidents = incidents.filter((i) => i.status !== 'resolved');
+  const resolvedIncidents = incidents.filter((i) => i.status === 'resolved');
 
   if (loading) {
     return (
-      <div className="empty-state">
-        <div className="spinner spinner-lg" />
+      <div className={styles.container}>
+        <Skeleton height="32px" width="220px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="120px" style={{ marginBottom: '12px' }} />
+        <Skeleton height="120px" />
       </div>
     );
   }
 
-  const activeIncidents = incidents.filter((i) => !['resolved', 'cancelled'].includes(i.status));
-  const resolvedIncidents = incidents.filter((i) => ['resolved', 'cancelled'].includes(i.status));
-
   return (
-    <div className="animate-fade-in">
-      <div className="page-header">
-        <h1 className="page-title">📋 My Assignments</h1>
-        <p className="page-subtitle">
-          {activeIncidents.length} active • {resolvedIncidents.length} completed
-        </p>
-      </div>
+    <div className={styles.container}>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>My Operations Assignments</h1>
+          <p className={styles.subtitle}>
+            Incidents dispatched to you for on-ground response and resolution.
+          </p>
+        </div>
+      </header>
 
-      <div className="container" style={{ paddingBottom: 'var(--sp-8)' }}>
-        {incidents.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-icon">📋</div>
-            <div className="empty-state-title">No assignments yet</div>
-            <div className="empty-state-desc">Organizers will assign incidents to you. Stay available.</div>
-          </div>
+      {/* Active Incidents */}
+      <section style={{ marginBottom: 'var(--space-8)' }}>
+        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)', color: 'var(--color-ink)' }}>
+          Active Tasks ({activeIncidents.length})
+        </h2>
+
+        {activeIncidents.length === 0 ? (
+          <EmptyState
+            title="No Active Assignments"
+            description="You currently have no open incidents dispatched to your queue."
+          />
         ) : (
-          <>
-            {activeIncidents.length > 0 && (
-              <>
-                <h2 className="section-header">Active Assignments</h2>
-                <div className="assignments-list">
-                  {activeIncidents.map((incident) => (
-                    <div key={incident._id} className={`assignment-card ${incident.priority}`}>
-                      <div className="assignment-header">
-                        <div>
-                          <div className="assignment-title">{incident.title}</div>
-                          <div className="assignment-meta">
-                            {incident.location && <span>📍 {incident.location}</span>}
-                            {incident.zoneName && <span>🗺️ {incident.zoneName}</span>}
-                            <span>⏰ {format(new Date(incident.createdAt), 'HH:mm')}</span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 items-center">
-                          <span
-                            className="badge"
-                            style={{
-                              background: `${PRIORITY_CONFIG[incident.priority]?.color || '#6b7280'}18`,
-                              color: PRIORITY_CONFIG[incident.priority]?.color || '#6b7280',
-                            }}
-                          >
-                            {PRIORITY_CONFIG[incident.priority]?.label}
-                          </span>
-                          <span className="badge badge-primary">{incident.type}</span>
-                        </div>
-                      </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            {activeIncidents.map((incident) => {
+              const currentStepIdx = STATUS_FLOW.indexOf(incident.status);
+              const next = NEXT_ACTION[incident.status];
 
-                      <div className="assignment-status-label flex items-center gap-2">
-                        <span>
-                          Status: <strong style={{ color: 'var(--color-primary)' }}>{incident.status.toUpperCase()}</strong>
+              return (
+                <article key={incident._id} className={styles.reportItem}>
+                  <div className={styles.reportHeader}>
+                    <div>
+                      <h3 className={styles.reportTitle}>{incident.title}</h3>
+                      <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', display: 'block', marginTop: '2px' }}>
+                        {incident.location && `Location: ${incident.location} • `}
+                        Reported {new Date(incident.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <Pill variant={incident.priority === 'critical' ? 'danger' : 'neutral'}>
+                        {incident.priority}
+                      </Pill>
+                      <Pill variant="quiet">{incident.category}</Pill>
+                    </div>
+                  </div>
+
+                  {incident.description && (
+                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: 'var(--space-2) 0' }}>
+                      {incident.description}
+                    </p>
+                  )}
+
+                  {/* Flow tracker */}
+                  <div className={styles.stepTracker}>
+                    {STATUS_FLOW.map((s, idx) => {
+                      const isDone = currentStepIdx > idx;
+                      const isActive = currentStepIdx === idx;
+                      return (
+                        <span
+                          key={s}
+                          className={`${styles.stepPill}${isActive ? ` ${styles.stepPillActive}` : ''}${
+                            isDone ? ` ${styles.stepPillDone}` : ''
+                          }`}
+                        >
+                          {s.replace('-', ' ')}
                         </span>
-                        {incident.offlineQueued && (
-                          <span
-                            className="badge"
-                            style={{ background: '#fef3c7', color: '#92400e', fontSize: '0.75rem' }}
-                          >
-                            ⏳ Offline Queued
-                          </span>
-                        )}
-                      </div>
+                      );
+                    })}
+                  </div>
 
-                      <StatusProgress status={incident.status} />
+                  <div style={{ marginTop: 'var(--space-4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Link to={`/incidents/${incident._id}`} style={{ textDecoration: 'none' }}>
+                      <Button variant="ghost" size="sm">
+                        View Details
+                      </Button>
+                    </Link>
 
-                      <div className="assignment-actions">
-                        {NEXT_ACTION[incident.status] && (
-                          <button
-                            id={`update-status-${incident._id}`}
-                            className="btn btn-primary"
-                            onClick={() => handleStatusUpdate(incident)}
-                          >
-                            {NEXT_ACTION[incident.status].label}
-                          </button>
-                        )}
-                        <Link to={`/incidents/${incident._id}`} className="btn btn-ghost btn-sm">
-                          View Details →
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {resolvedIncidents.length > 0 && (
-              <>
-                <h2 className="section-header mt-8">Completed</h2>
-                <div className="assignments-list">
-                  {resolvedIncidents.map((incident) => (
-                    <div key={incident._id} className="assignment-card resolved">
-                      <div className="assignment-header">
-                        <div>
-                          <div className="assignment-title">{incident.title}</div>
-                          <div className="assignment-meta">
-                            <span>✅ {incident.status.toUpperCase()}</span>
-                            {incident.resolvedAt && <span>at {format(new Date(incident.resolvedAt), 'HH:mm')}</span>}
-                          </div>
-                        </div>
-                        <span className="badge badge-success">Done</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
+                    {next && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => updateStatus(incident, next.next)}
+                      >
+                        {next.label}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
-      </div>
+      </section>
 
-      <style>{`
-        .section-header {
-          font-family: var(--font-display);
-          font-size: 1rem;
-          font-weight: 700;
-          color: var(--color-text-secondary);
-          margin-bottom: var(--sp-4);
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-        .assignments-list { display: flex; flex-direction: column; gap: var(--sp-4); }
-        .assignment-card {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          padding: var(--sp-5) var(--sp-6);
-          transition: all var(--transition-fast);
-        }
-        .assignment-card.critical { border-left: 3px solid #ef4444; }
-        .assignment-card.high     { border-left: 3px solid #f59e0b; }
-        .assignment-card.resolved { opacity: 0.6; }
-        .assignment-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: var(--sp-4);
-          margin-bottom: var(--sp-4);
-        }
-        .assignment-title { font-weight: 700; font-size: 1rem; margin-bottom: var(--sp-2); }
-        .assignment-meta { display: flex; gap: var(--sp-3); font-size: 0.8rem; color: var(--color-text-muted); flex-wrap: wrap; }
-        .assignment-status-label { font-size: 0.825rem; color: var(--color-text-secondary); margin-bottom: var(--sp-3); }
-        .status-progress {
-          display: flex;
-          align-items: center;
-          margin-bottom: var(--sp-4);
-          gap: 0;
-        }
-        .status-step {
-          display: flex;
-          align-items: center;
-          flex: 1;
-        }
-        .status-step:last-child { flex: none; }
-        .status-step-dot {
-          width: 12px; height: 12px;
-          border-radius: 50%;
-          background: var(--color-surface-3);
-          border: 2px solid var(--color-border);
-          flex-shrink: 0;
-          transition: all var(--transition-fast);
-        }
-        .status-step.done .status-step-dot,
-        .status-step.current .status-step-dot {
-          background: var(--color-primary);
-          border-color: var(--color-primary);
-          box-shadow: 0 0 8px var(--color-primary-glow);
-        }
-        .status-step-line {
-          flex: 1;
-          height: 2px;
-          background: var(--color-border);
-          transition: background var(--transition-fast);
-        }
-        .status-step.done .status-step-line { background: var(--color-primary); }
-        .assignment-actions { display: flex; gap: var(--sp-3); align-items: center; margin-top: var(--sp-2); }
-      `}</style>
+      {/* Resolved Incidents */}
+      {resolvedIncidents.length > 0 && (
+        <section>
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)', color: 'var(--color-ink)' }}>
+            Completed Tasks ({resolvedIncidents.length})
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            {resolvedIncidents.map((incident) => (
+              <div
+                key={incident._id}
+                style={{
+                  background: 'var(--color-paper-2)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 'var(--space-3) var(--space-4)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: 'var(--text-xs)',
+                }}
+              >
+                <div>
+                  <strong style={{ color: 'var(--color-ink)' }}>{incident.title}</strong>
+                  {incident.location && <span style={{ color: 'var(--color-muted)', marginLeft: '8px' }}>({incident.location})</span>}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Pill variant="in">Resolved</Pill>
+                  <Link to={`/incidents/${incident._id}`} style={{ textDecoration: 'none' }}>
+                    <Button variant="ghost" size="sm" style={{ minHeight: '26px', padding: '2px 8px' }}>
+                      View
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
