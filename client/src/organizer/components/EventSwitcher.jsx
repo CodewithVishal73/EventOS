@@ -27,13 +27,13 @@ export default function EventSwitcher({ currentEventId = '' }) {
       setLoading(true);
       try {
         const res = await api.get('/organizer/events');
-        if (mounted && res.data.success && Array.isArray(res.data.data)) {
+        if (mounted && res.data?.success && Array.isArray(res.data.data)) {
           cachedEvents = res.data.data;
           lastFetchTime = Date.now();
           setEvents(res.data.data);
         }
       } catch {
-        // Silently fail if cannot load switcher
+        // Silently ignore
       } finally {
         if (mounted) setLoading(false);
       }
@@ -49,7 +49,19 @@ export default function EventSwitcher({ currentEventId = '' }) {
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-      <label htmlFor="event-switcher-select" className="sr-only" style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 }}>
+      <label
+        htmlFor="event-switcher-select"
+        style={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          padding: 0,
+          margin: '-1px',
+          overflow: 'hidden',
+          clip: 'rect(0,0,0,0)',
+          border: 0,
+        }}
+      >
         Switch Event
       </label>
       <select
@@ -67,18 +79,18 @@ export default function EventSwitcher({ currentEventId = '' }) {
           }
         }}
         style={{
-          padding: '4px 8px',
-          borderRadius: '6px',
-          border: '1px solid #cbd5e1',
-          background: '#ffffff',
-          color: '#0f172a',
-          fontSize: '0.8rem',
+          padding: '4px 10px',
+          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--color-border)',
+          background: 'var(--color-paper)',
+          color: 'var(--color-ink)',
+          fontSize: 'var(--text-xs)',
           fontWeight: 600,
           cursor: 'pointer',
           maxWidth: '220px',
         }}
       >
-        <option value="all">📂 All Events</option>
+        <option value="all">All Events</option>
         <optgroup label="Switch Workspace">
           {eventList.map((ev) => (
             <option key={ev._id} value={ev._id}>
@@ -86,7 +98,7 @@ export default function EventSwitcher({ currentEventId = '' }) {
             </option>
           ))}
         </optgroup>
-        <option value="new">➕ Create New Event...</option>
+        <option value="new">Create New Event...</option>
       </select>
     </div>
   );

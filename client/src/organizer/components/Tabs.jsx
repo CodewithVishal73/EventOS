@@ -27,8 +27,8 @@ export default function Tabs({
   return (
     <div
       style={{
-        borderBottom: '1px solid var(--color-border, #e2e8f0)',
-        marginBottom: '1.5rem',
+        borderBottom: '1px solid var(--color-border)',
+        marginBottom: 'var(--space-6)',
         overflowX: 'auto',
       }}
     >
@@ -38,7 +38,7 @@ export default function Tabs({
         aria-label={ariaLabel}
         style={{
           display: 'flex',
-          gap: '0.25rem',
+          gap: 'var(--space-1)',
           minWidth: 'max-content',
         }}
       >
@@ -60,34 +60,34 @@ export default function Tabs({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.75rem 1rem',
-                fontSize: '0.875rem',
+                gap: '6px',
+                padding: 'var(--space-2) var(--space-3)',
+                fontSize: 'var(--text-xs)',
                 fontWeight: isActive ? 600 : 500,
                 color: isDisabled
-                  ? 'var(--color-text-muted, #94a3b8)'
+                  ? 'var(--color-muted)'
                   : isActive
-                  ? 'var(--color-primary, #2563eb)'
-                  : 'var(--color-text-secondary, #475569)',
+                  ? 'var(--color-ink)'
+                  : 'var(--color-ink-2)',
                 background: 'transparent',
                 border: 'none',
-                borderBottom: `2px solid ${isActive ? 'var(--color-primary, #2563eb)' : 'transparent'}`,
+                borderBottom: `2px solid ${isActive ? 'var(--color-ink)' : 'transparent'}`,
                 cursor: isDisabled ? 'not-allowed' : 'pointer',
-                opacity: isDisabled ? 0.6 : 1,
-                transition: 'all 0.15s ease',
+                opacity: isDisabled ? 0.5 : 1,
                 whiteSpace: 'nowrap',
               }}
             >
-              {tab.icon && <span>{tab.icon}</span>}
+              {tab.icon && <span style={{ display: 'inline-flex', alignItems: 'center' }}>{tab.icon}</span>}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
                 <span
                   style={{
-                    fontSize: '0.75rem',
-                    background: isActive ? '#dbeafe' : '#f1f5f9',
-                    color: isActive ? '#1d4ed8' : '#64748b',
-                    padding: '1px 6px',
-                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontFamily: 'var(--font-mono)',
+                    background: isActive ? 'var(--color-ink)' : 'var(--color-paper-2)',
+                    color: isActive ? 'var(--color-paper)' : 'var(--color-muted)',
+                    padding: '1px 5px',
+                    borderRadius: 'var(--radius-sm)',
                     fontWeight: 600,
                   }}
                 >
@@ -97,11 +97,13 @@ export default function Tabs({
               {tab.badge && (
                 <span
                   style={{
-                    fontSize: '0.65rem',
-                    background: '#fef3c7',
-                    color: '#b45309',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
+                    fontSize: '9px',
+                    fontFamily: 'var(--font-mono)',
+                    background: 'var(--color-paper-2)',
+                    color: 'var(--color-ink)',
+                    border: '1px solid var(--color-border)',
+                    padding: '1px 4px',
+                    borderRadius: 'var(--radius-sm)',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                   }}
@@ -116,4 +118,3 @@ export default function Tabs({
     </div>
   );
 }
-

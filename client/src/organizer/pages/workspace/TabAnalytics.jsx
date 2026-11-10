@@ -39,7 +39,7 @@ function SvgBarChart({ data = [], xKey = 'label', yKey = 'value', height = 180, 
                 height={barHeight}
                 fill={color}
                 rx="4"
-                style={{ transition: 'all 0.3s ease' }}
+                style={{ transition: 'opacity 0.15s ease' }}
               >
                 <title>{`${d[xKey]}: ${val}`}</title>
               </rect>
@@ -212,12 +212,11 @@ export default function TabAnalytics({ event, permissions = [], userRole = '' })
       {showPostEventSummary && (
         <div
           style={{
-            background: 'linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%)',
-            border: '2px solid #86efac',
-            borderRadius: '12px',
-            padding: '1.5rem',
-            marginBottom: '1.75rem',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.04)',
+            background: 'var(--color-paper-2)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: 'var(--space-6)',
+            marginBottom: 'var(--space-6)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>

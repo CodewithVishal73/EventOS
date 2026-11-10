@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { AlertCircle, CheckCircle, Lock, User } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import LogoMark from '../../ui/LogoMark';
+import Button from '../../ui/Button';
+import Pill from '../../ui/Pill';
+import styles from '../AuthPage.module.css';
 
 export default function AcceptInvitePage() {
   const [searchParams] = useSearchParams();
@@ -50,54 +55,58 @@ export default function AcceptInvitePage() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: 460, padding: '4rem 1rem 5rem' }}>
-      <div className="card" style={{ padding: '2.5rem 2rem' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>🎯</div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 0.5rem' }}>Accept Organizer Invitation</h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', margin: 0 }}>
-            Complete your profile to access the EventOS Ops Command Center
-          </p>
+    <div className={styles.authContainer}>
+      <div className={styles.authCard}>
+        <div className={styles.brandRow}>
+          <LogoMark size={28} />
+          <span className={styles.brandName}>EventOS</span>
+          <Pill variant="quiet" style={{ marginLeft: '4px' }}>Invitation</Pill>
         </div>
 
+        <h1 className={styles.title}>Accept Organizer Invitation</h1>
+        <p className={styles.subtitle}>
+          Complete your profile to access the EventOS Ops Command Center
+        </p>
+
         {error && (
-          <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', color: '#b91c1c', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-            {error}
+          <div className={styles.errorBanner} role="alert">
+            <AlertCircle size={16} />
+            <span>{error}</span>
           </div>
         )}
 
         {!token ? (
-          <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-              No invitation token provided. Please open the link sent in your organizer invite email.
+          <div style={{ textAlign: 'center', padding: 'var(--space-6) 0' }}>
+            <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-4)' }}>
+              No invitation token provided. Please open the link sent to your email.
             </p>
-            <Link to="/organizer/login" className="btn btn-secondary">
-              Go to Organizer Login
+            <Link to="/organizer/login" style={{ textDecoration: 'none' }}>
+              <Button variant="secondary" size="sm">Go to Organizer Login</Button>
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="accept-name">Full Name</label>
+          <form onSubmit={handleSubmit} className={styles.form}>
+            <div className={styles.fieldGroup}>
+              <label className={styles.label} htmlFor="invite-name">Full Name</label>
               <input
-                id="accept-name"
+                id="invite-name"
                 name="name"
                 type="text"
-                className="form-control"
-                placeholder="Sarah Chen"
+                className={styles.input}
+                placeholder="Your full legal or professional name"
                 value={form.name}
                 onChange={handleChange}
                 required
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="accept-password">Set Password (min 8 characters)</label>
+            <div className={styles.fieldGroup}>
+              <label className={styles.label} htmlFor="invite-password">Create Password (min 8 characters)</label>
               <input
-                id="accept-password"
+                id="invite-password"
                 name="password"
                 type="password"
-                className="form-control"
+                className={styles.input}
                 placeholder="••••••••"
                 value={form.password}
                 onChange={handleChange}
@@ -106,18 +115,24 @@ export default function AcceptInvitePage() {
               />
             </div>
 
-            <button
+            <Button
               type="submit"
-              className="btn btn-primary btn-full btn-lg"
-              style={{ background: '#4f46e5', marginTop: '0.5rem' }}
+              variant="primary"
+              size="md"
               disabled={loading}
+              style={{ width: '100%', marginTop: 'var(--space-2)' }}
             >
-              {loading ? <><span className="spinner" /> Activating account...</> : 'Accept Invite & Join Ops'}
-            </button>
+              {loading ? 'Activating Account...' : 'Accept Invite & Join Team'}
+            </Button>
           </form>
         )}
+
+        <div className={styles.footerLinks}>
+          <Link to="/organizer/login" className={styles.link}>
+            Back to Organizer Login
+          </Link>
+        </div>
       </div>
     </div>
   );
 }
-

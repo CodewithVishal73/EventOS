@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import Button from '../../ui/Button';
 
 export default function ConfirmDialog({
   isOpen,
@@ -17,7 +18,6 @@ export default function ConfirmDialog({
   useEffect(() => {
     if (!isOpen) return;
 
-    // Focus confirm button when opened
     confirmBtnRef.current?.focus();
 
     const handleKeyDown = (e) => {
@@ -46,8 +46,7 @@ export default function ConfirmDialog({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '1rem',
-        background: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
+        background: 'rgba(18, 18, 18, 0.45)',
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) {
@@ -58,60 +57,64 @@ export default function ConfirmDialog({
       <div
         ref={dialogRef}
         style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          boxShadow: 'var(--shadow-xl, 0 20px 35px -5px rgba(15, 23, 42, 0.1))',
+          background: 'var(--color-paper)',
+          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--color-border)',
+          boxShadow: '0 8px 30px rgba(18, 18, 18, 0.12)',
           maxWidth: '460px',
           width: '100%',
-          padding: '1.5rem',
-          animation: 'fadeIn 0.15s ease-out',
+          padding: 'var(--space-6)',
         }}
       >
-        <h2
+        <h3
           id="confirm-dialog-title"
           style={{
-            fontSize: '1.15rem',
+            fontSize: 'var(--text-lg)',
             fontWeight: 700,
-            color: 'var(--color-text-primary, #0f172a)',
-            marginBottom: '0.75rem',
+            color: 'var(--color-ink)',
+            margin: '0 0 var(--space-2)',
           }}
         >
           {title}
-        </h2>
-        <p
-          id="confirm-dialog-desc"
-          style={{
-            fontSize: '0.9rem',
-            color: 'var(--color-text-secondary, #475569)',
-            lineHeight: 1.5,
-            marginBottom: '1.5rem',
-          }}
-        >
-          {message}
-        </p>
+        </h3>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button
+        {message && (
+          <p
+            id="confirm-dialog-desc"
+            style={{
+              fontSize: 'var(--text-sm)',
+              color: 'var(--color-ink-2)',
+              lineHeight: 1.5,
+              margin: '0 0 var(--space-6)',
+            }}
+          >
+            {message}
+          </p>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
+          <Button
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="ghost"
+            size="sm"
             onClick={onCancel}
             disabled={loading}
           >
             {cancelText}
-          </button>
-          <button
+          </Button>
+
+          <Button
             ref={confirmBtnRef}
             type="button"
-            className={`btn ${confirmVariant === 'danger' ? 'btn-danger' : 'btn-primary'} btn-sm`}
+            variant={confirmVariant === 'danger' ? 'danger' : 'primary'}
+            size="sm"
             onClick={onConfirm}
             disabled={loading}
           >
             {loading ? 'Processing...' : confirmText}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
   );
 }
-

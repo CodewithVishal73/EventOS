@@ -1,16 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { Users, Radio, CheckCircle, AlertCircle, MapPin, Clock, X, ChevronRight, Check } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocket } from '../context/SocketContext';
 import { addToSyncQueue } from '../lib/db';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
 
 const NEXT_ACTION_META = {
-  assigned: { label: '🤝 Accept Assignment', next: 'accepted', color: '#16a34a' },
-  accepted: { label: '🚗 On The Way', next: 'on-the-way', color: '#2563eb' },
-  'on-the-way': { label: '📍 Arrived at Location', next: 'arrived', color: '#7c3aed' },
-  arrived: { label: '✅ Complete & Resolve', next: 'resolved', color: '#059669' },
+  assigned: { label: 'Accept Assignment', next: 'accepted' },
+  accepted: { label: 'On The Way', next: 'on-the-way' },
+  'on-the-way': { label: 'Arrived at Location', next: 'arrived' },
+  arrived: { label: 'Complete & Resolve', next: 'resolved' },
 };
 
 export default function VolunteerPortalPage() {
@@ -38,7 +43,7 @@ export default function VolunteerPortalPage() {
   const loadAssignments = useCallback(async () => {
     try {
       const res = await api.get('/me/assignments');
-      let data = res.data.data || [];
+      let data = res.data?.data || [];
       if (paramEventId) {
         data = data.filter((i) => String(i.event?._id || i.event) === String(paramEventId));
       }
@@ -55,7 +60,7 @@ export default function VolunteerPortalPage() {
   useEffect(() => {
     if (paramEventId) {
       api.get(`/zones?eventId=${paramEventId}`)
-        .then((res) => setEventZones(res.data.data || []))
+        .then((res) => setEventZones(res.data?.data || []))
         .catch(() => {});
     }
   }, [paramEventId]);
@@ -72,14 +77,12 @@ export default function VolunteerPortalPage() {
       setAssignments((prev) => {
         const exists = prev.some((i) => i._id === updated._id);
         if (exists) {
-          // If reassigned away from this volunteer, remove it
           if (updated.assignedTo?._id && String(updated.assignedTo._id) !== String(user?._id)) {
             toast.info(`Incident "${updated.title}" was reassigned`);
             return prev.filter((i) => i._id !== updated._id);
           }
           return prev.map((i) => (i._id === updated._id ? updated : i));
         }
-        // If newly assigned to this user, add it
         if (updated.assignedTo?._id && String(updated.assignedTo._id) === String(user?._id)) {
           toast.success(`New Task Assigned: ${updated.title}`);
           return [updated, ...prev];
@@ -98,132 +101,102 @@ export default function VolunteerPortalPage() {
   }, [socket, user?._id, toast]);
 
   // Update Volunteer Availability
-  const handleAvailabilityChange = async (newAvail) => {
-    setAvailability(newAvail);
+  const handleAvailabilityChange = async (newStatus) => {
+    setAvailability(newStatus);
     try {
       await api.patch('/volunteers/me/availability', {
-        availability: newAvail,
-        zoneId: currentZoneId || undefined,
-        eventId: paramEventId || assignments[0]?.event?._id || assignments[0]?.event,
+        availability: newStatus,
+        zoneId: currentZoneId || null,
+        eventId: paramEventId || null,
       });
-      toast.success(`Status updated to ${newAvail.toUpperCase()}`);
-    } catch (err) {
-      console.warn('Availability update fallback:', err);
-      toast.info(`Availability set locally: ${newAvail.toUpperCase()}`);
+      toast.success(`Availability updated to ${newStatus}`);
+    } catch {
+      toast.info(`Status cached as ${newStatus} (offline)`);
     }
   };
 
-  // Progression Action
-  const handleProgress = async (incident) => {
-    const action = NEXT_ACTION_META[incident.status];
-    if (!action) return;
+  // One-touch Status Progression Handler
+  const handleAdvanceStatus = async (incident) => {
+    const meta = NEXT_ACTION_META[incident.status];
+    if (!meta) return;
 
-    if (action.next === 'resolved') {
+    if (meta.next === 'resolved') {
       setResolvingIncident(incident);
-      setResolutionNote('');
       return;
     }
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      const opId = `inc_stat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    try {
+      setAssignments((prev) =>
+        prev.map((i) => (i._id === incident._id ? { ...i, status: meta.next } : i))
+      );
+
+      await api.patch(`/incidents/${incident._id}/status`, { status: meta.next });
+      toast.success(`Incident updated: ${meta.next}`);
+    } catch {
       await addToSyncQueue({
-        operationId: opId,
-        entityType: 'incident',
-        action: 'status',
-        entityId: incident._id,
-        eventId: incident.event?._id || incident.event,
-        payload: { status: action.next },
-        clientTimestamp: new Date().toISOString(),
-        label: `Incident ${action.next.toUpperCase()}: ${incident.title}`,
+        url: `/incidents/${incident._id}/status`,
+        method: 'PATCH',
+        payload: { status: meta.next },
+      });
+      toast.info('Network unavailable: Action queued for synchronization');
+    }
+  };
+
+  // Submit Resolution Modal
+  const handleConfirmResolve = async () => {
+    if (!resolvingIncident) return;
+    setIsSubmitting(true);
+    try {
+      await api.patch(`/incidents/${resolvingIncident._id}/status`, {
+        status: 'resolved',
+        resolutionNote,
       });
       setAssignments((prev) =>
-        prev.map((i) => (i._id === incident._id ? { ...i, status: action.next, offlineQueued: true } : i))
+        prev.map((i) =>
+          i._id === resolvingIncident._id
+            ? { ...i, status: 'resolved', resolutionNote }
+            : i
+        )
       );
-      toast.info('Queued Offline 📦', 'Update will sync once connected');
-      return;
-    }
-
-    try {
-      const res = await api.patch(`/incidents/${incident._id}/status`, {
-        status: action.next,
-      });
-      setAssignments((prev) => prev.map((i) => (i._id === incident._id ? res.data.data : i)));
-      toast.success(`Status updated: ${action.next.toUpperCase()}`);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Update failed');
-    }
-  };
-
-  // Submit Resolution
-  const handleResolveSubmit = async (e) => {
-    e.preventDefault();
-    if (!resolutionNote.trim()) {
-      toast.error('A resolution note is required to resolve this incident');
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        const opId = `inc_stat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await addToSyncQueue({
-          operationId: opId,
-          entityType: 'incident',
-          action: 'status',
-          entityId: resolvingIncident._id,
-          eventId: resolvingIncident.event?._id || resolvingIncident.event,
-          payload: { status: 'resolved', note: resolutionNote },
-          clientTimestamp: new Date().toISOString(),
-          label: `Resolved: ${resolvingIncident.title}`,
-        });
-        setAssignments((prev) =>
-          prev.map((i) =>
-            i._id === resolvingIncident._id
-              ? { ...i, status: 'resolved', resolutionNote, offlineQueued: true }
-              : i
-          )
-        );
-        toast.info('Queued Offline 📦', 'Resolution will sync when online');
-        setResolvingIncident(null);
-        return;
-      }
-
-      const res = await api.patch(`/incidents/${resolvingIncident._id}/status`, {
-        status: 'resolved',
-        note: resolutionNote,
-      });
-      setAssignments((prev) => prev.map((i) => (i._id === resolvingIncident._id ? res.data.data : i)));
-      toast.success('Incident resolved! Great work.');
+      toast.success('Incident resolved successfully');
       setResolvingIncident(null);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to resolve incident');
+      setResolutionNote('');
+    } catch {
+      await addToSyncQueue({
+        url: `/incidents/${resolvingIncident._id}/status`,
+        method: 'PATCH',
+        payload: { status: 'resolved', resolutionNote },
+      });
+      setAssignments((prev) =>
+        prev.map((i) =>
+          i._id === resolvingIncident._id
+            ? { ...i, status: 'resolved', resolutionNote }
+            : i
+        )
+      );
+      toast.info('Resolution recorded locally and queued');
+      setResolvingIncident(null);
+      setResolutionNote('');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Decline Assignment
-  const handleDeclineSubmit = async (e) => {
-    e.preventDefault();
-    if (!declineReason.trim()) {
-      toast.error('Please enter a reason for declining');
-      return;
-    }
-
-    setIsSubmitting(true);
+  // Submit Decline
+  const handleConfirmDecline = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!decliningIncident) return;
     try {
-      // Reassignment request: resets assignment on server
       await api.patch(`/incidents/${decliningIncident._id}/assign`, {
         volunteerId: null,
-        reason: `Volunteer declined: ${declineReason}`,
+        reason: `Volunteer declined: ${declineReason || 'Volunteer declined assignment'}`,
       });
       setAssignments((prev) => prev.filter((i) => i._id !== decliningIncident._id));
-      toast.info('Assignment declined. Dispatchers notified.');
+      toast.info('Assignment declined. Ops dispatcher has been notified.');
       setDecliningIncident(null);
+      setDeclineReason('');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not decline assignment');
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -231,74 +204,66 @@ export default function VolunteerPortalPage() {
   const completedTasks = assignments.filter((a) => ['resolved', 'cancelled'].includes(a.status));
 
   return (
-    <div style={{ maxWidth: '680px', margin: '0 auto', padding: '1rem 1rem 5rem' }}>
+    <div style={{ maxWidth: '720px', margin: '0 auto', padding: 'var(--space-6) var(--space-4) 5rem' }}>
       {/* Header */}
-      <div style={{ marginBottom: '1.25rem' }}>
+      <header style={{ marginBottom: 'var(--space-6)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
           <div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              🤝 Volunteer Field Ops
-            </h1>
-            <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              {user?.name} • One-touch incident dispatch & response
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Users size={20} style={{ color: 'var(--color-ink)' }} />
+              <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
+                Volunteer Field Ops
+              </h1>
+            </div>
+            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '2px' }}>
+              {user?.name} • One-touch incident dispatch and response
             </div>
           </div>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: connected ? '#16a34a' : '#d97706' }}>
-            {connected ? '🟢 Ops Live' : '🟠 Offline / Queued'}
-          </div>
+          <Pill variant={connected ? 'in' : 'neutral'}>
+            <Radio size={12} style={{ marginRight: '4px' }} />
+            {connected ? 'Ops Live' : 'Offline / Queued'}
+          </Pill>
         </div>
-      </div>
+      </header>
 
-      {/* Live Availability Bar (Big touch pills) */}
-      <div
+      {/* Live Availability Bar */}
+      <section
         style={{
-          background: '#ffffff',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          padding: '1rem',
-          marginBottom: '1.5rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+          background: 'var(--color-paper)',
+          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--color-border)',
+          padding: 'var(--space-4)',
+          marginBottom: 'var(--space-6)',
         }}
       >
-        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', marginBottom: '8px', textTransform: 'uppercase' }}>
+        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginBottom: 'var(--space-2)', textTransform: 'uppercase' }}>
           My Availability Status
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-2)' }}>
           {[
-            { id: 'available', label: '🟢 Available', bg: '#ecfdf5', color: '#047857', activeBg: '#10b981', activeColor: '#ffffff' },
-            { id: 'busy', label: '🟠 Busy', bg: '#fff7ed', color: '#c2410c', activeBg: '#f97316', activeColor: '#ffffff' },
-            { id: 'offline', label: '⚪ Offline', bg: '#f1f5f9', color: '#475569', activeBg: '#64748b', activeColor: '#ffffff' },
+            { id: 'available', label: 'Available' },
+            { id: 'busy', label: 'Busy' },
+            { id: 'offline', label: 'Offline' },
           ].map((mode) => {
             const isCurrent = availability === mode.id;
             return (
-              <button
+              <Button
                 key={mode.id}
                 type="button"
+                variant={isCurrent ? 'primary' : 'secondary'}
+                size="md"
                 onClick={() => handleAvailabilityChange(mode.id)}
-                style={{
-                  minHeight: '48px',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
-                  border: isCurrent ? 'none' : '1px solid #cbd5e1',
-                  background: isCurrent ? mode.activeBg : mode.bg,
-                  color: isCurrent ? mode.activeColor : mode.color,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                style={{ width: '100%', minHeight: '44px' }}
               >
                 {mode.label}
-              </button>
+              </Button>
             );
           })}
         </div>
 
         {eventZones.length > 0 && (
-          <div style={{ marginTop: '12px' }}>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)' }}>
               Current Assigned Zone:
             </label>
             <select
@@ -311,8 +276,16 @@ export default function VolunteerPortalPage() {
                   eventId: paramEventId,
                 }).catch(() => {});
               }}
-              className="form-input"
-              style={{ marginTop: '4px', fontSize: '0.85rem' }}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                marginTop: '4px',
+                background: 'var(--color-paper-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 'var(--text-sm)',
+                color: 'var(--color-ink)',
+              }}
             >
               <option value="">Floating (No specific zone)</option>
               {eventZones.map((z) => (
@@ -323,288 +296,257 @@ export default function VolunteerPortalPage() {
             </select>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Active Tasks Feed */}
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1e293b', marginBottom: '12px' }}>
+      <section style={{ marginBottom: 'var(--space-8)' }}>
+        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: 'var(--space-3)' }}>
           Active Assignments ({activeTasks.length})
         </h2>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <div className="spinner spinner-md" />
+          <div>
+            <Skeleton height="100px" style={{ marginBottom: '12px' }} />
+            <Skeleton height="100px" />
           </div>
         ) : activeTasks.length === 0 ? (
-          <div
-            style={{
-              background: '#f8fafc',
-              border: '2px dashed #cbd5e1',
-              borderRadius: '12px',
-              padding: '2.5rem 1rem',
-              textAlign: 'center',
-            }}
-          >
-            <span style={{ fontSize: '2.5rem' }}>🎯</span>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '8px 0 4px', color: '#334155' }}>
-              No Active Tasks
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
-              Dispatchers will route incidents to you based on your zone and availability.
-            </p>
-          </div>
+          <EmptyState
+            title="All Queues Clear"
+            description="No active tasks assigned to you right now. Stay tuned for dispatch updates."
+          />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             {activeTasks.map((inc) => {
-              const actionMeta = NEXT_ACTION_META[inc.status];
-              const isCrit = inc.priority === 'critical';
-
+              const meta = NEXT_ACTION_META[inc.status];
               return (
-                <div
+                <article
                   key={inc._id}
                   style={{
-                    background: '#ffffff',
-                    border: isCrit ? '2px solid #ef4444' : '1px solid #e2e8f0',
-                    borderRadius: '12px',
-                    padding: '1.25rem',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+                    background: 'var(--color-paper)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: 'var(--space-4)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 800,
-                        textTransform: 'uppercase',
-                        padding: '3px 8px',
-                        borderRadius: '4px',
-                        background: isCrit ? '#fee2e2' : '#eff6ff',
-                        color: isCrit ? '#dc2626' : '#2563eb',
-                      }}
-                    >
-                      {inc.priority} • {inc.type}
-                    </span>
-
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: '#64748b',
-                      }}
-                    >
-                      {inc.status}
-                    </span>
-                  </div>
-
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0 0 6px', color: '#0f172a' }}>
-                    {inc.title}
-                  </h3>
-
-                  <div style={{ fontSize: '0.9rem', color: '#334155', marginBottom: '10px' }}>
-                    📍 <strong>{inc.location || 'Venue'}</strong>
-                    {inc.zone?.name && <span> ({inc.zone.name})</span>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-2)' }}>
+                    <div>
+                      <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
+                        {inc.title}
+                      </h3>
+                      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
+                        {inc.location && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <MapPin size={12} /> {inc.location}
+                          </span>
+                        )}
+                        {inc.type && <span>• {inc.type}</span>}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <Pill variant={inc.priority === 'critical' ? 'danger' : 'neutral'}>
+                        {inc.priority}
+                      </Pill>
+                      <Pill variant={inc.status === 'accepted' ? 'on' : 'quiet'}>
+                        {inc.status}
+                      </Pill>
+                    </div>
                   </div>
 
                   {inc.description && (
-                    <p style={{ fontSize: '0.85rem', color: '#64748b', background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', margin: '0 0 12px' }}>
+                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: 'var(--space-2) 0' }}>
                       {inc.description}
                     </p>
                   )}
 
-                  {/* Big Touch Action Buttons (min 48px height for thumbs) */}
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {actionMeta && (
-                      <button
+                  <div style={{ display: 'flex', gap: '8px', marginTop: 'var(--space-3)' }}>
+                    {meta && (
+                      <Button
                         type="button"
-                        onClick={() => handleProgress(inc)}
-                        style={{
-                          flex: 1,
-                          minHeight: '48px',
-                          background: actionMeta.color,
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontWeight: 700,
-                          fontSize: '0.95rem',
-                          cursor: 'pointer',
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                        }}
+                        variant="primary"
+                        size="md"
+                        onClick={() => handleAdvanceStatus(inc)}
+                        style={{ flex: 1 }}
                       >
-                        {actionMeta.label}
-                      </button>
+                        {meta.label}
+                      </Button>
                     )}
-
                     {inc.status === 'assigned' && (
-                      <button
+                      <Button
                         type="button"
-                        onClick={() => {
-                          setDecliningIncident(inc);
-                          setDeclineReason('');
-                        }}
-                        style={{
-                          minHeight: '48px',
-                          padding: '0 16px',
-                          background: '#fef2f2',
-                          color: '#dc2626',
-                          border: '1px solid #fecaca',
-                          borderRadius: '8px',
-                          fontWeight: 700,
-                          fontSize: '0.85rem',
-                          cursor: 'pointer',
-                        }}
+                        variant="ghost"
+                        size="md"
+                        onClick={() => setDecliningIncident(inc)}
                       >
                         Decline
-                      </button>
+                      </Button>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Completed Tasks Accordion */}
+      {/* Completed Tasks Feed */}
       {completedTasks.length > 0 && (
-        <div>
-          <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '8px' }}>
+        <section>
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: 'var(--space-3)' }}>
             Completed Tasks ({completedTasks.length})
           </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
             {completedTasks.map((inc) => (
               <div
                 key={inc._id}
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '10px 14px',
+                  background: 'var(--color-paper-2)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 'var(--space-3)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  opacity: 0.8,
+                  fontSize: 'var(--text-xs)',
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#1e293b' }}>
-                    {inc.title}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                    {inc.location || 'Venue'}
-                  </div>
+                  <strong style={{ color: 'var(--color-ink)' }}>{inc.title}</strong>
+                  {inc.location && <span style={{ color: 'var(--color-muted)', marginLeft: '6px' }}>({inc.location})</span>}
                 </div>
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    color: inc.status === 'resolved' ? '#059669' : '#64748b',
-                  }}
-                >
-                  {inc.status}
-                </span>
+                <Pill variant="in">Resolved</Pill>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Resolve Incident Modal (requires resolution note) */}
+      {/* Resolve Modal */}
       {resolvingIncident && (
-        <div className="modal-backdrop" style={{ zIndex: 1200 }}>
-          <div className="modal-content" style={{ maxWidth: '440px' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 8px', color: '#059669' }}>
-              ✅ Resolve Incident
+        <div
+          role="dialog"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(18, 18, 18, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              background: 'var(--color-paper)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: 'var(--space-6)',
+              maxWidth: '480px',
+              width: '100%',
+            }}
+          >
+            <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-2)' }}>
+              Complete & Resolve Incident
             </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
-              Please provide a resolution note summarizing what action was taken to address: <strong>{resolvingIncident.title}</strong>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', marginBottom: 'var(--space-4)' }}>
+              {resolvingIncident.title} • {resolvingIncident.location}
             </p>
-            <form onSubmit={handleResolveSubmit}>
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label className="form-label">
-                  Resolution Note <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <textarea
-                  className="form-input"
-                  rows={3}
-                  placeholder="e.g. First aid administered, attendee resting in med tent"
-                  value={resolutionNote}
-                  onChange={(e) => setResolutionNote(e.target.value)}
-                  required
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setResolvingIncident(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={isSubmitting || !resolutionNote.trim()}
-                  style={{ background: '#059669', borderColor: '#059669' }}
-                >
-                  {isSubmitting ? 'Saving...' : 'Mark Resolved'}
-                </button>
-              </div>
-            </form>
+
+            <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '4px' }}>
+              Resolution Summary
+            </label>
+            <textarea
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                background: 'var(--color-paper-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 'var(--text-sm)',
+                minHeight: '80px',
+                color: 'var(--color-ink)',
+                marginBottom: 'var(--space-4)',
+              }}
+              placeholder="Detail actions taken, team members involved, or facilities repaired..."
+              value={resolutionNote}
+              onChange={(e) => setResolutionNote(e.target.value)}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setResolvingIncident(null)}>
+                Cancel
+              </Button>
+              <Button type="button" variant="primary" size="sm" disabled={isSubmitting} onClick={handleConfirmResolve}>
+                {isSubmitting ? 'Resolving...' : 'Confirm Resolution'}
+              </Button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Decline Assignment Modal */}
+      {/* Decline Modal */}
       {decliningIncident && (
-        <div className="modal-backdrop" style={{ zIndex: 1200 }}>
-          <div className="modal-content" style={{ maxWidth: '440px' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0 0 8px', color: '#dc2626' }}>
+        <div
+          role="dialog"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(18, 18, 18, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              background: 'var(--color-paper)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: 'var(--space-6)',
+              maxWidth: '480px',
+              width: '100%',
+            }}
+          >
+            <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-2)' }}>
               Decline Assignment
             </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
-              Please let dispatchers know why you cannot take this task so it can be routed to another volunteer:
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', marginBottom: 'var(--space-4)' }}>
+              This task will be returned to the incident dispatcher for re-assignment.
             </p>
-            <form onSubmit={handleDeclineSubmit}>
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label className="form-label">
-                  Reason <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Assisting another visitor / out of range"
-                  value={declineReason}
-                  onChange={(e) => setDeclineReason(e.target.value)}
-                  required
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setDecliningIncident(null)}
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-danger btn-sm"
-                  disabled={isSubmitting || !declineReason.trim()}
-                >
-                  {isSubmitting ? 'Declining...' : 'Confirm Decline'}
-                </button>
-              </div>
-            </form>
+
+            <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '4px' }}>
+              Reason (Optional)
+            </label>
+            <input
+              type="text"
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                background: 'var(--color-paper-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 'var(--text-sm)',
+                color: 'var(--color-ink)',
+                marginBottom: 'var(--space-4)',
+              }}
+              placeholder="e.g. Currently occupied at North Gate, off shift..."
+              value={declineReason}
+              onChange={(e) => setDeclineReason(e.target.value)}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDecliningIncident(null)}>
+                Back
+              </Button>
+              <Button type="button" variant="danger" size="sm" onClick={handleConfirmDecline}>
+                Confirm Decline
+              </Button>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
-
