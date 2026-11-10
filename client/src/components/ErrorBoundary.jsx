@@ -1,4 +1,7 @@
 import React from 'react';
+import { AlertTriangle } from 'lucide-react';
+import Button from '../ui/Button';
+import styles from './ErrorBoundary.module.css';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -28,71 +31,33 @@ export default class ErrorBoundary extends React.Component {
       const errorMsg = this.state.error?.message || String(this.state.error);
       const stackTrace = this.state.error?.stack || '';
       return (
-        <div
-          style={{
-            minHeight: '60vh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '2rem 1rem',
-            textAlign: 'center',
-          }}
-        >
-          <div
-            style={{
-              maxWidth: '680px',
-              width: '100%',
-              background: '#ffffff',
-              borderRadius: '16px',
-              border: '1px solid #e2e8f0',
-              padding: '2rem',
-              boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.08)',
-            }}
-          >
-            <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>⚠️</div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
-              Something went wrong
+        <div className={styles.container}>
+          <div className={styles.card} role="alert">
+            <div className={styles.icon}>
+              <AlertTriangle size={22} strokeWidth={2} />
+            </div>
+            <h2 className={styles.title}>
+              An unexpected error occurred
             </h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-              A client-side navigation or rendering issue occurred. Reloading the page or heading back to the dashboard will restore your session.
+            <p className={styles.description}>
+              A client-side navigation or rendering issue interrupted this view. Reloading or navigating back to the dashboard will restore your session.
             </p>
             {errorMsg && (
-              <pre
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '0.75rem',
-                  fontSize: '0.75rem',
-                  color: '#dc2626',
-                  textAlign: 'left',
-                  overflowX: 'auto',
-                  marginBottom: '1rem',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {errorMsg}
-                {stackTrace ? `\n\nStack:\n${stackTrace}` : ''}
-              </pre>
+              <details className={styles.details}>
+                <summary className={styles.summary}>Error details</summary>
+                <pre className={styles.trace}>
+                  {errorMsg}
+                  {stackTrace && `\n\n${stackTrace}`}
+                </pre>
+              </details>
             )}
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  const hasOrgToken = Boolean(localStorage.getItem('eventos_organizer_token'));
-                  window.location.href = hasOrgToken ? '/organizer/dashboard' : '/';
-                }}
-              >
-                {localStorage.getItem('eventos_organizer_token') ? 'Go to Dashboard' : 'Return Home'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
+            <div className={styles.actions}>
+              <Button
+                variant="primary"
                 onClick={this.handleReset}
               >
-                Reload Page
-              </button>
+                Reload view
+              </Button>
             </div>
           </div>
         </div>
@@ -102,4 +67,3 @@ export default class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
-

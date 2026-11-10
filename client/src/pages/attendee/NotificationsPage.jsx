@@ -1,21 +1,37 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  Bell,
+  Clock,
+  MapPin,
+  AlertTriangle,
+  Calendar,
+  Ticket,
+  ClipboardList,
+  Settings,
+  XCircle,
+  Shield
+} from 'lucide-react';
 import api from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import { isPushSupported, subscribeUserToPush } from '../../lib/push';
+import Button from '../../ui/Button';
+import Pill from '../../ui/Pill';
+import EmptyState from '../../ui/EmptyState';
+import styles from './NotificationsPage.module.css';
 
 const KIND_ICONS = {
-  announcement: '📢',
-  'schedule-change': '🕒',
-  'venue-change': '📍',
-  cancellation: '❌',
-  reminder: '⏰',
-  urgent: '🚨',
-  'incident-update': '🛡️',
-  assignment: '📋',
-  registration: '🎟️',
-  system: '⚙️',
+  announcement: Bell,
+  'schedule-change': Clock,
+  'venue-change': MapPin,
+  cancellation: XCircle,
+  reminder: Calendar,
+  urgent: AlertTriangle,
+  'incident-update': Shield,
+  assignment: ClipboardList,
+  registration: Ticket,
+  system: Settings,
 };
 
 export default function NotificationsPage() {
@@ -32,7 +48,6 @@ export default function NotificationsPage() {
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
 
-  // Check if push is already enabled
   useEffect(() => {
     if (isPushSupported() && typeof Notification !== 'undefined') {
       setPushSubscribed(Notification.permission === 'granted');
@@ -69,18 +84,16 @@ export default function NotificationsPage() {
     fetchNotifications(null, false);
   }, [fetchNotifications]);
 
-  // Real-time notification receiver via Socket.IO room user:{id}
   useEffect(() => {
     if (!socket) return;
 
     const handleNew = (newItem) => {
       setNotifications((prev) => {
-        // Avoid duplicate by dedupeKey or _id
         if (prev.some((n) => n._id === newItem._id)) return prev;
         return [newItem, ...prev];
       });
       if (newItem.priority === 'urgent') {
-        toast.warning(`🚨 URGENT: ${newItem.title}`, newItem.body);
+        toast.warning(`Emergency notice: ${newItem.title}`, newItem.body);
       } else {
         toast.info(newItem.title, newItem.body);
       }
@@ -123,7 +136,7 @@ export default function NotificationsPage() {
       const res = await subscribeUserToPush(api);
       if (res.ok) {
         setPushSubscribed(true);
-        toast.success('Push Notifications Enabled!');
+        toast.success('Push Notifications Enabled');
       } else {
         toast.error(res.error || 'Failed to enable push');
       }
@@ -149,7 +162,6 @@ export default function NotificationsPage() {
     }
   };
 
-  // Distinct list of events in notifications for the filter dropdown
   const uniqueEvents = Array.from(
     new Map(
       notifications
@@ -159,119 +171,72 @@ export default function NotificationsPage() {
   );
 
   return (
-    <div style={{ maxWidth: '860px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-        }}
-      >
+    <div className={styles.container}>
+      <header className={styles.header}>
         <div>
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a' }}>
-            Notifications Inbox
-          </h1>
-          <p style={{ fontSize: '0.88rem', color: '#64748b', marginTop: '2px' }}>
+          <h1 className={styles.title}>Notifications Inbox</h1>
+          <p className={styles.subtitle}>
             Real-time schedule changes, venue moves, reminders, and campus announcements.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className={styles.headerActions}>
           {!pushSubscribed && isPushSupported() && (
-            <button
+            <Button
               type="button"
-              className="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
               onClick={handleEnablePush}
-              disabled={enablingPush}
-              style={{ fontSize: '0.8rem', padding: '6px 12px' }}
+              loading={enablingPush}
             >
-              {enablingPush ? 'Enabling...' : '🔔 Enable Web Push'}
-            </button>
+              Enable Web Push
+            </Button>
           )}
 
-          <Link
-            to="/notifications/preferences"
-            className="btn btn-secondary btn-sm"
-            style={{ fontSize: '0.8rem', padding: '6px 12px' }}
-          >
-            ⚙️ Preferences
+          <Link to="/notifications/preferences">
+            <Button variant="secondary" size="sm">
+              Preferences
+            </Button>
           </Link>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             onClick={handleMarkAllRead}
             disabled={loading || notifications.every((n) => n.readAt)}
-            style={{ fontSize: '0.8rem', padding: '6px 12px' }}
           >
             ✓ Mark All Read
-          </button>
+          </Button>
         </div>
-      </div>
+      </header>
 
       {/* Filter Toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '10px',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          marginBottom: '1.25rem',
-          padding: '0.75rem 1rem',
-          background: '#ffffff',
-          borderRadius: '10px',
-          border: '1px solid #e2e8f0',
-        }}
-      >
-        <button
+      <div className={styles.filterRow}>
+        <Button
           type="button"
+          variant={!unreadOnly ? 'primary' : 'secondary'}
+          size="sm"
           onClick={() => setUnreadOnly(false)}
-          style={{
-            padding: '5px 12px',
-            borderRadius: '6px',
-            border: 'none',
-            fontSize: '0.82rem',
-            fontWeight: !unreadOnly ? 700 : 500,
-            background: !unreadOnly ? '#2563eb' : '#f1f5f9',
-            color: !unreadOnly ? '#ffffff' : '#475569',
-            cursor: 'pointer',
-          }}
         >
           All
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant={unreadOnly ? 'primary' : 'secondary'}
+          size="sm"
           onClick={() => setUnreadOnly(true)}
-          style={{
-            padding: '5px 12px',
-            borderRadius: '6px',
-            border: 'none',
-            fontSize: '0.82rem',
-            fontWeight: unreadOnly ? 700 : 500,
-            background: unreadOnly ? '#2563eb' : '#f1f5f9',
-            color: unreadOnly ? '#ffffff' : '#475569',
-            cursor: 'pointer',
-          }}
         >
           Unread Only
-        </button>
+        </Button>
 
         {uniqueEvents.length > 1 && (
           <select
             value={selectedEventId}
             onChange={(e) => setSelectedEventId(e.target.value)}
-            style={{
-              padding: '5px 10px',
-              fontSize: '0.82rem',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              marginLeft: 'auto',
-            }}
+            className={styles.filterSelect}
+            aria-label="Filter by Event"
           >
             <option value="">All Events</option>
             {uniqueEvents.map((ev) => (
@@ -283,168 +248,68 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      {/* Notification Items List */}
+      {/* Notifications List */}
       {loading && notifications.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '3rem' }}>
-          <div className="spinner spinner-lg" />
+        <div style={{ textAlign: 'center', padding: 'var(--space-12)' }}>
+          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>Loading notifications...</span>
         </div>
       ) : notifications.length === 0 ? (
-        <div
-          style={{
-            textAlign: 'center',
-            padding: '3.5rem 1.5rem',
-            background: '#ffffff',
-            borderRadius: '12px',
-            border: '1px dashed #cbd5e1',
-          }}
-        >
-          <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📭</div>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
-            {unreadOnly ? 'No unread notifications' : 'Inbox is completely clean'}
-          </h3>
-          <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '4px' }}>
-            When organizers publish announcements, delay schedules, or change rooms, updates will appear here.
-          </p>
+        <div className={styles.emptyArea}>
+          <EmptyState
+            title={unreadOnly ? 'No unread notifications' : 'Inbox is clean'}
+            description="When organizers publish announcements, change schedules, or relocate rooms, updates will appear here."
+          />
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className={styles.list}>
           {notifications.map((item) => {
             const isUnread = !item.readAt;
             const isUrgent = item.priority === 'urgent';
-            const icon = KIND_ICONS[item.kind] || '🔔';
+            const IconComponent = KIND_ICONS[item.kind] || Bell;
             const hasChange = item.body?.includes('->') || item.body?.toLowerCase().includes('moved');
 
             return (
-              <div
+              <article
                 key={item._id}
-                style={{
-                  background: isUrgent ? '#fff1f2' : isUnread ? '#ffffff' : '#f8fafc',
-                  border: isUrgent
-                    ? '1.5px solid #fda4af'
-                    : isUnread
-                    ? '1px solid #cbd5e1'
-                    : '1px solid #e2e8f0',
-                  borderRadius: '12px',
-                  padding: '1.15rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '14px',
-                  boxShadow: isUnread ? '0 2px 6px rgba(15, 23, 42, 0.05)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
+                className={`${styles.item}${isUnread ? ` ${styles.itemUnread}` : ''}${
+                  isUrgent ? ` ${styles.itemUrgent}` : ''
+                }`}
               >
-                <div
-                  style={{
-                    fontSize: '1.5rem',
-                    lineHeight: 1,
-                    background: isUrgent ? '#fecdd3' : '#f1f5f9',
-                    padding: '8px',
-                    borderRadius: '10px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {icon}
+                <div className={`${styles.kindIcon}${isUrgent ? ` ${styles.kindIconUrgent}` : ''}`}>
+                  <IconComponent size={18} strokeWidth={2} />
                 </div>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '6px',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span
-                        style={{
-                          fontSize: '0.92rem',
-                          fontWeight: isUnread ? 800 : 700,
-                          color: isUrgent ? '#9f1239' : '#0f172a',
-                        }}
-                      >
-                        {item.title}
-                      </span>
-
-                      {isUrgent && (
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 800,
-                            background: '#e11d48',
-                            color: '#ffffff',
-                            padding: '1px 6px',
-                            borderRadius: '4px',
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          Urgent
-                        </span>
-                      )}
-
-                      {hasChange && (
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            background: '#fef3c7',
-                            color: '#92400e',
-                            padding: '1px 6px',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          Changed
-                        </span>
-                      )}
+                <div className={styles.content}>
+                  <div className={styles.topRow}>
+                    <div className={styles.titleArea}>
+                      <span className={styles.itemTitle}>{item.title}</span>
+                      {isUrgent && <Pill variant="danger">Urgent</Pill>}
+                      {hasChange && <Pill variant="neutral">Changed</Pill>}
                     </div>
 
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <span className={styles.time}>
                       {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })},{' '}
                       {new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     </span>
                   </div>
 
-                  <p
-                    style={{
-                      fontSize: '0.86rem',
-                      color: isUrgent ? '#881337' : '#475569',
-                      lineHeight: 1.5,
-                      marginBottom: '8px',
-                    }}
-                  >
-                    {item.body}
-                  </p>
+                  <p className={styles.itemBody}>{item.body}</p>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '8px',
-                      marginTop: '6px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div className={styles.bottomRow}>
+                    <div className={styles.bottomMeta}>
                       {item.event?.name && (
-                        <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
-                          📍 {item.event.name}
-                        </span>
+                        <span className={styles.eventName}>{item.event.name}</span>
                       )}
 
                       {item.link?.type && (
-                        <button
+                        <Button
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => navigateToLink(item.link)}
-                          style={{ fontSize: '0.75rem', padding: '2px 8px' }}
                         >
                           View Details →
-                        </button>
+                        </Button>
                       )}
                     </div>
 
@@ -452,35 +317,28 @@ export default function NotificationsPage() {
                       <button
                         type="button"
                         onClick={() => handleMarkAsRead(item._id)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#2563eb',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
+                        className={styles.markReadBtn}
                       >
                         Mark as read
                       </button>
                     )}
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
 
           {hasMore && (
-            <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-              <button
+            <div style={{ textAlign: 'center', marginTop: 'var(--space-6)' }}>
+              <Button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => fetchNotifications(nextCursor, true)}
-                disabled={loading}
+                loading={loading}
               >
-                {loading ? 'Loading...' : 'Load Older Notifications'}
-              </button>
+                Load Older Notifications
+              </Button>
             </div>
           )}
         </div>
@@ -488,4 +346,3 @@ export default function NotificationsPage() {
     </div>
   );
 }
-

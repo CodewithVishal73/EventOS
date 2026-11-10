@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { ShieldAlert, Bell, ArrowLeft } from 'lucide-react';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -10,6 +11,9 @@ import {
   subscribeUserToPush,
   unsubscribeUserFromPush,
 } from '../../lib/push';
+import Button from '../../ui/Button';
+import Pill from '../../ui/Pill';
+import styles from '../ProfilePage.module.css';
 
 export default function NotificationPreferencesPage() {
   const toast = useToast();
@@ -120,22 +124,22 @@ export default function NotificationPreferencesPage() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '4rem' }}>
-        <div className="spinner spinner-lg" />
+      <div style={{ textAlign: 'center', padding: 'var(--space-12)' }}>
+        <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>Loading preferences...</span>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: '680px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <Link to="/notifications" style={{ fontSize: '0.82rem', color: '#64748b', textDecoration: 'none' }}>
-          ← Back to Notifications Inbox
+    <div className={styles.container}>
+      <div style={{ marginBottom: 'var(--space-4)' }}>
+        <Link to="/notifications" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', textDecoration: 'none' }}>
+          <ArrowLeft size={14} /> Back to Notifications Inbox
         </Link>
-        <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+        <h1 className={styles.title} style={{ marginTop: 'var(--space-2)' }}>
           Notification Preferences
         </h1>
-        <p style={{ fontSize: '0.88rem', color: '#64748b', marginTop: '2px' }}>
+        <p className={styles.subtitle}>
           Choose what alerts you receive and silence non-urgent notifications during quiet hours.
         </p>
       </div>
@@ -143,197 +147,158 @@ export default function NotificationPreferencesPage() {
       {/* Safety Guarantee Callout */}
       <div
         style={{
-          background: '#fef2f2',
-          border: '1px solid #fecaca',
-          borderRadius: '12px',
-          padding: '1rem 1.25rem',
-          marginBottom: '1.75rem',
+          background: 'var(--color-danger-soft)',
+          border: '1px solid var(--color-danger)',
+          borderRadius: 'var(--radius-sm)',
+          padding: 'var(--space-3) var(--space-4)',
+          marginBottom: 'var(--space-6)',
           display: 'flex',
-          gap: '12px',
+          gap: 'var(--space-3)',
           alignItems: 'flex-start',
         }}
       >
-        <span style={{ fontSize: '1.4rem', lineHeight: 1 }}>🛡️</span>
+        <ShieldAlert size={20} style={{ color: 'var(--color-danger)', flexShrink: 0, marginTop: '2px' }} />
         <div>
-          <div style={{ fontWeight: 800, color: '#991b1b', fontSize: '0.9rem' }}>
+          <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-danger-soft-ink)' }}>
             Emergency & Safety Alerts Are Always Delivered
-          </div>
-          <div style={{ fontSize: '0.82rem', color: '#7f1d1d', marginTop: '2px', lineHeight: 1.4 }}>
+          </strong>
+          <span style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--color-danger-soft-ink)', marginTop: '2px', lineHeight: 'var(--leading-normal)' }}>
             Urgent safety broadcasts and campus evacuation notices bypass all category mutes and quiet hours for participant safety.
-          </div>
+          </span>
         </div>
       </div>
 
-      <form onSubmit={handleSavePreferences} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-        {/* Web Push Toggle Section */}
-        <div
-          style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+      <form onSubmit={handleSavePreferences} className={styles.form}>
+        {/* Browser Web Push */}
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
             <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                🔔 Browser Web Push
-              </h3>
-              <p style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
-                Receive notifications on this device even when the browser tab is closed.
-              </p>
+              <h2 className={styles.cardTitle}>Browser Web Push</h2>
+              <span className={styles.subtitle}>Receive alerts even when the browser tab is closed.</span>
             </div>
-
-            <button
+            <Button
               type="button"
-              className={pushStatus ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
+              variant={pushStatus ? 'secondary' : 'primary'}
+              size="sm"
               onClick={handlePushToggle}
-              disabled={pushActionLoading || !isPushSupported()}
+              loading={pushActionLoading}
+              disabled={!isPushSupported()}
             >
-              {pushActionLoading ? 'Updating...' : pushStatus ? 'Disable Push' : 'Enable Push'}
-            </button>
+              {pushStatus ? 'Disable Push' : 'Enable Push'}
+            </Button>
           </div>
 
           {!isPushSupported() && (
-            <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#b91c1c' }}>
-              ⚠️ Web Push notifications are not supported in this browser.
+            <div className={styles.infoBanner} style={{ color: 'var(--color-danger)' }}>
+              Web Push notifications are not supported in this browser environment.
             </div>
           )}
 
           {showIosTip && (
-            <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#0369a1', background: '#f0f9ff', padding: '8px 12px', borderRadius: '6px' }}>
-              📱 <strong>iOS Notice:</strong> On iPhone/iPad, add EventOS to your Home Screen to receive Web Push alerts.
+            <div className={styles.infoBanner}>
+              <strong>iOS Notice:</strong> On iPhone/iPad, add EventOS to your Home Screen to receive Web Push alerts.
             </div>
           )}
-        </div>
+        </section>
 
         {/* Categories Section */}
-        <div
-          style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.35rem' }}>
-            Notification Categories
-          </h3>
-          <p style={{ fontSize: '0.82rem', color: '#64748b', marginBottom: '1rem' }}>
-            Toggle off categories you do not wish to be notified about.
-          </p>
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 className={styles.cardTitle}>Notification Categories</h2>
+              <span className={styles.subtitle}>Toggle categories you do not wish to be alerted about.</span>
+            </div>
+          </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             {[
-              { key: 'announcements', label: '📢 General Announcements', desc: 'Event news, updates, and organizer notices.' },
-              { key: 'schedule_changes', label: '🕒 Schedule Delays & Timing', desc: 'Session time shifts, postpone alerts, or extensions.' },
-              { key: 'venue_changes', label: '📍 Room & Venue Relocations', desc: 'Location changes for bookmarked or registered sessions.' },
-              { key: 'reminders', label: '⏰ Session Reminders', desc: 'Leave-by departure prompts for your personal agenda items.' },
-              { key: 'incidents', label: '🛡️ Incident Updates', desc: 'Status progress for campus safety reports you submitted.' },
+              { key: 'announcements', label: 'General Announcements', desc: 'Event news, updates, and organizer notices.' },
+              { key: 'schedule_changes', label: 'Schedule Delays & Timing', desc: 'Session time shifts, postpone alerts, or extensions.' },
+              { key: 'venue_changes', label: 'Room & Venue Relocations', desc: 'Location changes for registered sessions.' },
+              { key: 'reminders', label: 'Session Reminders', desc: 'Departure prompts for your personal agenda items.' },
+              { key: 'incidents', label: 'Incident Updates', desc: 'Status progress for campus safety reports you submitted.' },
             ].map((cat) => (
               <label
                 key={cat.key}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: '12px',
+                  gap: 'var(--space-3)',
                   cursor: 'pointer',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  background: categories[cat.key] ? 'transparent' : '#f8fafc',
+                  padding: 'var(--space-2) 0',
+                  borderBottom: '1px solid var(--color-border)',
                 }}
               >
                 <input
                   type="checkbox"
-                  checked={categories[cat.key]}
+                  checked={Boolean(categories[cat.key])}
                   onChange={() => handleToggleCategory(cat.key)}
-                  style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#2563eb' }}
+                  style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
+                  <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
                     {cat.label}
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '1px' }}>
+                  </strong>
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
                     {cat.desc}
-                  </div>
+                  </span>
                 </div>
               </label>
             ))}
           </div>
-        </div>
+        </section>
 
         {/* Quiet Hours Section */}
-        <div
-          style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
             <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                🌙 Quiet Hours
-              </h3>
-              <p style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
-                Mute non-urgent notifications during nighttime hours.
-              </p>
+              <h2 className={styles.cardTitle}>Quiet Hours</h2>
+              <span className={styles.subtitle}>Mute non-urgent notifications during specific hours.</span>
             </div>
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
               <input
                 type="checkbox"
                 checked={quietHoursEnabled}
                 onChange={(e) => setQuietHoursEnabled(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: '#2563eb' }}
               />
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>Enable</span>
+              <span>Enabled</span>
             </label>
           </div>
 
           {quietHoursEnabled && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #f1f5f9' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                  Quiet From
-                </label>
+            <div style={{ display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap', marginTop: 'var(--space-2)' }}>
+              <div className={styles.inputGroup} style={{ flex: 1, minWidth: '120px' }}>
+                <label className={styles.label}>From</label>
                 <input
                   type="time"
-                  className="form-control"
                   value={quietHours.from}
-                  onChange={(e) => setQuietHours((prev) => ({ ...prev, from: e.target.value }))}
+                  onChange={(e) => setQuietHours({ ...quietHours, from: e.target.value })}
+                  className={styles.input}
                 />
               </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                  Until
-                </label>
+              <div className={styles.inputGroup} style={{ flex: 1, minWidth: '120px' }}>
+                <label className={styles.label}>To</label>
                 <input
                   type="time"
-                  className="form-control"
                   value={quietHours.to}
-                  onChange={(e) => setQuietHours((prev) => ({ ...prev, to: e.target.value }))}
+                  onChange={(e) => setQuietHours({ ...quietHours, to: e.target.value })}
+                  className={styles.input}
                 />
               </div>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Save Button */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-          <button
+        <div>
+          <Button
             type="submit"
-            className="btn btn-primary"
-            disabled={saving}
-            style={{ minWidth: '140px' }}
+            variant="primary"
+            loading={saving}
           >
-            {saving ? 'Saving...' : 'Save Preferences'}
-          </button>
+            Save Preferences
+          </Button>
         </div>
       </form>
     </div>
   );
 }
-

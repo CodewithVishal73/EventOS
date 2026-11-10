@@ -1,5 +1,6 @@
-import React from 'react';
+import { RefreshCw, CheckCircle2 } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import styles from './ReloadPrompt.module.css';
 
 export default function ReloadPrompt() {
   const {
@@ -30,31 +31,17 @@ export default function ReloadPrompt() {
     <div
       role="alert"
       aria-live="polite"
-      style={{
-        position: 'fixed',
-        bottom: '20px',
-        right: '20px',
-        zIndex: 9999,
-        background: '#1e293b',
-        color: '#ffffff',
-        padding: '1rem 1.25rem',
-        borderRadius: '12px',
-        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3)',
-        border: '1px solid #334155',
-        maxWidth: '380px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
-        animation: 'slideUp 0.3s ease-out',
-      }}
+      className={styles.toast}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-        <span style={{ fontSize: '1.25rem' }}>{needRefresh ? '⚡' : '📱'}</span>
+      <div className={styles.body}>
+        <span className={styles.icon}>
+          {needRefresh ? <RefreshCw size={20} strokeWidth={2} /> : <CheckCircle2 size={20} strokeWidth={2} />}
+        </span>
         <div>
-          <strong style={{ display: 'block', fontSize: '0.9rem', marginBottom: '2px' }}>
+          <strong className={styles.title}>
             {needRefresh ? 'Update Available' : 'Ready for Offline Use'}
           </strong>
-          <span style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.4 }}>
+          <span className={styles.text}>
             {needRefresh
               ? 'A new version of EventOS is ready. Refresh now to apply the update.'
               : 'App shell is cached and ready to work without an internet connection.'}
@@ -62,22 +49,20 @@ export default function ReloadPrompt() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '2px' }}>
+      <div className={styles.actions}>
         {needRefresh && (
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className={styles.reloadBtn}
             onClick={() => updateServiceWorker(true)}
-            style={{ fontSize: '0.8rem', padding: '4px 12px' }}
           >
             Reload & Update
           </button>
         )}
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className={styles.dismissBtn}
           onClick={close}
-          style={{ fontSize: '0.8rem', padding: '4px 10px', background: '#334155', color: '#f8fafc', border: 'none' }}
         >
           Dismiss
         </button>
@@ -85,4 +70,3 @@ export default function ReloadPrompt() {
     </div>
   );
 }
-
