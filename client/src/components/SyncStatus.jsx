@@ -57,7 +57,7 @@ export default function SyncStatus() {
         className={styles.pill}
         onClick={() => setIsOpen(true)}
         title="Open Offline Sync Status"
-        aria-label="Offline Sync Queue Status"
+        aria-label={`Offline Sync Queue Status: ${getPillLabel()}`}
       >
         <span className={`${styles.dot} ${getDotClass()}`} />
         <span>{getPillLabel()}</span>

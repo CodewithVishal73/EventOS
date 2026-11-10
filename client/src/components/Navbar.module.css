@@ -93,3 +93,22 @@
   }
 }
 
+@media (max-width: 640px) {
+  .inner {
+    padding: 0 var(--space-md);
+    gap: var(--space-sm);
+  }
+  .right {
+    gap: var(--space-xs);
+  }
+}
+
+@media (max-width: 480px) {
+  .inner {
+    padding: 0 var(--space-sm);
+  }
+  .wordmark span {
+    display: none;
+  }
+}
+

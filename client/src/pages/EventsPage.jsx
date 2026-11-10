@@ -213,6 +213,7 @@ export default function EventsPage() {
           <div style={{ display: 'flex', gap: 'var(--space-sm)', flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="text"
+              aria-label="Search events"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search events, tracks, tags, or venues..."
@@ -229,6 +230,7 @@ export default function EventsPage() {
             />
 
             <select
+              aria-label="Filter by event type"
               value={eventType}
               onChange={(e) => {
                 setEventType(e.target.value);
@@ -255,6 +257,7 @@ export default function EventsPage() {
             </select>
 
             <select
+              aria-label="Filter by status"
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value);
@@ -277,6 +280,7 @@ export default function EventsPage() {
             </select>
 
             <select
+              aria-label="Filter by admission type"
               value={priceFilter}
               onChange={(e) => {
                 setPriceFilter(e.target.value);
