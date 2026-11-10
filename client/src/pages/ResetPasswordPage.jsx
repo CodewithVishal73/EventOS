@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import LogoMark from '../ui/LogoMark';
+import Button from '../ui/Button';
+import styles from './AuthPage.module.css';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -43,116 +47,109 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div style={{ padding: '4rem 1rem', textAlign: 'center', maxWidth: '500px', margin: '0 auto' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem' }}>Invalid Reset Link</h2>
-        <p style={{ color: '#64748b', marginBottom: '1.5rem' }}>
-          No password reset token was provided in the link. Please request a new link from the forgot password page.
-        </p>
-        <Link to="/forgot-password" className="btn btn-primary">
-          Request Password Reset
-        </Link>
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <Link to="/" className={styles.brand} aria-label="EventOS home">
+            <LogoMark size={28} />
+            <span className={styles.brandWordmark}>
+              Event<span className={styles.brandAccent}>OS</span>
+            </span>
+          </Link>
+          <div className={styles.header}>
+            <h1 className={styles.title}>Invalid reset link</h1>
+            <p className={styles.subtitle}>
+              No password reset token was provided. Request a new password reset link.
+            </p>
+          </div>
+          <Link to="/forgot-password">
+            <Button variant="primary" fullWidth>
+              Request Password Reset
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="el-auth-page animate-fade-in">
-      <div className="el-auth-layout">
-        <div className="el-auth-form-column">
-          <div className="el-auth-form-inner" style={{ maxWidth: '420px' }}>
-            <Link to="/" className="el-auth-logo">
-              <span className="el-auth-logo-badge">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="2" />
-                  <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="#2563eb" />
-                </svg>
-              </span>
-              <span>
-                Event<span style={{ color: '#2563eb' }}>OS</span>
-              </span>
-            </Link>
+    <div className={styles.page}>
+      <div className={styles.card}>
+        <Link to="/" className={styles.brand} aria-label="EventOS home">
+          <LogoMark size={28} />
+          <span className={styles.brandWordmark}>
+            Event<span className={styles.brandAccent}>OS</span>
+          </span>
+        </Link>
 
-            <h1 className="el-auth-title">Set New Password</h1>
-            <p className="el-auth-subtitle">Please create a strong new password with at least 8 characters</p>
-
-            {error && (
-              <div className="el-auth-error">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="el-auth-form">
-              <div className="form-group">
-                <label className="form-label" htmlFor="reset-password">New Password</label>
-                <div className="el-password-input-wrapper">
-                  <input
-                    id="reset-password"
-                    type={showPassword ? 'text' : 'password'}
-                    className="form-control"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={8}
-                  />
-                  <button
-                    type="button"
-                    className="el-password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? '👁️' : '👁️‍🗨️'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="reset-confirm">Confirm New Password</label>
-                <input
-                  id="reset-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-control"
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength={8}
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-primary btn-full el-auth-submit-btn"
-                disabled={loading}
-              >
-                {loading ? <><span className="spinner" /> Updating Password...</> : 'Save New Password'}
-              </button>
-            </form>
-
-            <div className="el-auth-footer">
-              <Link to="/login" className="el-auth-link">
-                ← Back to Sign In
-              </Link>
-            </div>
-          </div>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Set new password</h1>
+          <p className={styles.subtitle}>Choose a strong password with at least 8 characters</p>
         </div>
 
-        <div className="el-auth-banner-column" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%)' }}>
-          <div className="el-auth-gradient-art" />
-          <div className="el-auth-quote-card">
-            <div className="el-quote-mark">“</div>
-            <p className="el-quote-text">
-              All active user sessions are safely revoked immediately when passwords are reset, ensuring total account containment.
-            </p>
+        {error && (
+          <div className={styles.errorWell} role="alert">
+            <AlertCircle size={16} strokeWidth={2} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>{error}</span>
           </div>
+        )}
+
+        <form onSubmit={handleSubmit} className={styles.form}>
+          <div className={styles.group}>
+            <label className={styles.label} htmlFor="new-password">New Password</label>
+            <div className={styles.inputWrapper}>
+              <input
+                id="new-password"
+                type={showPassword ? 'text' : 'password'}
+                className={styles.input}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={8}
+              />
+              <button
+                type="button"
+                className={styles.eyeToggle}
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex={-1}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={16} strokeWidth={2} /> : <Eye size={16} strokeWidth={2} />}
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.group}>
+            <label className={styles.label} htmlFor="confirm-password">Confirm Password</label>
+            <input
+              id="confirm-password"
+              type={showPassword ? 'text' : 'password'}
+              className={styles.input}
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+            />
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            loading={loading}
+            fullWidth
+          >
+            Update Password
+          </Button>
+        </form>
+
+        <div className={styles.footer}>
+          Remember your password?{' '}
+          <Link to="/login" className={styles.footerLink}>
+            Back to Sign In
+          </Link>
         </div>
       </div>
     </div>
   );
 }
-

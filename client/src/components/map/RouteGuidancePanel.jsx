@@ -1,8 +1,19 @@
 import { useState, useEffect } from 'react';
+import {
+  Volume2,
+  VolumeX,
+  AlertTriangle,
+  CheckCircle2,
+  Navigation,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  RotateCcw,
+  Footprints
+} from 'lucide-react';
+import Button from '../../ui/Button';
+import Pill from '../../ui/Pill';
 
-/**
- * RouteGuidancePanel: Step-by-step navigation instructions, ETA, profile toggles, and voice guidance.
- */
 export default function RouteGuidancePanel({
   route = null,
   currentStepIndex = 0,
@@ -17,7 +28,6 @@ export default function RouteGuidancePanel({
 }) {
   const [speechEnabled, setSpeechEnabled] = useState(false);
 
-  // Spoken Guidance (Browser Web Speech API)
   useEffect(() => {
     if (!speechEnabled || !route?.steps || route.steps.length === 0) return;
     const currentStep = route.steps[currentStepIndex];
@@ -36,26 +46,19 @@ export default function RouteGuidancePanel({
       case 'left':
       case 'slight-left':
       case 'sharp-left':
-        return '⬅️';
+        return <ArrowLeft size={16} />;
       case 'right':
       case 'slight-right':
       case 'sharp-right':
-        return '➡️';
+        return <ArrowRight size={16} />;
       case 'straight':
-        return '⬆️';
+        return <ArrowUp size={16} />;
       case 'u-turn':
-        return '🔄';
-      case 'lift':
-        return '🛗';
-      case 'stairs':
-        return '🪜';
-      case 'ramp':
-        return '📐';
+        return <RotateCcw size={16} />;
       case 'arrive':
-        return '🏁';
-      case 'depart':
+        return <CheckCircle2 size={16} />;
       default:
-        return '🧭';
+        return <Navigation size={16} />;
     }
   };
 
@@ -66,59 +69,60 @@ export default function RouteGuidancePanel({
     <div
       className={`route-guidance-panel ${className}`}
       style={{
-        background: '#ffffff',
-        borderRadius: '16px',
-        border: '1px solid #e2e8f0',
-        padding: '1.25rem',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+        background: 'var(--color-paper)',
+        borderRadius: 'var(--radius-md)',
+        border: '1px solid var(--color-border)',
+        padding: 'var(--space-4)',
+        boxShadow: '0 4px 16px rgba(18, 18, 18, 0.08)',
       }}
     >
-      {/* Re-route Live Region for screen-readers & visual toast */}
-      <div
-        aria-live="polite"
-        style={{
-          display: reRouteMessage ? 'block' : 'none',
-          padding: '8px 12px',
-          background: '#eff6ff',
-          borderRadius: '8px',
-          border: '1px solid #bfdbfe',
-          color: '#1e40af',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          marginBottom: '1rem',
-        }}
-      >
-        {reRouteMessage}
-      </div>
+      {/* Re-route Live Region */}
+      {reRouteMessage && (
+        <div
+          aria-live="polite"
+          style={{
+            padding: 'var(--space-2) var(--space-3)',
+            background: 'var(--color-paper-2)',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--color-border)',
+            color: 'var(--color-ink)',
+            fontSize: 'var(--text-xs)',
+            fontWeight: 600,
+            marginBottom: 'var(--space-3)',
+          }}
+        >
+          {reRouteMessage}
+        </div>
+      )}
 
       {/* Arrival Banner */}
       {hasArrived && (
         <div
           role="status"
           style={{
-            padding: '1rem',
-            background: '#ecfdf5',
-            borderRadius: '12px',
-            border: '1px solid #a7f3d0',
-            color: '#065f46',
-            marginBottom: '1rem',
+            padding: 'var(--space-3)',
+            background: 'var(--color-accent-soft)',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--color-accent)',
+            color: 'var(--color-accent-soft-ink)',
+            marginBottom: 'var(--space-3)',
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: '1.75rem', marginBottom: '4px' }}>🎉</div>
-          <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>You Have Arrived!</div>
-          <p style={{ fontSize: '0.85rem', marginTop: '4px' }}>
-            You've reached your destination.
+          <div style={{ fontWeight: 700, fontSize: 'var(--text-sm)' }}>You Have Arrived</div>
+          <p style={{ fontSize: 'var(--text-xs)', margin: '4px 0 0' }}>
+            You reached your destination.
           </p>
           {onNextAgenda && (
-            <button
+            <Button
               type="button"
-              className="btn btn-primary btn-sm"
-              style={{ marginTop: '8px' }}
+              variant="primary"
+              size="sm"
+              style={{ marginTop: 'var(--space-2)' }}
               onClick={onNextAgenda}
             >
-              🗓️ Go to Next Agenda Item
-            </button>
+              Go to Next Agenda Item
+            </Button>
           )}
         </div>
       )}
@@ -127,51 +131,51 @@ export default function RouteGuidancePanel({
       {closureWarnings.length > 0 && (
         <div
           style={{
-            padding: '8px 12px',
-            background: '#fffbeb',
-            borderRadius: '8px',
-            border: '1px solid #fde68a',
-            color: '#92400e',
-            fontSize: '0.82rem',
-            marginBottom: '1rem',
+            padding: 'var(--space-2) var(--space-3)',
+            background: 'var(--color-danger-soft)',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--color-danger)',
+            color: 'var(--color-danger-soft-ink)',
+            fontSize: 'var(--text-xs)',
+            marginBottom: 'var(--space-3)',
           }}
         >
           {closureWarnings.map((w, idx) => (
-            <div key={idx}>⚠️ {w}</div>
+            <div key={idx}>Notice: {w}</div>
           ))}
         </div>
       )}
 
-      {/* Route Header: Summary & Voice Guidance Toggle */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '1rem' }}>
+      {/* Route Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: 'var(--space-3)' }}>
         <div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>
-            {durationMin} min <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 500 }}>({distanceM} m)</span>
+          <div style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-ink)' }}>
+            {durationMin} min <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', fontWeight: 500 }}>({distanceM} m)</span>
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
             via campus walkways • {route.steps?.length || 0} steps
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <button
+          <Button
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="ghost"
+            size="sm"
             onClick={() => setSpeechEnabled(!speechEnabled)}
             title="Toggle voice guidance"
             aria-pressed={speechEnabled}
-            style={{ fontSize: '0.82rem' }}
           >
-            {speechEnabled ? '🔊 Voice On' : '🔇 Voice Off'}
-          </button>
-          <button
+            {speechEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </Button>
+          <Button
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             onClick={onCancel}
-            style={{ fontSize: '0.82rem' }}
           >
             End Route
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -180,106 +184,67 @@ export default function RouteGuidancePanel({
         style={{
           display: 'flex',
           gap: '6px',
-          background: '#f1f5f9',
-          padding: '4px',
-          borderRadius: '8px',
-          marginBottom: '1.25rem',
+          alignItems: 'center',
+          marginBottom: 'var(--space-3)',
+          padding: 'var(--space-1) 0',
+          borderBottom: '1px solid var(--color-border)',
         }}
       >
-        <button
-          type="button"
-          onClick={() => onChangeProfile('default')}
-          style={{
-            flex: 1,
-            padding: '6px 8px',
-            fontSize: '0.78rem',
-            fontWeight: profile === 'default' ? 700 : 500,
-            borderRadius: '6px',
-            border: 'none',
-            background: profile === 'default' ? '#ffffff' : 'transparent',
-            color: profile === 'default' ? '#2563eb' : '#64748b',
-            boxShadow: profile === 'default' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-            cursor: 'pointer',
-          }}
-        >
-          🚶 Standard
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeProfile('stepFree')}
-          style={{
-            flex: 1,
-            padding: '6px 8px',
-            fontSize: '0.78rem',
-            fontWeight: profile === 'stepFree' ? 700 : 500,
-            borderRadius: '6px',
-            border: 'none',
-            background: profile === 'stepFree' ? '#ffffff' : 'transparent',
-            color: profile === 'stepFree' ? '#2563eb' : '#64748b',
-            boxShadow: profile === 'stepFree' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-            cursor: 'pointer',
-          }}
-        >
-          ♿ Step-free
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeProfile('avoidStairs')}
-          style={{
-            flex: 1,
-            padding: '6px 8px',
-            fontSize: '0.78rem',
-            fontWeight: profile === 'avoidStairs' ? 700 : 500,
-            borderRadius: '6px',
-            border: 'none',
-            background: profile === 'avoidStairs' ? '#ffffff' : 'transparent',
-            color: profile === 'avoidStairs' ? '#2563eb' : '#64748b',
-            boxShadow: profile === 'avoidStairs' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-            cursor: 'pointer',
-          }}
-        >
-          🪜 Avoid Stairs
-        </button>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', fontWeight: 600 }}>Profile:</span>
+        {[
+          { id: 'default', label: 'Standard' },
+          { id: 'stepFree', label: 'Step-free' },
+          { id: 'avoidStairs', label: 'Avoid Stairs' },
+        ].map((p) => (
+          <Button
+            key={p.id}
+            type="button"
+            variant={profile === p.id ? 'primary' : 'ghost'}
+            size="sm"
+            onClick={() => onChangeProfile(p.id)}
+            style={{ minHeight: '30px' }}
+          >
+            {p.label}
+          </Button>
+        ))}
       </div>
 
-      {/* Step List (Screen-reader friendly <ol>) */}
-      <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
-        <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {route.steps?.map((step, idx) => {
+      {/* Steps List */}
+      {route.steps && route.steps.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', maxHeight: '200px', overflowY: 'auto' }}>
+          {route.steps.map((step, idx) => {
             const isCurrent = idx === currentStepIndex;
             return (
-              <li
+              <div
                 key={idx}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: '10px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: isCurrent ? '#eff6ff' : '#f8fafc',
-                  border: isCurrent ? '1px solid #bfdbfe' : '1px solid #e2e8f0',
-                  color: isCurrent ? '#1e3a8a' : '#334155',
+                  gap: '8px',
+                  padding: 'var(--space-2)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: isCurrent ? 'var(--color-paper-2)' : 'transparent',
+                  borderLeft: isCurrent ? '2px solid var(--color-accent)' : '2px solid transparent',
+                  fontSize: 'var(--text-xs)',
+                  color: isCurrent ? 'var(--color-ink)' : 'var(--color-ink-2)',
                 }}
               >
-                <span style={{ fontSize: '1.2rem', marginTop: '2px' }}>
+                <span style={{ flexShrink: 0, marginTop: '2px', color: 'var(--color-accent)' }}>
                   {getManeuverIcon(step.maneuver)}
                 </span>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '0.88rem', fontWeight: isCurrent ? 700 : 500 }}>
-                    {step.text}
-                  </div>
+                  <strong>{step.instruction || step.text}</strong>
                   {step.distanceMeters > 0 && (
-                    <div style={{ fontSize: '0.75rem', color: isCurrent ? '#3b82f6' : '#64748b', marginTop: '2px' }}>
-                      {Math.round(step.distanceMeters)} m
-                    </div>
+                    <span style={{ color: 'var(--color-muted)', marginLeft: '6px', fontFamily: 'var(--font-mono)' }}>
+                      ({Math.round(step.distanceMeters)} m)
+                    </span>
                   )}
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ol>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
-

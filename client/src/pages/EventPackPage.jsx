@@ -1,10 +1,24 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Calendar,
+  Compass,
+  FileText,
+  RefreshCw,
+  Download,
+  Database
+} from 'lucide-react';
+import { format } from 'date-fns';
 import api from '../lib/api';
 import { getEventPack, saveEventPack } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from '../context/ToastContext';
-import { format } from 'date-fns';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import styles from './EventPackPage.module.css';
 
 export default function EventPackPage() {
   const { id } = useParams();
@@ -23,21 +37,18 @@ export default function EventPackPage() {
   const loadPack = async () => {
     setLoading(true);
     try {
-      // Check local IndexedDB first
       const cached = await getEventPack(id);
       if (cached) {
         setPack(cached);
         calculateSize(cached);
       }
 
-      // If online, fetch latest
       if (isOnline) {
         const res = await api.get(`/events/${id}/pack`);
         if (res.data.success) {
           const remotePack = res.data.data;
           setPack(remotePack);
           calculateSize(remotePack);
-          // auto update local cache
           await saveEventPack(id, remotePack);
         }
       }
@@ -75,7 +86,7 @@ export default function EventPackPage() {
         await saveEventPack(id, freshPack);
         setPack(freshPack);
         calculateSize(freshPack);
-        toast.success('Offline Event Pack updated in local storage!');
+        toast.success('Offline Event Pack updated in local storage');
       }
     } catch (err) {
       toast.error('Failed to update event pack');
@@ -98,22 +109,26 @@ export default function EventPackPage() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '5rem 1rem' }}>
-        <div className="spinner spinner-lg" />
-        <p style={{ marginTop: '1rem', color: 'var(--text-secondary)' }}>Loading Event Pack snapshot...</p>
+      <div className={styles.container}>
+        <Skeleton height="32px" width="240px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="100px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="120px" />
       </div>
     );
   }
 
   if (!pack) {
     return (
-      <div className="empty-state" style={{ textAlign: 'center', padding: '5rem 1rem' }}>
-        <div className="empty-state-icon" style={{ fontSize: '3rem' }}>📦</div>
-        <div className="empty-state-title" style={{ fontSize: '1.5rem', fontWeight: 800 }}>Event Pack Not Available</div>
-        <p style={{ color: 'var(--text-secondary)' }}>This event pack is not accessible, is restricted, or does not exist.</p>
-        <Link to="/events" className="btn btn-outline btn-sm" style={{ marginTop: '1rem', display: 'inline-block' }}>
-          ← Browse Available Events
-        </Link>
+      <div className={styles.container} style={{ maxWidth: '600px', margin: '4rem auto', textAlign: 'center' }}>
+        <EmptyState
+          title="Event Pack Not Available"
+          description="This event pack is not accessible, is restricted, or does not exist."
+          action={
+            <Link to="/events">
+              <Button variant="primary" size="sm">Browse Available Events</Button>
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -124,151 +139,124 @@ export default function EventPackPage() {
   const rulesCount = event.rules?.length || 0;
 
   return (
-    <div className="container" style={{ maxWidth: '840px', padding: '2rem 1rem 5rem' }}>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: '1.5rem', fontSize: '0.85rem' }}>
-        <Link to={`/events/${id}`} style={{ textDecoration: 'none', color: 'var(--primary)', fontWeight: 600 }}>
-          ← Back to {event.name || 'Event'}
-        </Link>
-      </div>
+    <div className={styles.container}>
+      <Link to={`/events/${id}`} className={styles.backLink}>
+        <ArrowLeft size={14} /> Back to {event.name || 'Event'}
+      </Link>
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <span
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                padding: '0.2rem 0.5rem',
-                borderRadius: '4px',
-                backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                color: '#10b981'
-              }}
-            >
-              ✓ Offline Pack Verified
-            </span>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Version {pack?.packVersion || 1}
-            </span>
+      <header className={styles.header}>
+        <div className={styles.titleArea}>
+          <div className={styles.badgeRow}>
+            <Pill variant="in">Offline Pack Verified</Pill>
+            <Pill variant="quiet">Version {pack?.packVersion || 1}</Pill>
           </div>
-          <h1 style={{ margin: 0, fontSize: '1.85rem', fontWeight: 800 }}>
-            {event.name || 'Offline Event Pack'}
-          </h1>
-          <p style={{ margin: '0.35rem 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            Fully self-contained offline dataset cached in your browser's IndexedDB.
+          <h1 className={styles.title}>{event.name || 'Offline Event Pack'}</h1>
+          <p className={styles.subtitle}>
+            Self-contained offline dataset cached in your browser storage.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <button
+        <div className={styles.headerActions}>
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleDownloadPack}
-            disabled={downloading || !isOnline}
-            className="btn btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            loading={downloading}
+            disabled={!isOnline}
           >
-            {downloading ? 'Syncing...' : '🔄 Refresh Pack'}
-          </button>
-          <button
+            <RefreshCw size={14} style={{ marginRight: '6px' }} />
+            Refresh Pack
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleExportJSON}
-            className="btn btn-outline"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
           >
-            💾 Export JSON
-          </button>
+            <Download size={14} style={{ marginRight: '6px' }} />
+            Export JSON
+          </Button>
         </div>
-      </div>
+      </header>
 
-      {/* Storage & Sync Status Card */}
-      <div className="card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem', backgroundColor: 'var(--bg-secondary)' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Cache Status</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#10b981', marginTop: '0.2rem' }}>
+      {/* Storage & Sync Status */}
+      <section className={styles.statusCard}>
+        <div className={styles.statsGrid}>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>CACHE STATUS</span>
+            <span className={styles.statValue} style={{ color: 'var(--color-accent)' }}>
               IndexedDB Stored
-            </div>
+            </span>
           </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Cached Size</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '0.2rem' }}>
-              {packSize}
-            </div>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>CACHED SIZE</span>
+            <span className={styles.statValue}>{packSize}</span>
           </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Downloaded At</div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 600, marginTop: '0.2rem' }}>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>DOWNLOADED AT</span>
+            <span className={styles.statValue}>
               {pack?.downloadedAt ? format(new Date(pack.downloadedAt), 'MMM dd, hh:mm a') : 'Now'}
-            </div>
+            </span>
           </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Network Mode</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isOnline ? 'var(--primary)' : '#f59e0b', marginTop: '0.2rem' }}>
-              {isOnline ? '🌐 Online' : '📴 Offline Active'}
-            </div>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>NETWORK MODE</span>
+            <span className={styles.statValue}>
+              {isOnline ? 'Online' : 'Offline Active'}
+            </span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Manifest Inventory */}
-      <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '1rem' }}>Pack Contents</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>📅</div>
-          <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '0.25rem' }}>Timeline & Schedule</div>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {scheduleCount} sessions, workshops and keynotes with offline room allocations.
+      {/* Pack Contents */}
+      <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-4)', color: 'var(--color-ink)' }}>
+        Pack Contents
+      </h2>
+      <div className={styles.contentGrid}>
+        <div className={styles.contentCard}>
+          <Calendar size={22} style={{ color: 'var(--color-accent)' }} />
+          <h3 className={styles.contentCardTitle}>Timeline & Schedule</h3>
+          <p className={styles.contentCardDesc}>
+            {scheduleCount} sessions, workshops, and keynotes with offline room allocations.
           </p>
-          <Link to={`/events/${id}/schedule`} className="btn btn-sm btn-outline">
-            Browse Schedule →
+          <Link to={`/events/${id}/schedule`} style={{ textDecoration: 'none' }}>
+            <Button variant="secondary" size="sm">Browse Schedule</Button>
           </Link>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>🗺️</div>
-          <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '0.25rem' }}>Interactive Zones & Map</div>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <div className={styles.contentCard}>
+          <Compass size={22} style={{ color: 'var(--color-accent)' }} />
+          <h3 className={styles.contentCardTitle}>Interactive Zones & Map</h3>
+          <p className={styles.contentCardDesc}>
             {zonesCount} zone coordinates, booth labels, and medical point locations.
           </p>
-          <Link to={`/events/${id}/map`} className="btn btn-sm btn-outline">
-            Open Map →
+          <Link to={`/events/${id}/map`} style={{ textDecoration: 'none' }}>
+            <Button variant="secondary" size="sm">Open Map</Button>
           </Link>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>📜</div>
-          <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '0.25rem' }}>Guidelines & Offline Safety</div>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <div className={styles.contentCard}>
+          <FileText size={22} style={{ color: 'var(--color-accent)' }} />
+          <h3 className={styles.contentCardTitle}>Guidelines & Offline Safety</h3>
+          <p className={styles.contentCardDesc}>
             {rulesCount} ground rules, emergency procedures, and organizer contact details.
           </p>
-          <Link to={`/events/${id}`} className="btn btn-sm btn-outline">
-            View Rules →
+          <Link to={`/events/${id}`} style={{ textDecoration: 'none' }}>
+            <Button variant="secondary" size="sm">View Rules</Button>
           </Link>
         </div>
       </div>
 
-      {/* Raw JSON Snapshot Inspector */}
-      <div className="card" style={{ padding: '1.5rem' }}>
-        <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem', fontWeight: 700 }}>Inspect Offline Pack Payload</h3>
-        <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+      {/* Raw JSON Snapshot */}
+      <section className={styles.contentCard}>
+        <h3 className={styles.contentCardTitle}>Offline Pack Payload Inspector</h3>
+        <p className={styles.contentCardDesc}>
           This data structure is parsed directly by your service worker and offline views when disconnected.
         </p>
-        <pre
-          style={{
-            maxHeight: '260px',
-            overflowY: 'auto',
-            backgroundColor: 'var(--bg-secondary)',
-            padding: '1rem',
-            borderRadius: '8px',
-            fontSize: '0.8rem',
-            fontFamily: 'monospace',
-            color: 'var(--text-primary)',
-            border: '1px solid var(--border)'
-          }}
-        >
-          {JSON.stringify(pack, null, 2)}
-        </pre>
-      </div>
+        <div className={styles.jsonBox}>
+          <pre className={styles.jsonPre}>
+            {JSON.stringify(pack, null, 2)}
+          </pre>
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { ArrowLeft, MapPin, Calendar, Bookmark, Star } from 'lucide-react';
 import api from '../lib/api';
 import {
   getEventPack,
@@ -8,9 +9,11 @@ import {
   getLocalAgendaItems,
 } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import StatusBadge from '../organizer/components/StatusBadge';
-import EmptyState from '../organizer/components/EmptyState';
-import SkeletonLoader from '../organizer/components/SkeletonLoader';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import styles from './SchedulePage.module.css';
 
 export default function SchedulePage() {
   const { id } = useParams();
@@ -22,7 +25,6 @@ export default function SchedulePage() {
   const [filterType, setFilterType] = useState('all');
   const [onlyMyAgenda, setOnlyMyAgenda] = useState(false);
 
-  // Personal agenda stored locally per event and synced with pack/API
   const [agendaIds, setAgendaIds] = useState(() => {
     try {
       const stored = localStorage.getItem(`eventos_agenda_${id}`);
@@ -32,7 +34,6 @@ export default function SchedulePage() {
     }
   });
 
-  // Load saved agenda from IDB and online endpoint
   useEffect(() => {
     let active = true;
     const fetchAgenda = async () => {
@@ -99,10 +100,8 @@ export default function SchedulePage() {
     const loadSchedule = async () => {
       setLoading(true);
       setNotFound(false);
-
       let items = [];
 
-      // Check offline pack first
       try {
         const cached = await getEventPack(id);
         if (mounted && cached) {
@@ -113,7 +112,7 @@ export default function SchedulePage() {
           }
         }
       } catch {
-        // IDB lookup failed
+        // IDB fallback
       }
 
       if (isOnline) {
@@ -143,7 +142,6 @@ export default function SchedulePage() {
     };
   }, [id, isOnline]);
 
-  // Determine Happening Now & Next Up
   const now = new Date().getTime();
 
   const activeOrUpcoming = useMemo(() => {
@@ -172,7 +170,6 @@ export default function SchedulePage() {
     return nextItem ? nextItem._id : null;
   }, [activeOrUpcoming, now]);
 
-  // Filtered sub-events
   const filteredItems = useMemo(() => {
     if (!Array.isArray(subEvents)) return [];
     return subEvents.filter((item) => {
@@ -182,7 +179,6 @@ export default function SchedulePage() {
     });
   }, [subEvents, filterType, onlyMyAgenda, agendaIds]);
 
-  // Group by day (YYYY-MM-DD)
   const groupedByDay = useMemo(() => {
     const groups = {};
     for (const item of filteredItems) {
@@ -197,22 +193,26 @@ export default function SchedulePage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '900px', margin: '2rem auto', padding: '0 1rem' }}>
-        <SkeletonLoader count={4} type="row" />
+      <div className={styles.container}>
+        <Skeleton height="32px" width="220px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="60px" style={{ marginBottom: '12px' }} />
+        <Skeleton height="60px" style={{ marginBottom: '12px' }} />
+        <Skeleton height="60px" />
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+      <div className={styles.container} style={{ maxWidth: '600px', textAlign: 'center', margin: '4rem auto' }}>
         <EmptyState
-          icon="📅"
           title="Schedule Not Available"
           description="The agenda for this event cannot be accessed or does not exist."
           action={
-            <Link to="/events" className="btn btn-primary btn-sm">
-              Discover Other Events
+            <Link to="/events">
+              <Button variant="primary" size="sm">
+                Discover Other Events
+              </Button>
             </Link>
           }
         />
@@ -221,141 +221,86 @@ export default function SchedulePage() {
   }
 
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      {/* Header & Back Link */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <Link
-          to={`/events/${id}`}
-          style={{ fontSize: '0.85rem', color: '#2563eb', textDecoration: 'none', fontWeight: 600 }}
-        >
-          ← Back to Event Details
-        </Link>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem' }}>
-          <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
-              📅 Event Schedule & Agenda
-            </h1>
-            <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-              Explore keynotes, competition tracks, and workshops. Save sessions to build your personal itinerary.
-            </p>
-          </div>
-          <Link
-            to={`/events/${id}/my-day`}
-            className="btn btn-primary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
-          >
-            <span>🗓️</span>
-            <span>View My Day ({agendaIds.length})</span>
-          </Link>
-        </div>
-      </div>
+    <div className={styles.container}>
+      <Link to={`/events/${id}`} className={styles.backLink}>
+        <ArrowLeft size={14} /> Back to Event Details
+      </Link>
 
-      {/* Offline Notice Banner */}
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>Event Schedule & Agenda</h1>
+          <p className={styles.subtitle}>
+            Explore keynotes, competition tracks, and workshops. Save sessions to build your personal itinerary.
+          </p>
+        </div>
+        <Link to={`/events/${id}/my-day`} style={{ textDecoration: 'none' }}>
+          <Button variant="primary" size="sm">
+            <Calendar size={14} style={{ marginRight: '6px' }} />
+            View My Day ({agendaIds.length})
+          </Button>
+        </Link>
+      </header>
+
       {!isOnline && (
-        <div
-          style={{
-            background: '#fef3c7',
-            border: '1px solid #fde68a',
-            borderRadius: '8px',
-            padding: '0.625rem 1rem',
-            marginBottom: '1rem',
-            color: '#92400e',
-            fontSize: '0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <span>⚡</span>
-          <span>Offline Pack Schedule. Viewing cached sessions saved to your device.</span>
+        <div style={{ background: 'var(--color-paper-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-2) var(--space-3)', marginBottom: 'var(--space-4)', fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
+          Offline Pack Schedule. Viewing cached sessions saved to your device.
         </div>
       )}
 
-      {/* Filters & Agenda Toggle Toolbar */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1rem',
-          marginBottom: '1.75rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569' }}>Type:</span>
+      {/* Filter Toolbar */}
+      <div className={styles.filterToolbar}>
+        <div className={styles.typeFilterList}>
+          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginRight: '4px' }}>
+            Type:
+          </span>
           {['all', 'session', 'workshop', 'competition', 'talk', 'break', 'ceremony'].map((t) => (
-            <button
+            <Button
               key={t}
               type="button"
+              variant={filterType === t ? 'primary' : 'ghost'}
+              size="sm"
               onClick={() => setFilterType(t)}
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                border: 'none',
-                cursor: 'pointer',
-                background: filterType === t ? '#2563eb' : '#f1f5f9',
-                color: filterType === t ? '#ffffff' : '#475569',
-                textTransform: 'capitalize',
-              }}
+              style={{ textTransform: 'capitalize', minHeight: '32px' }}
             >
               {t}
-            </button>
+            </Button>
           ))}
         </div>
 
-        <button
+        <Button
           type="button"
+          variant={onlyMyAgenda ? 'primary' : 'secondary'}
+          size="sm"
           onClick={() => setOnlyMyAgenda(!onlyMyAgenda)}
-          style={{
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            padding: '6px 12px',
-            borderRadius: '6px',
-            border: `1px solid ${onlyMyAgenda ? '#f59e0b' : '#cbd5e1'}`,
-            background: onlyMyAgenda ? '#fef3c7' : '#ffffff',
-            color: onlyMyAgenda ? '#b45309' : '#475569',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
         >
-          <span>⭐️</span>
-          <span>My Agenda ({agendaIds.length})</span>
-        </button>
+          <Star size={14} style={{ marginRight: '4px' }} />
+          My Agenda ({agendaIds.length})
+        </Button>
       </div>
 
-      {/* Schedule Items Grouped by Day */}
       {filteredItems.length === 0 ? (
         <EmptyState
-          icon="📅"
           title={onlyMyAgenda ? 'Your agenda is empty' : 'No sessions match this filter'}
           description={
             onlyMyAgenda
-              ? 'Click the star icon on any session to bookmark it to your itinerary.'
+              ? 'Click the bookmark button on any session to save it to your personal agenda.'
               : 'Try selecting "All" to view the full agenda.'
           }
           action={
             onlyMyAgenda ? (
-              <button
+              <Button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => setOnlyMyAgenda(false)}
               >
                 Show Full Schedule
-              </button>
+              </Button>
             ) : null
           }
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        <div>
           {Object.entries(groupedByDay).map(([dayStr, items]) => {
             const formattedDay = dayStr !== 'Undated'
               ? new Date(dayStr).toLocaleDateString(undefined, {
@@ -367,24 +312,12 @@ export default function SchedulePage() {
               : 'Flexible Schedule';
 
             return (
-              <div key={dayStr}>
-                <div
-                  style={{
-                    position: 'sticky',
-                    top: '68px',
-                    zIndex: 20,
-                    background: 'var(--color-bg, #f8fafc)',
-                    padding: '0.5rem 0',
-                    borderBottom: '2px solid #e2e8f0',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                    📅 {formattedDay}
-                  </h2>
+              <section key={dayStr} className={styles.daySection}>
+                <div className={styles.dayHeader}>
+                  <h2 className={styles.dayTitle}>{formattedDay}</h2>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+                <div className={styles.sessionList}>
                   {items.map((sub) => {
                     const isHappeningNow = happeningNowIds.includes(sub._id);
                     const isNextUp = sub._id === nextUpId;
@@ -401,161 +334,67 @@ export default function SchedulePage() {
                     const isRescheduled = sub.status === 'rescheduled';
 
                     return (
-                      <div
+                      <article
                         key={sub._id}
-                        style={{
-                          background: 'var(--color-surface, #ffffff)',
-                          borderRadius: 'var(--radius-md, 12px)',
-                          border: isHappeningNow
-                            ? '2px solid #10b981'
-                            : isNextUp
-                            ? '2px solid #3b82f6'
-                            : '1px solid var(--color-border, #e2e8f0)',
-                          padding: '1.25rem',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'flex-start',
-                          gap: '1rem',
-                          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-                          opacity: isCancelled ? 0.7 : 1,
-                        }}
+                        className={`${styles.sessionCard}${
+                          isHappeningNow ? ` ${styles.sessionCardNow}` : ''
+                        }${isNextUp && !isHappeningNow ? ` ${styles.sessionCardNext}` : ''}${
+                          isCancelled ? ` ${styles.sessionCardCancelled}` : ''
+                        }`}
                       >
-                        <div style={{ flex: 1 }}>
-                          {/* Live Badges */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                        <div className={styles.sessionContent}>
+                          <div className={styles.badgeRow}>
                             {isHappeningNow && (
-                              <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 800,
-                                  background: '#dcfce7',
-                                  color: '#15803d',
-                                  padding: '2px 8px',
-                                  borderRadius: '9999px',
-                                  letterSpacing: '0.04em',
-                                }}
-                              >
-                                🔴 HAPPENING NOW
-                              </span>
+                              <Pill variant="in">🔴 HAPPENING NOW</Pill>
                             )}
                             {isNextUp && !isHappeningNow && (
-                              <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 800,
-                                  background: '#dbeafe',
-                                  color: '#1d4ed8',
-                                  padding: '2px 8px',
-                                  borderRadius: '9999px',
-                                }}
-                              >
-                                ⏳ NEXT UP
-                              </span>
+                              <Pill variant="neutral">⏳ NEXT UP</Pill>
                             )}
                             {isRescheduled && (
-                              <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  background: '#fef3c7',
-                                  color: '#b45309',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                }}
-                              >
-                                ⏰ RESCHEDULED
-                              </span>
+                              <Pill variant="neutral">RESCHEDULED</Pill>
                             )}
                             {isCancelled && (
-                              <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  background: '#fee2e2',
-                                  color: '#b91c1c',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                }}
-                              >
-                                🚫 CANCELLED
-                              </span>
+                              <Pill variant="danger">CANCELLED</Pill>
                             )}
-                            <span
-                              style={{
-                                fontSize: '0.85rem',
-                                fontWeight: 700,
-                                color: '#2563eb',
-                              }}
-                            >
+                            <span className={styles.timeText}>
                               {startStr} – {endStr}
                             </span>
-                            <span
-                              style={{
-                                fontSize: '0.7rem',
-                                textTransform: 'uppercase',
-                                background: '#f1f5f9',
-                                color: '#475569',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                fontWeight: 600,
-                              }}
-                            >
-                              {sub.type}
-                            </span>
+                            <Pill variant="quiet">{sub.type}</Pill>
                           </div>
 
                           <h3
-                            style={{
-                              fontSize: '1.1rem',
-                              fontWeight: 700,
-                              color: isCancelled ? '#64748b' : '#0f172a',
-                              textDecoration: isCancelled ? 'line-through' : 'none',
-                              marginBottom: '0.25rem',
-                            }}
+                            className={`${styles.sessionTitle}${
+                              isCancelled ? ` ${styles.sessionTitleCancelled}` : ''
+                            }`}
                           >
                             {sub.title}
                           </h3>
 
                           {sub.description && (
-                            <p style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '0.5rem', lineHeight: 1.4 }}>
-                              {sub.description}
-                            </p>
+                            <p className={styles.sessionDesc}>{sub.description}</p>
                           )}
 
-                          <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                            📍 {sub.venueName || 'Venue TBD'}
-                            {sub.capacity && ` • Capacity: ${sub.capacity}`}
+                          <div className={styles.venueMeta}>
+                            <MapPin size={13} />
+                            <span>{sub.venueName || 'Venue TBD'}</span>
+                            {sub.capacity && <span>• Capacity: {sub.capacity}</span>}
                           </div>
                         </div>
 
-                        {/* Bookmark / Agenda Button */}
                         <button
                           type="button"
                           onClick={() => toggleAgenda(sub._id)}
                           aria-label={inAgenda ? 'Remove from personal agenda' : 'Add to personal agenda'}
-                          style={{
-                            background: inAgenda ? '#fef3c7' : '#f8fafc',
-                            border: `1px solid ${inAgenda ? '#fde68a' : '#e2e8f0'}`,
-                            borderRadius: '8px',
-                            padding: '6px 10px',
-                            cursor: 'pointer',
-                            fontSize: '0.8rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            color: inAgenda ? '#b45309' : '#64748b',
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                          }}
+                          className={`${styles.bookmarkBtn}${inAgenda ? ` ${styles.bookmarkBtnSaved}` : ''}`}
                         >
-                          <span>{inAgenda ? '★' : '☆'}</span>
+                          <Bookmark size={14} fill={inAgenda ? 'currentColor' : 'none'} />
                           <span>{inAgenda ? 'Saved' : 'Save'}</span>
                         </button>
-                      </div>
+                      </article>
                     );
                   })}
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>

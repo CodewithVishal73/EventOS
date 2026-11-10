@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertCircle, Mail } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import LogoMark from '../ui/LogoMark';
+import Button from '../ui/Button';
+import styles from './AuthPage.module.css';
 
 export default function ForgotPasswordPage({ isOrganizer = false }) {
   const toast = useToast();
@@ -27,104 +31,81 @@ export default function ForgotPasswordPage({ isOrganizer = false }) {
   };
 
   return (
-    <div className="el-auth-page animate-fade-in">
-      <div className="el-auth-layout">
-        <div className="el-auth-form-column">
-          <div className="el-auth-form-inner" style={{ maxWidth: '420px' }}>
-            <Link to="/" className="el-auth-logo">
-              <span className="el-auth-logo-badge">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" fill="#eff6ff" stroke={isOrganizer ? '#4f46e5' : '#2563eb'} strokeWidth="2" />
-                  <path d="M12 2L2 7L12 12L22 7L12 2Z" fill={isOrganizer ? '#4f46e5' : '#2563eb'} />
-                </svg>
-              </span>
-              <span>
-                Event<span style={{ color: isOrganizer ? '#4f46e5' : '#2563eb' }}>OS</span>
-              </span>
-            </Link>
+    <div className={styles.page}>
+      <div className={styles.card}>
+        <Link to="/" className={styles.brand} aria-label="EventOS home">
+          <LogoMark size={28} />
+          <span className={styles.brandWordmark}>
+            Event<span className={styles.brandAccent}>OS</span>
+          </span>
+        </Link>
 
-            <h1 className="el-auth-title">Reset Your Password</h1>
-            <p className="el-auth-subtitle">
-              Enter the email associated with your account, and we will send you a secure link to reset your password.
-            </p>
-
-            {submitted ? (
-              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '1.25rem', textAlign: 'center' }}>
-                <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>✉️</div>
-                <h3 style={{ color: '#166534', fontWeight: 700, marginBottom: '0.5rem' }}>Check Your Email</h3>
-                <p style={{ fontSize: '0.875rem', color: '#15803d', lineHeight: 1.5, marginBottom: '1.25rem' }}>
-                  If an account matches <strong>{email}</strong>, we have dispatched secure password reset instructions.
-                </p>
-                <Link to={isOrganizer ? '/organizer/login' : '/login'} className="btn btn-primary btn-sm">
-                  Back to Sign In
-                </Link>
-              </div>
-            ) : (
-              <>
-                {error && (
-                  <div className="el-auth-error">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="12" y1="8" x2="12" y2="12" />
-                      <line x1="12" y1="16" x2="12.01" y2="16" />
-                    </svg>
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="el-auth-form">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="forgot-email">Email Address</label>
-                    <input
-                      id="forgot-email"
-                      type="email"
-                      className="form-control"
-                      placeholder="user@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-full el-auth-submit-btn"
-                    style={{ background: isOrganizer ? '#4f46e5' : '#2563eb' }}
-                    disabled={loading}
-                  >
-                    {loading ? <><span className="spinner" /> Sending Link...</> : 'Send Reset Link'}
-                  </button>
-                </form>
-
-                <div className="el-auth-footer">
-                  <Link to={isOrganizer ? '/organizer/login' : '/login'} className="el-auth-link">
-                    ← Back to Sign In
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Reset your password</h1>
+          <p className={styles.subtitle}>
+            Enter the email address associated with your account to receive password reset instructions.
+          </p>
         </div>
 
-        {/* Right Art Banner */}
-        <div
-          className="el-auth-banner-column"
-          style={{
-            background: isOrganizer
-              ? 'linear-gradient(135deg, #1e1b4b 0%, #312e81 45%, #4f46e5 100%)'
-              : 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%)',
-          }}
-        >
-          <div className="el-auth-gradient-art" />
-          <div className="el-auth-quote-card">
-            <div className="el-quote-mark">“</div>
-            <p className="el-quote-text">
-              Zero-leak email enumeration protection and cryptographically hashed reset links keep campus credentials completely secure.
-            </p>
+        {error && (
+          <div className={styles.errorWell} role="alert">
+            <AlertCircle size={16} strokeWidth={2} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>{error}</span>
           </div>
+        )}
+
+        {submitted ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <span style={{ width: '48px', height: '48px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', borderRadius: 'var(--radius-sm)' }}>
+                <Mail size={24} strokeWidth={2} />
+              </span>
+            </div>
+            <div className={styles.successWell}>
+              <strong>Instructions dispatched</strong>
+              <div style={{ marginTop: '4px', fontSize: 'var(--text-xs)' }}>
+                If an account matches <strong>{email}</strong>, password reset steps have been sent.
+              </div>
+            </div>
+            <Link to={isOrganizer ? '/organizer/login' : '/login'}>
+              <Button variant="primary" fullWidth>
+                Back to Sign In
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className={styles.form}>
+            <div className={styles.group}>
+              <label className={styles.label} htmlFor="forgot-email">Account Email Address</label>
+              <input
+                id="forgot-email"
+                type="email"
+                className={styles.input}
+                placeholder="name@institution.edu"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              loading={loading}
+              fullWidth
+            >
+              Send Reset Link
+            </Button>
+          </form>
+        )}
+
+        <div className={styles.footer}>
+          Remember your password?{' '}
+          <Link to={isOrganizer ? '/organizer/login' : '/login'} className={styles.footerLink}>
+            Back to Sign In
+          </Link>
         </div>
       </div>
     </div>
   );
 }
-

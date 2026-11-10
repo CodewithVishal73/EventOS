@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertTriangle, Plus } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocket } from '../context/SocketContext';
-import EmptyState from '../organizer/components/EmptyState';
-import SkeletonLoader from '../organizer/components/SkeletonLoader';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import styles from './IncidentPages.module.css';
 
 const STATUS_STEPS = ['reported', 'assigned', 'accepted', 'on-the-way', 'arrived', 'resolved'];
 
@@ -17,7 +21,6 @@ export default function MyReportsPage() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Keep ref synchronized to check previous status outside updater callback
   const reportsRef = useRef(reports);
   useEffect(() => {
     reportsRef.current = reports;
@@ -38,7 +41,6 @@ export default function MyReportsPage() {
     loadReports();
   }, []);
 
-  // Real-time listener for user reports
   useEffect(() => {
     if (!socket || !user?._id) return;
 
@@ -57,7 +59,6 @@ export default function MyReportsPage() {
         return [updated, ...prev];
       });
 
-      // Avoid dispatching toast state inside the setReports updater to prevent React warning/error
       if (existing && updated.status && existing.status !== updated.status) {
         toast.info(`Update on incident: "${updated.title || existing.title}" -> ${String(updated.status).toUpperCase()}`);
       }
@@ -74,214 +75,117 @@ export default function MyReportsPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '800px', margin: '2rem auto', padding: '0 1rem' }}>
-        <SkeletonLoader count={3} type="card" />
+      <div className={styles.container}>
+        <Skeleton height="32px" width="220px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="100px" style={{ marginBottom: '12px' }} />
+        <Skeleton height="100px" />
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '1.5rem',
-        }}
-      >
+    <div className={styles.container}>
+      <header className={styles.header}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-            📋 My Incident Reports
-          </h1>
-          <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>
+          <h1 className={styles.title}>My Incident Reports</h1>
+          <p className={styles.subtitle}>
             Live status, dispatcher updates, and volunteer arrival tracking
           </p>
         </div>
 
-        <Link to="/report-incident" className="btn btn-primary btn-sm">
-          🚨 Report New Issue
+        <Link to="/report-incident" style={{ textDecoration: 'none' }}>
+          <Button variant="primary" size="sm">
+            <Plus size={14} style={{ marginRight: '4px' }} />
+            New Report
+          </Button>
         </Link>
-      </div>
+      </header>
 
       {reports.length === 0 ? (
         <EmptyState
-          icon="🛡️"
-          title="No Incident Reports"
-          description="You haven't reported any incidents or safety concerns for your registered events."
+          title="No Incidents Reported"
+          description="If you notice medical emergencies, crowd bottlenecks, or facilities issues, submit a report here."
           action={
-            <Link to="/events" className="btn btn-secondary btn-sm">
-              Discover Events
+            <Link to="/report-incident">
+              <Button variant="primary" size="sm">Report an Incident</Button>
             </Link>
           }
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div>
           {reports.map((report) => {
-            const isResolved = report.status === 'resolved';
-            const isCancelled = report.status === 'cancelled';
-            const currIdx = STATUS_STEPS.indexOf(report.status);
-
+            const currentStepIdx = STATUS_STEPS.indexOf(report.status);
             return (
-              <div
-                key={report._id}
-                style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                }}
-              >
-                {/* Card Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '10px' }}>
+              <article key={report._id} className={styles.reportItem}>
+                <div className={styles.reportHeader}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                      <span
-                        style={{
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          textTransform: 'uppercase',
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          background: report.priority === 'critical' ? '#fee2e2' : '#eff6ff',
-                          color: report.priority === 'critical' ? '#dc2626' : '#2563eb',
-                        }}
-                      >
-                        {report.priority}
-                      </span>
-
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {report.event?.name || 'Event'} • Reported {new Date(report.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                      {report.title}
-                    </h3>
+                    <h2 className={styles.reportTitle}>{report.title}</h2>
+                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '2px', display: 'block' }}>
+                      Reported {new Date(report.createdAt).toLocaleString()}
+                      {report.event?.name && ` • Event: ${report.event.name}`}
+                      {report.location && ` • Location: ${report.location}`}
+                    </span>
                   </div>
 
-                  <span
-                    style={{
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      padding: '4px 10px',
-                      borderRadius: '9999px',
-                      background: isResolved ? '#ecfdf5' : isCancelled ? '#f1f5f9' : '#fffbeb',
-                      color: isResolved ? '#047857' : isCancelled ? '#475569' : '#b45309',
-                    }}
-                  >
-                    {report.status}
-                  </span>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <Pill variant={report.priority === 'critical' ? 'danger' : 'neutral'}>
+                      {report.priority}
+                    </Pill>
+                    <Pill variant={report.status === 'resolved' ? 'in' : 'quiet'}>
+                      {report.status}
+                    </Pill>
+                  </div>
                 </div>
 
-                {/* Details */}
-                <p style={{ fontSize: '0.9rem', color: '#334155', margin: '0 0 10px' }}>
-                  {report.description}
-                </p>
+                {report.description && (
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: 'var(--space-2) 0' }}>
+                    {report.description}
+                  </p>
+                )}
 
-                <div style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '1rem' }}>
-                  📍 <strong>{report.location || 'Venue'}</strong>
-                  {report.zone?.name && <span> ({report.zone.name})</span>}
-                </div>
-
-                {/* Dispatch Status */}
-                <div
-                  style={{
-                    background: '#f8fafc',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    marginBottom: '1rem',
-                    fontSize: '0.85rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <span style={{ color: '#64748b' }}>Assigned Volunteer: </span>
-                      <strong>{report.assignedTo?.name || 'Awaiting dispatch'}</strong>
-                      {/* Volunteer phone only shown if shareVolunteerPhone is explicitly true */}
-                      {report.assignedTo?.phone && (
-                        <span style={{ color: '#059669', marginLeft: '6px' }}>
-                          (📞 {report.assignedTo.phone})
-                        </span>
-                      )}
-                    </div>
-                    {report.eta && (
-                      <span style={{ color: '#d97706', fontWeight: 600 }}>
-                        ⏳ ETA: {report.eta}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 'var(--text-xs)', margin: 'var(--space-2) 0', color: 'var(--color-muted)' }}>
+                  <div>
+                    <span>Assigned Volunteer: </span>
+                    <strong style={{ color: 'var(--color-ink)' }}>{report.assignedTo?.name || 'Awaiting dispatch'}</strong>
+                    {report.assignedTo?.phone && (
+                      <span style={{ color: 'var(--color-accent)', marginLeft: '6px' }}>
+                        (📞 {report.assignedTo.phone})
                       </span>
                     )}
                   </div>
+                  {report.eta && (
+                    <span style={{ fontWeight: 600, color: 'var(--color-ink)' }}>
+                      ETA: {report.eta}
+                    </span>
+                  )}
                 </div>
 
-                {/* Step Progress Tracker */}
-                {!isCancelled && (
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
-                      {STATUS_STEPS.map((st, i) => {
-                        const isDone = currIdx >= i;
-                        const isCurrent = currIdx === i;
+                {/* Status progression tracker */}
+                <div className={styles.stepTracker}>
+                  {STATUS_STEPS.map((step, idx) => {
+                    const isDone = currentStepIdx > idx;
+                    const isActive = currentStepIdx === idx;
+                    return (
+                      <span
+                        key={step}
+                        className={`${styles.stepPill}${isActive ? ` ${styles.stepPillActive}` : ''}${
+                          isDone ? ` ${styles.stepPillDone}` : ''
+                        }`}
+                      >
+                        {step.replace('-', ' ')}
+                      </span>
+                    );
+                  })}
+                </div>
 
-                        return (
-                          <div
-                            key={st}
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              flex: 1,
-                              position: 'relative',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: '18px',
-                                height: '18px',
-                                borderRadius: '50%',
-                                background: isDone ? '#10b981' : '#e2e8f0',
-                                border: isCurrent ? '3px solid #6ee7b7' : 'none',
-                                zIndex: 2,
-                              }}
-                            />
-                            <span
-                              style={{
-                                fontSize: '0.65rem',
-                                marginTop: '4px',
-                                textTransform: 'capitalize',
-                                color: isDone ? '#047857' : '#94a3b8',
-                                fontWeight: isCurrent ? 800 : 500,
-                                textAlign: 'center',
-                              }}
-                            >
-                              {st === 'on-the-way' ? 'En Route' : st}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Resolution Note if resolved */}
-                {isResolved && report.resolutionNote && (
-                  <div
-                    style={{
-                      marginTop: '12px',
-                      background: '#ecfdf5',
-                      border: '1px solid #a7f3d0',
-                      padding: '8px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.85rem',
-                      color: '#065f46',
-                    }}
-                  >
-                    <strong>Resolution Note:</strong> {report.resolutionNote}
-                  </div>
-                )}
-              </div>
+                <div style={{ marginTop: 'var(--space-3)', display: 'flex', justifyContent: 'flex-end' }}>
+                  <Link to={`/incidents/${report._id}`} style={{ textDecoration: 'none' }}>
+                    <Button variant="secondary" size="sm">
+                      View Details
+                    </Button>
+                  </Link>
+                </div>
+              </article>
             );
           })}
         </div>

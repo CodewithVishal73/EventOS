@@ -1,8 +1,22 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  CheckCircle2,
+  AlertCircle,
+  Building,
+  Globe,
+  Shield,
+  Edit2,
+  Copy,
+  LogOut,
+  ArrowUpRight
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../lib/api';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import styles from './ProfilePage.module.css';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
@@ -29,7 +43,7 @@ export default function ProfilePage() {
       } else if (res.data.token) {
         localStorage.setItem('eventos_organizer_token', res.data.token);
         localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
-        toast.success('Organizer Access Granted!', 'Your account has been upgraded to organizer.');
+        toast.success('Organizer Access Granted', 'Your account has been upgraded to organizer.');
         navigate('/organizer/dashboard');
       }
     } catch (err) {
@@ -49,7 +63,6 @@ export default function ProfilePage() {
     try {
       const res = await api.post('/auth/resend-verification', { email: user.email });
       if (res.data.smtpConfigured === false && res.data.verifyUrl) {
-        // No SMTP configured — show link directly in UI
         setVerifyLink(res.data.verifyUrl);
         toast.info('Verification Link Ready', 'SMTP not configured. Use the link below to verify your email.');
       } else {
@@ -67,8 +80,7 @@ export default function ProfilePage() {
     try {
       const res = await api.post('/auth/verify-direct');
       if (res.data.success) {
-        toast.success('Email Verified!', 'Your email has been verified successfully.');
-        // Reload user from server to get updated emailVerifiedAt
+        toast.success('Email Verified', 'Your email has been verified successfully.');
         window.location.reload();
       }
     } catch (err) {
@@ -100,337 +112,268 @@ export default function ProfilePage() {
   };
 
   return (
-    <div style={{ maxWidth: '650px', margin: '2rem auto', padding: '0 1rem 4rem' }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-text-primary, #0f172a)' }}>
-          My Account & Profile
-        </h1>
-        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary, #64748b)' }}>
+    <div className={styles.container}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>My Account & Profile</h1>
+        <p className={styles.subtitle}>
           Manage your personal information, verified college affiliation, and security.
         </p>
-      </div>
+      </header>
 
-      {/* Profile Card */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.75rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '1.5rem',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>Personal Details</h2>
+      {/* Personal Details */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>Personal Details</h2>
           {!editing ? (
-            <button
+            <Button
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
               onClick={() => setEditing(true)}
-              style={{ fontSize: '0.8rem', padding: '4px 10px' }}
             >
-              ✏️ Edit
-            </button>
+              <Edit2 size={14} style={{ marginRight: '4px' }} />
+              Edit
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="ghost"
+              size="sm"
               onClick={() => setEditing(false)}
-              style={{ fontSize: '0.8rem', padding: '4px 10px' }}
             >
               Cancel
-            </button>
+            </Button>
           )}
         </div>
 
         {!editing ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.9rem' }}>
-            <div>
-              <span style={{ color: '#64748b', fontSize: '0.8rem', display: 'block' }}>FULL NAME</span>
-              <strong style={{ color: '#0f172a' }}>{user.name}</strong>
+          <div className={styles.rowList}>
+            <div className={styles.rowItem}>
+              <span className={styles.label}>FULL NAME</span>
+              <strong className={styles.value}>{user.name}</strong>
             </div>
-            <div>
-              <span style={{ color: '#64748b', fontSize: '0.8rem', display: 'block' }}>EMAIL ADDRESS</span>
-              <span style={{ color: '#0f172a' }}>{user.email}</span>
+            <div className={styles.rowItem}>
+              <span className={styles.label}>EMAIL ADDRESS</span>
+              <span className={styles.value}>{user.email}</span>
             </div>
-            <div>
-              <span style={{ color: '#64748b', fontSize: '0.8rem', display: 'block' }}>PHONE NUMBER</span>
-              <span style={{ color: '#0f172a' }}>{user.phone || 'Not provided'}</span>
+            <div className={styles.rowItem}>
+              <span className={styles.label}>PHONE NUMBER</span>
+              <span className={styles.value}>{user.phone || 'Not provided'}</span>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
-                Full Name
-              </label>
+          <form onSubmit={handleSaveProfile} className={styles.form}>
+            <div className={styles.inputGroup}>
+              <label className={styles.label}>Full Name</label>
               <input
                 type="text"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 required
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.9rem',
-                }}
+                className={styles.input}
               />
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
-                Phone Number
-              </label>
+            <div className={styles.inputGroup}>
+              <label className={styles.label}>Phone Number</label>
               <input
                 type="text"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 placeholder="+91 98765 43210"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.9rem',
-                }}
+                className={styles.input}
               />
             </div>
             <div>
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={saving}
+                variant="primary"
+                size="sm"
+                loading={saving}
               >
-                {saving ? 'Saving...' : 'Save Profile'}
-              </button>
+                Save Profile
+              </Button>
             </div>
           </form>
         )}
-      </div>
+      </section>
 
-      {/* Email Verification Card */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.75rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '1.5rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-          Email Verification Status
-        </h2>
+      {/* Email Verification Status */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>Email Verification Status</h2>
+          <Pill variant={isVerified ? 'in' : 'danger'}>
+            {isVerified ? 'Verified' : 'Unverified'}
+          </Pill>
+        </div>
 
         {isVerified ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#15803d' }}>
-            <span style={{ fontSize: '1.25rem' }}>✅</span>
+          <div className={styles.statusRow}>
+            <CheckCircle2 size={20} style={{ color: 'var(--color-accent)' }} />
             <div>
-              <strong>Email Verified</strong>
-              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
+                Email Verified
+              </strong>
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
                 Verified on {new Date(user.emailVerifiedAt).toLocaleDateString()}
-              </div>
+              </span>
             </div>
           </div>
         ) : (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', marginBottom: '0.5rem' }}>
-              <span style={{ fontSize: '1.25rem' }}>⚠️</span>
-              <strong>Email Unverified</strong>
+            <div className={styles.statusRow} style={{ marginBottom: 'var(--space-2)' }}>
+              <AlertCircle size={20} style={{ color: 'var(--color-danger)' }} />
+              <div>
+                <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
+                  Email Unverified
+                </strong>
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
+                  Verification is required before registering for events or campus activities.
+                </span>
+              </div>
             </div>
-            <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.4, marginBottom: '1rem' }}>
-              Verification is required before you can register for events or access college-restricted activities.
-            </p>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
+
+            <div className={styles.actions}>
+              <Button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={handleResend}
-                disabled={resending}
+                loading={resending}
               >
-                {resending ? 'Sending...' : 'Resend Verification Link'}
-              </button>
-              <button
+                Resend Verification Link
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-primary btn-sm"
+                variant="primary"
+                size="sm"
                 onClick={handleVerifyDirect}
-                disabled={verifyingDirect}
-                style={{ background: '#059669', borderColor: '#059669', fontSize: '0.8rem' }}
+                loading={verifyingDirect}
               >
-                {verifyingDirect ? 'Verifying...' : '⚡ Verify Directly (Dev)'}
-              </button>
+                Verify Directly (Dev)
+              </Button>
             </div>
 
             {verifyLink && (
-              <div style={{
-                marginTop: '1rem',
-                padding: '0.85rem 1rem',
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: '8px',
-              }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#15803d', marginBottom: '0.4rem' }}>
-                  🔗 Verification Link (SMTP not configured — use this link):
+              <div className={styles.infoBanner}>
+                <div style={{ fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                  Verification Link (SMTP not configured):
                 </div>
-                <a
-                  href={verifyLink}
-                  style={{
-                    fontSize: '0.78rem',
-                    color: '#1d4ed8',
-                    wordBreak: 'break-all',
-                    display: 'block',
-                    marginBottom: '0.5rem',
-                  }}
-                >
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', wordBreak: 'break-all', marginBottom: '8px' }}>
                   {verifyLink}
-                </a>
-                <button
+                </div>
+                <Button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ fontSize: '0.75rem', padding: '3px 10px' }}
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     navigator.clipboard.writeText(verifyLink);
-                    toast.success('Copied!', 'Verification link copied to clipboard.');
+                    toast.success('Copied', 'Verification link copied to clipboard.');
                   }}
                 >
-                  📋 Copy Link
-                </button>
+                  <Copy size={12} style={{ marginRight: '4px' }} />
+                  Copy Link
+                </Button>
               </div>
             )}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* College Affiliation Card */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.75rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '2rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-          College Affiliation
-        </h2>
+      {/* College Affiliation */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>College Affiliation</h2>
+          <Pill variant={user.college ? 'in' : 'neutral'}>
+            {user.college ? 'Affiliated' : 'Independent'}
+          </Pill>
+        </div>
 
         {user.college ? (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '1.25rem' }}>🏛️</span>
-              <strong style={{ fontSize: '1rem', color: '#0f172a' }}>
+              <Building size={18} style={{ color: 'var(--color-accent)' }} />
+              <strong style={{ fontSize: 'var(--text-base)', color: 'var(--color-ink)' }}>
                 {user.college.name}
               </strong>
             </div>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', lineHeight: 1.4 }}>
-              Your account is affiliated with {user.college.name} via verified institutional email domain. You have full access to view, join, and register for events exclusive to this campus.
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '4px 0 0' }}>
+              Your account is affiliated with {user.college.name} via verified institutional email domain.
             </p>
           </div>
         ) : (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '1.25rem' }}>🌐</span>
-              <strong style={{ fontSize: '1rem', color: '#0f172a' }}>
+              <Globe size={18} style={{ color: 'var(--color-muted)' }} />
+              <strong style={{ fontSize: 'var(--text-base)', color: 'var(--color-ink)' }}>
                 Independent / Public Access
               </strong>
             </div>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', lineHeight: 1.4 }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '4px 0 0' }}>
               Your email address is not affiliated with a recognized college domain. You have access to all public college fests and events.
             </p>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Become an Organizer Card */}
+      {/* Organizer Privileges / Upgrade */}
       {user.role === 'attendee' && (
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid #c7d2fe',
-            padding: '1.75rem',
-            boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-            marginBottom: '2rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <span style={{ fontSize: '1.75rem', lineHeight: 1 }}>🎯</span>
-            <div style={{ flex: 1 }}>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#312e81', marginBottom: '0.35rem' }}>
-                Organize Campus Events & Lead Operations
-              </h2>
-              <p style={{ fontSize: '0.85rem', color: '#4338ca', lineHeight: 1.4, marginBottom: '1rem' }}>
-                Want to publish hackathons, coordinate volunteer teams, manage live incident command, and deploy offline packs for your college?
-              </p>
-              {isVerified ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ background: '#4f46e5', borderColor: '#4f46e5' }}
-                  onClick={handleUpgradeToOrganizer}
-                  disabled={upgrading}
-                >
-                  {upgrading ? 'Upgrading Account...' : '🚀 Upgrade to Organizer Account'}
-                </button>
-              ) : (
-                <div style={{ fontSize: '0.8rem', color: '#b45309', fontWeight: 600 }}>
-                  ⚠️ Verify your email address above to unlock organizer privileges.
-                </div>
-              )}
-            </div>
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>Organize Events</h2>
+            <Pill variant="quiet">Role: Attendee</Pill>
           </div>
-        </div>
+          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '0 0 var(--space-4)' }}>
+            Publish hackathons, coordinate volunteer teams, manage live incident command, and deploy offline packs for your campus.
+          </p>
+          {isVerified ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleUpgradeToOrganizer}
+              loading={upgrading}
+            >
+              Upgrade to Organizer Account
+            </Button>
+          ) : (
+            <div className={styles.infoBanner}>
+              Verify your email address above to unlock organizer privileges.
+            </div>
+          )}
+        </section>
       )}
 
-      {/* Already Organizer Banner */}
       {['organizer', 'admin'].includes(user.role) && (
-        <div
-          style={{
-            background: '#ecfdf5',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid #a7f3d0',
-            padding: '1.25rem',
-            marginBottom: '2rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          <div>
-            <div style={{ fontWeight: 700, color: '#065f46', fontSize: '0.95rem' }}>
-              🛡️ Organizer & Ops Privileges Active
+        <section className={styles.card} style={{ borderColor: 'var(--color-border-strong)' }}>
+          <div className={styles.cardHeader}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Shield size={18} style={{ color: 'var(--color-accent)' }} />
+              <h2 className={styles.cardTitle}>Organizer Privileges Active</h2>
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#047857' }}>
-              You have access to the EventOS Operations Command center.
-            </div>
+            <Pill variant="in">Staff</Pill>
           </div>
-          <a
-            href="/organizer/dashboard"
-            className="btn btn-primary btn-sm"
-            style={{ background: '#059669', borderColor: '#059669' }}
-          >
-            Open Ops Dashboard ↗
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: '0 0 var(--space-4)' }}>
+            You have active operations access to manage events, registrations, and campus incidents.
+          </p>
+          <a href="/organizer/dashboard" style={{ textDecoration: 'none' }}>
+            <Button variant="primary" size="sm">
+              Open Ops Dashboard
+              <ArrowUpRight size={14} style={{ marginLeft: '4px' }} />
+            </Button>
           </a>
-        </div>
+        </section>
       )}
 
       {/* Logout */}
-      <div style={{ textAlign: 'center' }}>
-        <button
+      <div style={{ textAlign: 'center', marginTop: 'var(--space-8)' }}>
+        <Button
           type="button"
-          className="btn btn-secondary"
+          variant="secondary"
           onClick={handleLogout}
-          style={{ minWidth: '150px' }}
         >
+          <LogOut size={16} style={{ marginRight: '6px' }} />
           Sign Out
-        </button>
+        </Button>
       </div>
     </div>
   );

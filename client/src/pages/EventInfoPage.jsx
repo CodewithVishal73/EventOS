@@ -1,10 +1,24 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  FileText,
+  HelpCircle,
+  Phone,
+  Mail,
+  Download,
+  BookOpen,
+  ChevronDown,
+  ChevronUp
+} from 'lucide-react';
 import api from '../lib/api';
 import { getEventPack } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import EmptyState from '../organizer/components/EmptyState';
-import SkeletonLoader from '../organizer/components/SkeletonLoader';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import styles from './EventInfoPage.module.css';
 
 export default function EventInfoPage() {
   const { id } = useParams();
@@ -17,7 +31,6 @@ export default function EventInfoPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  // Search filter for FAQs
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
 
@@ -33,7 +46,6 @@ export default function EventInfoPage() {
       let contactList = [];
       let docList = [];
 
-      // Check offline pack first
       try {
         const cached = await getEventPack(id);
         if (mounted && cached?.event) {
@@ -43,7 +55,7 @@ export default function EventInfoPage() {
           docList = cached.documents || [];
         }
       } catch {
-        // IDB lookup failed
+        // IDB fallback
       }
 
       if (isOnline) {
@@ -89,7 +101,10 @@ export default function EventInfoPage() {
     if (!faqSearch.trim()) return faqs;
     const q = faqSearch.trim().toLowerCase();
     return faqs.filter(
-      (f) => f.question?.toLowerCase().includes(q) || f.answer?.toLowerCase().includes(q) || f.category?.toLowerCase().includes(q)
+      (f) =>
+        f.question?.toLowerCase().includes(q) ||
+        f.answer?.toLowerCase().includes(q) ||
+        f.category?.toLowerCase().includes(q)
     );
   }, [faqs, faqSearch]);
 
@@ -102,22 +117,23 @@ export default function EventInfoPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '900px', margin: '2rem auto', padding: '0 1rem' }}>
-        <SkeletonLoader count={4} type="row" />
+      <div className={styles.container}>
+        <Skeleton height="32px" width="220px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="100px" style={{ marginBottom: '16px' }} />
+        <Skeleton height="100px" />
       </div>
     );
   }
 
   if (notFound || !event) {
     return (
-      <div style={{ maxWidth: '600px', margin: '4rem auto', padding: '0 1rem' }}>
+      <div className={styles.container} style={{ maxWidth: '600px', margin: '4rem auto', textAlign: 'center' }}>
         <EmptyState
-          icon="ℹ️"
           title="Information Not Available"
           description="The rules and FAQ directory for this event cannot be accessed."
           action={
-            <Link to="/events" className="btn btn-primary btn-sm">
-              Discover Other Events
+            <Link to="/events">
+              <Button variant="primary" size="sm">Discover Other Events</Button>
             </Link>
           }
         />
@@ -128,215 +144,141 @@ export default function EventInfoPage() {
   const reg = event.registration || {};
 
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      {/* Header & Back Link */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <Link
-          to={`/events/${id}`}
-          style={{ fontSize: '0.85rem', color: '#2563eb', textDecoration: 'none', fontWeight: 600 }}
-        >
-          ← Back to Event Details
-        </Link>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
-          Rules, FAQs & Key Contacts
-        </h1>
-        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+    <div className={styles.container}>
+      <Link to={`/events/${id}`} className={styles.backLink}>
+        <ArrowLeft size={14} /> Back to Event Details
+      </Link>
+
+      <header className={styles.header}>
+        <h1 className={styles.title}>Rules, FAQs & Key Contacts</h1>
+        <p className={styles.subtitle}>
           Everything you need to know before and during the event.
         </p>
-      </div>
+      </header>
 
-      {/* Registration Eligibility Card */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-          marginBottom: '1.75rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-          📋 Registration Requirements & Eligibility
-        </h2>
+      {/* Registration Eligibility */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>
+            <FileText size={18} /> Registration Requirements & Eligibility
+          </h2>
+        </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.875rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
           <div>
-            <strong>Mode:</strong>{' '}
+            <strong style={{ color: 'var(--color-ink)' }}>Mode: </strong>
             <span style={{ textTransform: 'capitalize' }}>
-              {reg.mode === 'none' ? 'Open Entry (Walk-In)' : reg.mode === 'external' ? 'External Portal' : 'EventOS Digital Pass'}
+              {reg.mode === 'none'
+                ? 'Open Entry (Walk-In)'
+                : reg.mode === 'external'
+                ? 'External Portal'
+                : 'EventOS Digital Pass'}
             </span>
           </div>
           {reg.eligibility && (
             <div>
-              <strong>Eligibility Criteria:</strong> {reg.eligibility}
+              <strong style={{ color: 'var(--color-ink)' }}>Eligibility: </strong> {reg.eligibility}
             </div>
           )}
           {reg.maxAttendees && (
             <div>
-              <strong>Capacity:</strong> Limited to {reg.maxAttendees} attendees
+              <strong style={{ color: 'var(--color-ink)' }}>Capacity: </strong> Limited to {reg.maxAttendees} attendees
             </div>
           )}
           {reg.opensAt && (
             <div>
-              <strong>Registration Window:</strong> {new Date(reg.opensAt).toLocaleDateString()}
+              <strong style={{ color: 'var(--color-ink)' }}>Registration Window: </strong> {new Date(reg.opensAt).toLocaleDateString()}
               {reg.closesAt && ` to ${new Date(reg.closesAt).toLocaleDateString()}`}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Rules Section (if rules exist) */}
+      {/* Official Rules */}
       {event.rules && (
-        <div
-          style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.5rem',
-            marginBottom: '1.75rem',
-          }}
-        >
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-            📜 Official Rules & Guidelines
-          </h2>
-          <div style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>
+              <BookOpen size={18} /> Official Rules & Guidelines
+            </h2>
+          </div>
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', whiteSpace: 'pre-wrap' }}>
             {event.rules}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Searchable FAQs Section */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-          marginBottom: '1.75rem',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
-            ❓ Frequently Asked Questions
+      {/* Searchable FAQs */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>
+            <HelpCircle size={18} /> Frequently Asked Questions
           </h2>
           <input
             type="text"
             value={faqSearch}
             onChange={(e) => setFaqSearch(e.target.value)}
             placeholder="Search FAQs..."
-            style={{
-              padding: '6px 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.85rem',
-              maxWidth: '240px',
-            }}
+            className={styles.faqSearchInput}
+            aria-label="Search FAQs"
           />
         </div>
 
         {filteredFaqs.length === 0 ? (
-          <div style={{ fontSize: '0.85rem', color: '#64748b', fontStyle: 'italic', padding: '1rem 0' }}>
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-3) 0' }}>
             {faqSearch ? 'No FAQs match your search.' : 'No FAQs published yet.'}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div>
             {filteredFaqs.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
-                <div
-                  key={faq._id || idx}
-                  style={{
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                  }}
-                >
+                <div key={faq._id || idx} className={styles.faqItem}>
                   <button
                     type="button"
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    style={{
-                      width: '100%',
-                      padding: '0.875rem 1rem',
-                      background: isOpen ? '#f8fafc' : '#ffffff',
-                      border: 'none',
-                      textAlign: 'left',
-                      fontWeight: 600,
-                      fontSize: '0.9rem',
-                      color: '#0f172a',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      cursor: 'pointer',
-                    }}
+                    className={`${styles.faqQuestion}${isOpen ? ` ${styles.faqQuestionOpen}` : ''}`}
                   >
                     <span>{faq.question}</span>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{isOpen ? '▲' : '▼'}</span>
+                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </button>
-
-                  {isOpen && (
-                    <div
-                      style={{
-                        padding: '1rem',
-                        fontSize: '0.85rem',
-                        color: '#334155',
-                        lineHeight: 1.5,
-                        background: '#ffffff',
-                        borderTop: '1px solid #f1f5f9',
-                      }}
-                    >
-                      {faq.answer}
-                    </div>
-                  )}
+                  {isOpen && <div className={styles.faqAnswer}>{faq.answer}</div>}
                 </div>
               );
             })}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Committee & Helpdesk Contacts */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-          marginBottom: '1.75rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem' }}>
-          📞 Event Coordinators & Helpdesk
-        </h2>
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>
+            <Phone size={18} /> Event Coordinators & Helpdesk
+          </h2>
+        </div>
 
         {contacts.length === 0 ? (
-          <div style={{ fontSize: '0.85rem', color: '#64748b', fontStyle: 'italic' }}>
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-2) 0' }}>
             No coordinator contacts listed for this event.
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1rem' }}>
+          <div className={styles.contactsGrid}>
             {contacts.map((c) => (
-              <div
-                key={c._id}
-                style={{
-                  padding: '1rem',
-                  borderRadius: '8px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{c.name}</div>
-                {c.role && <div style={{ fontSize: '0.8rem', color: '#4f46e5', fontWeight: 600 }}>{c.role}</div>}
-                {c.committee && <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{c.committee}</div>}
+              <div key={c._id} className={styles.contactCard}>
+                <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>{c.name}</strong>
+                {c.role && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 600 }}>{c.role}</span>}
+                {c.committee && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>{c.committee}</span>}
 
-                <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <div style={{ marginTop: 'var(--space-2)', fontSize: 'var(--text-xs)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {c.phone && (
-                    <a href={`tel:${c.phone}`} style={{ color: '#2563eb', textDecoration: 'none' }}>
-                      📞 {c.phone}
+                    <a href={`tel:${c.phone}`} style={{ color: 'var(--color-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Phone size={12} /> {c.phone}
                     </a>
                   )}
                   {c.email && (
-                    <a href={`mailto:${c.email}`} style={{ color: '#2563eb', textDecoration: 'none' }}>
-                      ✉️ {c.email}
+                    <a href={`mailto:${c.email}`} style={{ color: 'var(--color-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Mail size={12} /> {c.email}
                     </a>
                   )}
                 </div>
@@ -344,47 +286,31 @@ export default function EventInfoPage() {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Downloadable Documents Section */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem' }}>
-          📁 Downloadable Rulebooks & Assets
-        </h2>
+      {/* Downloadable Documents */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>
+            <Download size={18} /> Downloadable Rulebooks & Assets
+          </h2>
+        </div>
 
         {documents.length === 0 ? (
-          <div style={{ fontSize: '0.85rem', color: '#64748b', fontStyle: 'italic' }}>
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-2) 0' }}>
             No document attachments for this event.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
             {documents.map((doc) => (
-              <div
-                key={doc._id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.875rem 1rem',
-                  borderRadius: '8px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  flexWrap: 'wrap',
-                  gap: '0.5rem',
-                }}
-              >
+              <div key={doc._id} className={styles.docItem}>
                 <div>
-                  <strong style={{ color: '#0f172a', fontSize: '0.9rem' }}>{doc.title}</strong>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)', display: 'block' }}>
+                    {doc.title}
+                  </strong>
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
                     {doc.fileName} • {formatFileSize(doc.size)} • {doc.kind}
-                  </div>
+                  </span>
                 </div>
 
                 <a
@@ -392,16 +318,18 @@ export default function EventInfoPage() {
                   download={doc.fileName}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn btn-secondary btn-sm"
-                  style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+                  style={{ textDecoration: 'none' }}
                 >
-                  ⬇️ Download
+                  <Button variant="secondary" size="sm">
+                    <Download size={14} style={{ marginRight: '4px' }} />
+                    Download
+                  </Button>
                 </a>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

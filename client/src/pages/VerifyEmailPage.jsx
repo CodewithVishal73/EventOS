@@ -1,8 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, AlertCircle, Building } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import LogoMark from '../ui/LogoMark';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
+import styles from './AuthPage.module.css';
 
 export default function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -43,66 +48,73 @@ export default function VerifyEmailPage() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: 540, padding: '4rem 1rem 5rem', textAlign: 'center' }}>
-      <div className="card" style={{ padding: '2.5rem 2rem' }}>
+    <div className={styles.page}>
+      <div className={styles.card}>
+        <Link to="/" className={styles.brand} aria-label="EventOS home">
+          <LogoMark size={28} />
+          <span className={styles.brandWordmark}>
+            Event<span className={styles.brandAccent}>OS</span>
+          </span>
+        </Link>
+
         {loading ? (
-          <div>
-            <div className="spinner spinner-lg" style={{ margin: '0 auto 1.5rem' }} />
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 0.5rem' }}>Verifying your email...</h1>
-            <p style={{ color: 'var(--color-text-secondary)', margin: 0, fontSize: '0.9rem' }}>
-              Resolving institutional domain affiliation with EventOS.
+          <div style={{ textAlign: 'center', padding: 'var(--space-6) 0' }}>
+            <h1 className={styles.title}>Verifying email address</h1>
+            <p className={styles.subtitle} style={{ marginTop: 'var(--space-2)' }}>
+              Resolving institutional domain affiliation with EventOS...
             </p>
           </div>
         ) : verified ? (
-          <div className="animate-scale-in">
-            <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>🎉</div>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.5rem' }}>Email Verified Successfully!</h1>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <span style={{ width: '48px', height: '48px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', borderRadius: 'var(--radius-sm)' }}>
+                <CheckCircle2 size={24} strokeWidth={2} />
+              </span>
+            </div>
+            <div className={styles.header}>
+              <h1 className={styles.title}>Email verified</h1>
+              <p className={styles.subtitle}>
+                Your email address has been confirmed.
+              </p>
+            </div>
+
             {affiliation ? (
-              <div style={{ margin: '1rem 0 1.5rem', padding: '1rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px' }}>
-                <div style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: '#1e40af', fontWeight: 700, letterSpacing: '0.04em' }}>
-                  Affiliated Institution
+              <div className={styles.infoWell} style={{ textAlign: 'left' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <Building size={16} />
+                  <strong>Affiliation: {affiliation.collegeName}</strong>
                 </div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e3a8a', marginTop: '0.25rem' }}>
-                  🏛️ {affiliation.name}
+                <div>Status: <Pill variant="in">Affiliated</Pill></div>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '4px' }}>
+                  Domain: {affiliation.domain}
                 </div>
-                <p style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: '#3b82f6' }}>
-                  You can now register for all private and campus-exclusive events hosted by {affiliation.name}!
-                </p>
               </div>
             ) : (
-              <div style={{ margin: '1rem 0 1.5rem', padding: '1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                <div style={{ fontSize: '0.9rem', color: '#475569' }}>
-                  Your personal email is verified. You have full access to explore and attend all public events across the network!
-                </div>
+              <div className={styles.infoWell}>
+                Account verified. You can now register for all open campus events and workshops.
               </div>
             )}
-            <button className="btn btn-primary btn-full" onClick={() => navigate('/events')}>
-              Explore Events Now →
-            </button>
-          </div>
-        ) : error ? (
-          <div className="animate-scale-in">
-            <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>⚠️</div>
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 0.5rem', color: '#b91c1c' }}>Verification Failed</h1>
-            <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '1.5rem' }}>{error}</p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-              <Link to="/login" className="btn btn-secondary">
-                Go to Login
-              </Link>
-              <Link to="/register" className="btn btn-primary">
-                Create Account
-              </Link>
-            </div>
+
+            <Button
+              variant="primary"
+              onClick={() => navigate('/events')}
+              fullWidth
+            >
+              Browse Events
+            </Button>
           </div>
         ) : (
-          <div>
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>✉️</div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 0.5rem' }}>Verify Email Address</h1>
-            <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-              No verification token was supplied. Please click the verification link sent to your email inbox.
-            </p>
-            <Link to="/login" className="btn btn-secondary">
-              Back to Login
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
+            <div className={styles.header}>
+              <h1 className={styles.title}>Verification failed</h1>
+              <p className={styles.subtitle}>
+                {error || 'The email verification token is missing or invalid.'}
+              </p>
+            </div>
+            <Link to="/login">
+              <Button variant="secondary" fullWidth>
+                Back to Sign In
+              </Button>
             </Link>
           </div>
         )}
@@ -110,4 +122,3 @@ export default function VerifyEmailPage() {
     </div>
   );
 }
-

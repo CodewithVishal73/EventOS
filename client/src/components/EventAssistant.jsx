@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { HelpCircle, Send, ThumbsUp, ThumbsDown, Check, ExternalLink } from 'lucide-react';
 import api from '../lib/api';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import Button from '../ui/Button';
+import Pill from '../ui/Pill';
 
 const QUICK_PROMPTS = [
   'What time does the event start?',
@@ -20,7 +23,6 @@ export default function EventAssistant({ eventId, eventName }) {
   const [history, setHistory] = useState([]);
   const [feedbackGiven, setFeedbackGiven] = useState({});
 
-  // Check if assistant is enabled on mount
   useEffect(() => {
     let mounted = true;
     if (!eventId) return;
@@ -83,79 +85,65 @@ export default function EventAssistant({ eventId, eventName }) {
     }
   };
 
-  const handleFeedback = async (entryId, helpful) => {
-    if (feedbackGiven[entryId]) return;
-    setFeedbackGiven((prev) => ({ ...prev, [entryId]: helpful }));
+  const handleFeedback = async (entryId, isHelpful) => {
+    if (feedbackGiven[entryId] !== undefined) return;
+    setFeedbackGiven((prev) => ({ ...prev, [entryId]: isHelpful }));
 
     try {
-      await api.post(`/events/${eventId}/assistant/feedback`, { helpful });
+      await api.post(`/events/${eventId}/assistant/feedback`, {
+        helpful: isHelpful,
+      });
     } catch {
-      // Non-blocking
+      // Ignored
     }
   };
 
-  // If assistant feature flag is disabled, hide completely
   if (checking || !enabled) {
     return null;
   }
 
   return (
-    <div
+    <section
       style={{
-        background: 'var(--color-surface, #ffffff)',
-        borderRadius: 'var(--radius-md, 12px)',
-        border: '1px solid var(--color-border, #e2e8f0)',
-        padding: '1.5rem',
-        marginBottom: '1.5rem',
-        boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
+        background: 'var(--color-paper)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-sm)',
+        padding: 'var(--space-6)',
+        marginTop: 'var(--space-8)',
       }}
+      aria-label="Event Assistant"
     >
-      {/* Header with automated tag */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1.25rem' }}>🤖</span>
-          <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+          <HelpCircle size={18} style={{ color: 'var(--color-accent)' }} />
+          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
             Ask About This Event
           </h2>
         </div>
-        <span
-          style={{
-            fontSize: '0.7rem',
-            fontWeight: 600,
-            background: '#e0e7ff',
-            color: '#4338ca',
-            padding: '2px 8px',
-            borderRadius: '999px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-          }}
-        >
-          Automated Assistant
-        </span>
+        <Pill variant="quiet">Automated Assistant</Pill>
       </div>
 
-      <p style={{ fontSize: '0.825rem', color: '#64748b', lineHeight: 1.4, marginBottom: '1rem' }}>
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '0 0 var(--space-4)' }}>
         Answers strictly and exclusively from published schedule, FAQs, venue, and rules for <strong>{eventName}</strong> with verified sources.
       </p>
 
-      {/* Offline message guard */}
       {!isOnline ? (
         <div
           style={{
-            background: '#fffbeb',
-            border: '1px solid #fef3c7',
-            borderRadius: '8px',
-            padding: '0.875rem',
-            color: '#92400e',
-            fontSize: '0.85rem',
+            background: 'var(--color-paper-2)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: 'var(--space-3)',
+            color: 'var(--color-ink-2)',
+            fontSize: 'var(--text-xs)',
           }}
         >
-          ⚠️ <strong>Assistant is not available offline.</strong> Please browse the downloaded schedule and FAQs above.
+          <strong>Assistant is not available offline.</strong> Please browse the downloaded schedule and FAQs above.
         </div>
       ) : (
         <>
           {/* Quick Prompts */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: 'var(--space-4)' }}>
             {QUICK_PROMPTS.map((promptText, idx) => (
               <button
                 key={idx}
@@ -163,17 +151,17 @@ export default function EventAssistant({ eventId, eventName }) {
                 onClick={() => handleAsk(promptText)}
                 disabled={loading}
                 style={{
-                  fontSize: '0.75rem',
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  color: '#334155',
+                  fontSize: 'var(--text-xs)',
+                  background: 'var(--color-paper-2)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 'var(--space-1) var(--space-3)',
+                  color: 'var(--color-ink)',
                   cursor: loading ? 'not-allowed' : 'pointer',
                   textAlign: 'left',
                 }}
               >
-                💬 {promptText}
+                {promptText}
               </button>
             ))}
           </div>
@@ -184,7 +172,7 @@ export default function EventAssistant({ eventId, eventName }) {
               e.preventDefault();
               handleAsk();
             }}
-            style={{ marginBottom: '1rem' }}
+            style={{ marginBottom: 'var(--space-4)' }}
           >
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
@@ -197,23 +185,26 @@ export default function EventAssistant({ eventId, eventName }) {
                 aria-label="Ask about this event"
                 style={{
                   flex: 1,
-                  padding: '0.6rem 0.85rem',
-                  fontSize: '0.875rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--color-border, #cbd5e1)',
-                  background: '#ffffff',
+                  padding: 'var(--space-2) var(--space-3)',
+                  fontSize: 'var(--text-sm)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--color-border-strong)',
+                  background: 'var(--color-paper)',
+                  color: 'var(--color-ink)',
+                  minHeight: '40px',
                 }}
               />
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="sm"
                 disabled={loading || question.trim().length < 3}
-                className="btn btn-primary btn-sm"
-                style={{ padding: '0 1rem', whiteSpace: 'nowrap' }}
+                loading={loading}
               >
-                {loading ? 'Searching...' : 'Ask'}
-              </button>
+                Ask
+              </Button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#94a3b8', marginTop: '4px', paddingLeft: '2px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '4px', paddingLeft: '2px' }}>
               <span>Strictly grounded answers with citations</span>
               <span>{question.length}/250</span>
             </div>
@@ -221,38 +212,37 @@ export default function EventAssistant({ eventId, eventName }) {
 
           {/* Conversation history */}
           {history.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', marginTop: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginTop: 'var(--space-4)' }}>
               {history.map((item) => (
                 <div
                   key={item.id}
                   style={{
-                    background: '#f8fafc',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
-                    padding: '0.875rem',
-                    fontSize: '0.875rem',
+                    background: 'var(--color-paper-2)',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--color-border)',
+                    padding: 'var(--space-4)',
+                    fontSize: 'var(--text-xs)',
                   }}
                 >
-                  <div style={{ fontWeight: 600, color: '#0f172a', marginBottom: '6px' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--color-ink)', marginBottom: '4px' }}>
                     Q: {item.question}
                   </div>
 
                   {item.error ? (
-                    <div style={{ color: '#dc2626', fontSize: '0.825rem' }}>{item.error}</div>
+                    <div style={{ color: 'var(--color-danger)', fontSize: 'var(--text-xs)' }}>{item.error}</div>
                   ) : item.answer === null ? (
-                    <div style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.825rem' }}>
+                    <div style={{ color: 'var(--color-muted)', fontStyle: 'italic', fontSize: 'var(--text-xs)' }}>
                       Retrieving event information and verifying citations...
                     </div>
                   ) : (
                     <div>
-                      <p style={{ color: '#334155', lineHeight: 1.5, margin: '0 0 8px 0' }}>
+                      <p style={{ color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '0 0 var(--space-2)' }}>
                         {item.answer}
                       </p>
 
-                      {/* Source Citation Pills */}
                       {item.sources && item.sources.length > 0 && (
-                        <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+                        <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px dashed var(--color-border)' }}>
+                          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
                             Verified Sources:
                           </span>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -269,11 +259,12 @@ export default function EventAssistant({ eventId, eventName }) {
                                   key={sIdx}
                                   to={linkPath}
                                   style={{
-                                    fontSize: '0.75rem',
-                                    background: '#e2e8f0',
-                                    color: '#1e293b',
+                                    fontSize: 'var(--text-xs)',
+                                    background: 'var(--color-paper)',
+                                    color: 'var(--color-ink)',
+                                    border: '1px solid var(--color-border)',
                                     padding: '2px 8px',
-                                    borderRadius: '4px',
+                                    borderRadius: 'var(--radius-sm)',
                                     textDecoration: 'none',
                                     display: 'inline-flex',
                                     alignItems: 'center',
@@ -281,9 +272,8 @@ export default function EventAssistant({ eventId, eventName }) {
                                     fontWeight: 500,
                                   }}
                                 >
-                                  <span>📌</span>
                                   <span>{src.title}</span>
-                                  <span style={{ fontSize: '0.65rem', color: '#64748b' }}>↗</span>
+                                  <ExternalLink size={10} style={{ color: 'var(--color-muted)' }} />
                                 </Link>
                               );
                             })}
@@ -291,21 +281,21 @@ export default function EventAssistant({ eventId, eventName }) {
                         </div>
                       )}
 
-                      {/* Anonymous Feedback Controls */}
+                      {/* Feedback */}
                       <div
                         style={{
-                          marginTop: '8px',
+                          marginTop: 'var(--space-2)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '8px',
-                          fontSize: '0.75rem',
-                          color: '#64748b',
+                          fontSize: 'var(--text-xs)',
+                          color: 'var(--color-muted)',
                         }}
                       >
                         <span>Was this helpful?</span>
                         {feedbackGiven[item.id] !== undefined ? (
-                          <span style={{ color: '#16a34a', fontWeight: 600 }}>
-                            ✓ Thank you for your feedback!
+                          <span style={{ color: 'var(--color-accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Check size={12} /> Thank you for your feedback!
                           </span>
                         ) : (
                           <div style={{ display: 'flex', gap: '4px' }}>
@@ -314,30 +304,32 @@ export default function EventAssistant({ eventId, eventName }) {
                               onClick={() => handleFeedback(item.id, true)}
                               style={{
                                 background: 'transparent',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: '4px',
+                                border: '1px solid var(--color-border-strong)',
+                                borderRadius: 'var(--radius-sm)',
                                 padding: '2px 6px',
                                 cursor: 'pointer',
-                                fontSize: '0.75rem',
+                                fontSize: 'var(--text-xs)',
+                                color: 'var(--color-ink)',
                               }}
                               aria-label="Helpful"
                             >
-                              👍 Yes
+                              Yes
                             </button>
                             <button
                               type="button"
                               onClick={() => handleFeedback(item.id, false)}
                               style={{
                                 background: 'transparent',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: '4px',
+                                border: '1px solid var(--color-border-strong)',
+                                borderRadius: 'var(--radius-sm)',
                                 padding: '2px 6px',
                                 cursor: 'pointer',
-                                fontSize: '0.75rem',
+                                fontSize: 'var(--text-xs)',
+                                color: 'var(--color-ink)',
                               }}
                               aria-label="Not helpful"
                             >
-                              👎 No
+                              No
                             </button>
                           </div>
                         )}
@@ -350,7 +342,6 @@ export default function EventAssistant({ eventId, eventName }) {
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }
-
