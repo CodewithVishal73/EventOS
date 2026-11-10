@@ -121,3 +121,25 @@ select:focus-visible {
 /* ── selection ──────────────────────────────────────────────── */
 ::selection { background: var(--color-accent-soft); color: var(--color-accent-soft-ink); }
 
+/* ── print ──────────────────────────────────────────────────── */
+@media print {
+  header, nav, footer, button, .skip-link, [role="navigation"] {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .container-public, .container-app {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  [class*="ticket"] {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin: 2cm auto !important;
+    box-shadow: none !important;
+  }
+}
+

@@ -19,28 +19,10 @@ export default function RuledListRow({
   className,
 }) {
   const isLink = Boolean(to || href || onClick);
-  const Tag = to ? Link : href ? 'a' : onClick ? 'div' : 'li';
-
-  const rowProps = to
-    ? { to }
-    : href
-    ? { href }
-    : onClick
-    ? { onClick, role: 'button', tabIndex: 0 }
-    : {};
-
   const hasDate = day !== undefined && day !== null;
 
-  return (
-    <Tag
-      className={clsx(
-        styles.row,
-        !hasDate && styles.noDate,
-        isLink && styles.clickable,
-        className
-      )}
-      {...rowProps}
-    >
+  const content = (
+    <>
       {hasDate && (
         <div className={styles.figure}>
           {day}
@@ -57,7 +39,33 @@ export default function RuledListRow({
           {actions}
         </div>
       )}
-    </Tag>
+    </>
+  );
+
+  return (
+    <li
+      className={clsx(
+        styles.row,
+        !hasDate && styles.noDate,
+        isLink && styles.clickable,
+        className
+      )}
+    >
+      {to ? (
+        <Link to={to} className={styles.linkWrap}>
+          {content}
+        </Link>
+      ) : href ? (
+        <a href={href} className={styles.linkWrap}>
+          {content}
+        </a>
+      ) : onClick ? (
+        <div role="button" tabIndex={0} onClick={onClick} className={styles.linkWrap}>
+          {content}
+        </div>
+      ) : (
+        content
+      )}
+    </li>
   );
 }
-
