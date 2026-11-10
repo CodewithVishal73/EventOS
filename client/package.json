@@ -1,40 +1,48 @@
 {
-    "name":  "eventos-client",
-    "private":  true,
-    "version":  "1.0.0",
-    "type":  "module",
-    "scripts":  {
-                    "dev":  "vite",
-                    "build":  "vite build",
-                    "preview":  "vite preview",
-                    "test":  "vitest run",
-                    "lint":  "oxlint -c .oxlintrc.json"
-                },
-    "dependencies":  {
-                         "axios":  "^1.9.0",
-                         "date-fns":  "^4.1.0",
-                         "html5-qrcode":  "^2.3.8",
-                         "idb":  "^8.0.3",
-                         "leaflet":  "^1.9.4",
-                         "qrcode":  "^1.5.4",
-                         "react":  "^19.2.8",
-                         "react-dom":  "^19.2.8",
-                         "react-leaflet":  "^5.0.0",
-                         "react-router-dom":  "^7.6.3",
-                         "socket.io-client":  "^4.8.1",
-                         "undici":  "6.21.1"
-                     },
-    "devDependencies":  {
-                            "@testing-library/react":  "^16.3.3",
-                            "@testing-library/user-event":  "^14.6.8",
-                            "@vitejs/plugin-react":  "^6.1.1",
-                            "jsdom":  "^30.1.3",
-                            "oxlint":  "^1.90.0",
-                            "vite":  "^8.3.0",
-                            "vite-plugin-pwa":  "^2.0.0",
-                            "vitest":  "^5.0.5"
-                        },
-    "overrides":  {
-                      "undici":  "6.21.1"
-                  }
+    "name": "eventos-client",
+    "private": true,
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "test": "vitest run",
+        "lint": "oxlint -c .oxlintrc.json",
+        "check:ui-parity": "node scripts/check-ui-parity.mjs",
+        "check:frontend-only": "node scripts/check-frontend-only.mjs"
+    },
+    "dependencies": {
+        "@fontsource-variable/epilogue": "^5.3.0",
+        "@fontsource/ibm-plex-mono": "^5.3.0",
+        "axios": "^1.9.0",
+        "clsx": "^2.1.1",
+        "date-fns": "^4.1.0",
+        "html5-qrcode": "^2.3.8",
+        "idb": "^8.0.3",
+        "leaflet": "^1.9.4",
+        "lucide-react": "^1.70.0",
+        "qrcode": "^1.5.4",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
+        "react-leaflet": "^5.0.0",
+        "react-router-dom": "^7.6.3",
+        "socket.io-client": "^4.8.1",
+        "undici": "6.21.1"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.0",
+        "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14.6.8",
+        "@vitejs/plugin-react": "^6.1.1",
+        "culori": "^4.0.2",
+        "jsdom": "^30.1.3",
+        "oxlint": "^1.90.0",
+        "vite": "^8.3.0",
+        "vite-plugin-pwa": "^2.0.0",
+        "vitest": "^5.0.5"
+    },
+    "overrides": {
+        "undici": "6.21.1"
+    }
 }
