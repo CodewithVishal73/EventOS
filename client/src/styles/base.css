@@ -1,0 +1,123 @@
+/* EventOS base resets and global primitives */
+
+/* ── reset ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; }
+
+/* ── page ───────────────────────────────────────────────────── */
+html { font-size: 16px; scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font: 400 var(--text-md)/1.55 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── headings ───────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--color-ink);
+  line-height: 1.08;
+  margin: 0;
+  overflow-wrap: break-word;
+  min-width: 0;
+  font-weight: 700;
+}
+h1 { font-size: var(--text-3xl); letter-spacing: var(--tracking-head); }
+h2 { font-size: var(--text-2xl); letter-spacing: var(--tracking-head); }
+h3 { font-size: var(--text-xl);  letter-spacing: var(--tracking-head); }
+
+/* ── text ───────────────────────────────────────────────────── */
+p { margin: 0; max-width: var(--measure); }
+a { color: var(--color-ink); font-weight: 600; }
+strong { font-weight: 700; }
+small  { font-size: var(--text-xs); }
+
+/* ── images and media ───────────────────────────────────────── */
+img, svg, video { display: block; max-width: 100%; }
+
+/* ── lists ──────────────────────────────────────────────────── */
+ul, ol { list-style: none; margin: 0; padding: 0; }
+
+/* ── focus visible (global) ─────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* ── skip link ──────────────────────────────────────────────── */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: var(--space-md);
+  z-index: 9999;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus-visible { top: var(--space-md); }
+
+/* ── layout containers ──────────────────────────────────────── */
+.container-public {
+  width: 100%;
+  max-width: var(--container-public);
+  margin-inline: auto;
+  padding-inline: var(--space-lg);
+}
+.container-app {
+  width: 100%;
+  max-width: var(--container-app);
+  margin-inline: auto;
+  padding-inline: var(--space-lg);
+}
+
+/* ── ruled list primitives ──────────────────────────────────── */
+.ruled-list {
+  border-top: 1px solid var(--color-ink);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ruled-list > li {
+  border-bottom: 1px solid var(--color-rule);
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-md) 0;
+}
+
+/* ── well ───────────────────────────────────────────────────── */
+.well {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-well);
+  padding: var(--space-lg);
+}
+
+/* ── mono helper ────────────────────────────────────────────── */
+.font-mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+
+/* ── reduced motion ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── selection ──────────────────────────────────────────────── */
+::selection { background: var(--color-accent-soft); color: var(--color-accent-soft-ink); }
+

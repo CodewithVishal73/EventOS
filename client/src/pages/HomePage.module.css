@@ -1,0 +1,116 @@
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: var(--space-2xl);
+  padding: 80px 0 72px;
+  align-items: start;
+}
+
+.heroTitle {
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.heroLead {
+  font-size: var(--text-lg);
+  color: var(--color-muted);
+  margin: var(--space-md) 0 var(--space-xl);
+  max-width: 38ch;
+  line-height: 1.5;
+}
+
+.heroActions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.band {
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  width: 100%;
+}
+
+.bandRow {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 560px);
+  gap: var(--space-2xl);
+  align-items: center;
+  padding: 72px 0;
+}
+
+.bandTitle {
+  color: var(--color-on-ink);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-head);
+  line-height: 1.1;
+  margin: 0 0 var(--space-md);
+}
+
+.bandText {
+  color: var(--color-on-ink-2);
+  font-size: var(--text-lg);
+  max-width: 36ch;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.section {
+  padding: 64px 0;
+}
+
+.sectionTitle {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--color-ink);
+  margin-bottom: var(--space-xs);
+  letter-spacing: var(--tracking-head);
+}
+
+.sectionDesc {
+  font-size: var(--text-md);
+  color: var(--color-muted);
+  margin-bottom: var(--space-xl);
+  max-width: 50ch;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-xl);
+  border-top: 1px solid var(--color-ink);
+  padding-top: var(--space-lg);
+}
+
+.colTitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-ink);
+  margin-bottom: var(--space-2xs);
+}
+
+.colText {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
+    padding: 48px 0;
+  }
+  .bandRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
+    padding: 48px 0;
+  }
+}
+

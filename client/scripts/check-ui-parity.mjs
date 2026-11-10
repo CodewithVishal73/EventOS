@@ -137,3 +137,4 @@ if (isDirectRun) {
     console.log(`✅ check:ui-parity PASSED: All ${current.routes.length} routes, ${current.apiCalls.length} API calls, ${current.formFieldNames.length} form fields, and ${current.dataTestIds.length} testids match baseline.`);
   }
 }
+

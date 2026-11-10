@@ -1,0 +1,82 @@
+/* EventOS design system: front-desk v1 */
+/* waive: second color, functional danger red for errors, destructive actions and cancelled or rejected states only */
+
+:root {
+  /* ── paper and ink ───────────────────────────────────────── */
+  --color-paper:   #FEFDFB;   /* oklch(99.5% 0.003 100) page background */
+  --color-paper-2: #F6F5F2;   /* oklch(97%   0.004 100) wells, bands */
+  --color-paper-3: #ECEBE7;   /* oklch(94%   0.006 100) skeletons, quiet tags */
+  --color-ink:     #0D0D0D;   /* oklch(16%   0     0  ) */
+  --color-ink-2:   #292929;   /* oklch(28%   0     0  ) body text */
+  --color-muted:   #525252;   /* oklch(44%   0     0  ) secondary, 7.7:1 on paper */
+  --color-rule:    #DBDBD8;   /* oklch(89%   0.004 100) hairlines between rows */
+  --color-rule-2:  #EAE9E7;   /* oklch(93.5% 0.003 100) quieter dividers */
+  --color-border-strong: #868686; /* oklch(62% 0 0) control boundaries, 3.6:1 */
+
+  /* ── the one meaning color: in, open, valid, focus ──────── */
+  --color-accent:          #00746D; /* oklch(50% 0.095 188) 5.5:1 on paper */
+  --color-accent-ink:      #FEFDFB;
+  --color-accent-soft:     #C3F3EF; /* oklch(93% 0.05 190) pill + well fill */
+  --color-accent-soft-ink: #022D2B; /* 12.3:1 on accent-soft */
+  --color-focus: var(--color-accent);
+
+  /* ── functional danger: errors, destructive, cancelled ──── */
+  --color-danger:          #A52A26; /* oklch(48% 0.16 27) 7:1 on paper */
+  --color-danger-soft:     #FFE7E4;
+  --color-danger-soft-ink: #691211; /* 10.5:1 on danger-soft */
+
+  /* ── on-ink: text and rules on black bands and tickets ──── */
+  --color-on-ink:      #FEFDFB;
+  --color-on-ink-2:    #D6D6D6;
+  --color-on-ink-rule: #5B5B5B;
+  --ticket-cut: var(--color-paper); /* set to the surface the ticket sits on */
+
+  /* ── typography ─────────────────────────────────────────── */
+  --font-sans: "Epilogue Variable", "Epilogue", ui-sans-serif, system-ui,
+               -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --tracking-display: -0.03em;
+  --tracking-head:    -0.015em;
+
+  /* ── type scale (ratio 1.2, fixed in app) ───────────────── */
+  --text-xs:      0.8125rem;  /* 13px  captions, labels */
+  --text-sm:      0.875rem;   /* 14px  UI, table cells */
+  --text-md:      1rem;       /* 16px  body */
+  --text-lg:      1.1875rem;  /* 19px  lead, row names */
+  --text-xl:      1.4375rem;  /* 23px  h3 */
+  --text-2xl:     1.75rem;    /* 28px  h2 */
+  --text-3xl:     2.125rem;   /* 34px  h1 in app */
+  --text-display: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem); /* landing + event title */
+
+  /* ── space (4px base) ───────────────────────────────────── */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs:  8px;
+  --space-sm:  12px;
+  --space-md:  16px;
+  --space-lg:  24px;
+  --space-xl:  40px;
+  --space-2xl: 64px;
+
+  /* ── shape ──────────────────────────────────────────────── */
+  --radius-well:    12px;   /* wells, images, dialogs */
+  --radius-control: 10px;  /* buttons, inputs */
+  --radius-small:   6px;   /* small chips, kbd */
+  --radius-pill:    999px; /* tags, avatars, switches */
+  --rule-hair:      1px;
+
+  /* ── elevation (floats only) ────────────────────────────── */
+  --shadow-float: 0 16px 32px rgb(13 13 13 / 0.16);
+  --scrim:        rgb(13 13 13 / 0.5);
+
+  /* ── motion ─────────────────────────────────────────────── */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out:  cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* ── layout ─────────────────────────────────────────────── */
+  --container-public: 1160px;
+  --container-app:    1320px;
+  --measure:          68ch;
+}
+

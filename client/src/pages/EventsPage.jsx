@@ -6,9 +6,12 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSocket } from '../context/SocketContext';
-import StatusBadge from '../organizer/components/StatusBadge';
-import EmptyState from '../organizer/components/EmptyState';
-import SkeletonLoader from '../organizer/components/SkeletonLoader';
+import RuledListRow from '../ui/RuledListRow';
+import MonthDivider from '../ui/MonthDivider';
+import EmptyState from '../ui/EmptyState';
+import Skeleton from '../ui/Skeleton';
+import Pill, { statusVariant, statusLabel } from '../ui/Pill';
+import Button from '../ui/Button';
 import Pagination from '../organizer/components/Pagination';
 
 export default function EventsPage() {
@@ -25,8 +28,8 @@ export default function EventsPage() {
   // Filters
   const [search, setSearch] = useState('');
   const [eventType, setEventType] = useState('');
-  const [status, setStatus] = useState(''); // '' (all active/upcoming), 'live', 'completed'
-  const [priceFilter, setPriceFilter] = useState('all'); // 'all', 'free', 'paid'
+  const [status, setStatus] = useState('');
+  const [priceFilter, setPriceFilter] = useState('all');
   const [myCollegeOnly, setMyCollegeOnly] = useState(false);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -60,7 +63,7 @@ export default function EventsPage() {
     try {
       const q = new URLSearchParams({
         page: String(page),
-        limit: '12',
+        limit: '15',
       });
 
       if (search.trim()) q.append('q', search.trim());
@@ -88,7 +91,6 @@ export default function EventsPage() {
         }
       }
     } catch {
-      // Fallback to offline cached packs if network fetch fails
       try {
         const packs = await getAllEventPacks();
         setEvents(
@@ -112,7 +114,7 @@ export default function EventsPage() {
     e.stopPropagation();
 
     if (!user) {
-      toast.info('Please sign in to register or RSVP for this event');
+      toast.info('Sign In Required', 'Please sign in to register or RSVP for this event.');
       return;
     }
 
@@ -126,13 +128,13 @@ export default function EventsPage() {
     try {
       const res = await api.post(`/events/${ev._id}/register`);
       if (res.data.success) {
-        toast.success('🎉 RSVP Confirmed!', 'Digital pass issued. View in My Passes.');
+        toast.success('Registration Confirmed', 'Digital pass issued. View in My Passes.');
         setEvents((prev) =>
           prev.map((item) => (item._id === ev._id ? { ...item, isRegistered: true } : item))
         );
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'RSVP failed. Please open event details.');
+      toast.error('RSVP Failed', err.response?.data?.message || 'Please open event details.');
     } finally {
       setQuickRsvpId(null);
     }
@@ -142,7 +144,6 @@ export default function EventsPage() {
     fetchEvents();
   }, [fetchEvents]);
 
-  // Real-time synchronization when organizer publishes, unpublishes or updates an event
   useEffect(() => {
     if (!socket) return;
 
@@ -178,63 +179,54 @@ export default function EventsPage() {
     setPage(1);
   };
 
+  // Group events by local month
+  const eventsByMonth = events.reduce((acc, ev) => {
+    const d = ev.startDate ? new Date(ev.startDate) : null;
+    const monthKey = d
+      ? d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      : 'Upcoming';
+    if (!acc[monthKey]) acc[monthKey] = [];
+    acc[monthKey].push(ev);
+    return acc;
+  }, {});
+
   return (
-    <div className="discover-page" style={{ maxWidth: '1200px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
-      {/* Header Banner */}
-      <div style={{ marginBottom: '1.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-text-primary, #0f172a)' }}>
-            Discover College Events
+    <div className="container-public" style={{ padding: 'var(--space-xl) var(--space-md) var(--space-2xl)' }}>
+      {/* Header */}
+      <div style={{ marginBottom: 'var(--space-xl)' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--space-sm)' }}>
+          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 700, color: 'var(--color-ink)' }}>
+            Find events
           </h1>
           {isOfflineView && (
-            <span
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                background: '#fef3c7',
-                color: '#b45309',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-              }}
-            >
-              ⚡ Offline Mode (Cached Packs)
-            </span>
+            <Pill variant="neutral">Offline mode</Pill>
           )}
         </div>
-        <p style={{ fontSize: '0.9rem', color: 'var(--color-text-secondary, #64748b)' }}>
-          Explore fests, hackathons, workshops, and student conferences across campuses.
+        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-2xs)' }}>
+          Explore conferences, workshops, hackathons, and gatherings across campuses.
         </p>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.25rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '1.75rem',
-        }}
-      >
+      {/* Filter Row */}
+      <div className="well" style={{ marginBottom: 'var(--space-xl)', padding: 'var(--space-md)' }}>
         <form onSubmit={handleSearchSubmit}>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-            <div style={{ flex: '1 1 280px' }}>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="🔍 Search events, tracks, tags, or venues..."
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.9rem',
-                  outline: 'none',
-                }}
-              />
-            </div>
+          <div style={{ display: 'flex', gap: 'var(--space-sm)', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search events, tracks, tags, or venues..."
+              style={{
+                flex: '1 1 240px',
+                minHeight: '44px',
+                padding: '0 var(--space-sm)',
+                borderRadius: 'var(--radius-control)',
+                border: '1px solid var(--color-border-strong)',
+                background: 'var(--color-paper)',
+                color: 'var(--color-ink)',
+                font: '400 var(--text-sm)/1 var(--font-sans)',
+              }}
+            />
 
             <select
               value={eventType}
@@ -243,15 +235,17 @@ export default function EventsPage() {
                 setPage(1);
               }}
               style={{
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.85rem',
-                background: '#ffffff',
+                minHeight: '44px',
+                padding: '0 var(--space-sm)',
+                borderRadius: 'var(--radius-control)',
+                border: '1px solid var(--color-border-strong)',
+                background: 'var(--color-paper)',
+                color: 'var(--color-ink)',
+                font: '400 var(--text-sm)/1 var(--font-sans)',
               }}
             >
-              <option value="">All Event Types</option>
-              <option value="fest">College Fest</option>
+              <option value="">All event types</option>
+              <option value="fest">Campus fest</option>
               <option value="hackathon">Hackathon</option>
               <option value="workshop">Workshop</option>
               <option value="conference">Conference</option>
@@ -267,17 +261,19 @@ export default function EventsPage() {
                 setPage(1);
               }}
               style={{
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.85rem',
-                background: '#ffffff',
+                minHeight: '44px',
+                padding: '0 var(--space-sm)',
+                borderRadius: 'var(--radius-control)',
+                border: '1px solid var(--color-border-strong)',
+                background: 'var(--color-paper)',
+                color: 'var(--color-ink)',
+                font: '400 var(--text-sm)/1 var(--font-sans)',
               }}
             >
-              <option value="">All Statuses (Upcoming & Live)</option>
-              <option value="live">🔴 Live Now</option>
+              <option value="">All statuses</option>
+              <option value="live">Live now</option>
               <option value="published">Upcoming</option>
-              <option value="completed">Past Events</option>
+              <option value="completed">Past</option>
             </select>
 
             <select
@@ -287,77 +283,52 @@ export default function EventsPage() {
                 setPage(1);
               }}
               style={{
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.85rem',
-                background: '#ffffff',
+                minHeight: '44px',
+                padding: '0 var(--space-sm)',
+                borderRadius: 'var(--radius-control)',
+                border: '1px solid var(--color-border-strong)',
+                background: 'var(--color-paper)',
+                color: 'var(--color-ink)',
+                font: '400 var(--text-sm)/1 var(--font-sans)',
               }}
             >
-              <option value="all">All Pricing</option>
-              <option value="free">✨ Free Events</option>
-              <option value="paid">🎟️ Paid Events</option>
+              <option value="all">All pricing</option>
+              <option value="free">Free</option>
+              <option value="paid">Paid tickets</option>
             </select>
 
-            <button type="submit" className="btn btn-primary btn-sm">
+            <Button type="submit" variant="primary">
               Search
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleResetFilters}
-            >
+            </Button>
+            <Button type="button" variant="secondary" onClick={handleResetFilters}>
               Reset
-            </button>
+            </Button>
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.85rem' }}>
-            {user?.college && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={myCollegeOnly}
-                  onChange={(e) => {
-                    setMyCollegeOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                />
-                <span>🏛️ My College Events Only ({user.college.name})</span>
+          {user?.college && (
+            <div style={{ marginTop: 'var(--space-sm)', display: 'flex', alignItems: 'center', gap: 'var(--space-xs)', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
+                id="collegeOnly"
+                checked={myCollegeOnly}
+                onChange={(e) => {
+                  setMyCollegeOnly(e.target.checked);
+                  setPage(1);
+                }}
+              />
+              <label htmlFor="collegeOnly" style={{ color: 'var(--color-ink)', fontWeight: 600 }}>
+                My College Events Only ({user.college.name})
               </label>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
-              <span>From:</span>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value);
-                  setPage(1);
-                }}
-                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
-              />
-              <span>To:</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => {
-                  setToDate(e.target.value);
-                  setPage(1);
-                }}
-                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
-              />
             </div>
-          </div>
+          )}
         </form>
       </div>
 
-      {/* Events Grid */}
+      {/* Events List */}
       {loading ? (
-        <SkeletonLoader count={6} type="card" />
+        <Skeleton type="row" count={5} />
       ) : events.length === 0 ? (
         <EmptyState
-          icon="🎪"
           title="No events match your criteria"
           description={
             search || eventType || myCollegeOnly
@@ -365,222 +336,69 @@ export default function EventsPage() {
               : 'There are no active events published at this time.'
           }
           action={
-            (search || eventType || myCollegeOnly) ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleResetFilters}
-              >
-                Clear All Filters
-              </button>
-            ) : null
+            search || eventType || myCollegeOnly ? (
+              <Button variant="secondary" onClick={handleResetFilters}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button as={Link} to="/organizer/signup" variant="primary">
+                Organize an event
+              </Button>
+            )
           }
         />
       ) : (
-        <>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-              gap: '1.25rem',
-            }}
-          >
-            {events.map((ev) => {
-              const venueName = typeof ev.venue === 'object' ? ev.venue?.name : ev.venue;
-              const startDateFormatted = ev.startDate
-                ? new Date(ev.startDate).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })
-                : 'Date TBA';
+        <div>
+          {Object.entries(eventsByMonth).map(([month, monthEvents]) => (
+            <div key={month}>
+              <MonthDivider month={month} count={monthEvents.length} />
+              <ul className="ruled-list" style={{ borderTop: 0 }}>
+                {monthEvents.map((ev) => {
+                  const d = ev.startDate ? new Date(ev.startDate) : null;
+                  const day = d ? d.getDate() : undefined;
+                  const weekday = d ? d.toLocaleDateString(undefined, { weekday: 'short' }) : undefined;
+                  const venueName = typeof ev.venue === 'object' ? ev.venue?.name : ev.venue;
+                  const timeFormatted = d ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+                  const detail = [timeFormatted, venueName || 'Venue announced soon'].filter(Boolean).join(' · ');
 
-              return (
-                <div
-                  key={ev._id}
-                  style={{
-                    background: 'var(--color-surface, #ffffff)',
-                    borderRadius: 'var(--radius-md, 12px)',
-                    border: '1px solid var(--color-border, #e2e8f0)',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-                    transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                  }}
-                >
-                  {/* Banner */}
-                  {ev.bannerUrl ? (
-                    <div style={{ height: '140px', overflow: 'hidden', background: '#0f172a' }}>
-                      <img
-                        src={ev.bannerUrl}
-                        alt={`${ev.name} banner`}
-                        loading="lazy"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        height: '110px',
-                        background: 'linear-gradient(135deg, #1e293b 0%, #3b82f6 100%)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'rgba(255, 255, 255, 0.4)',
-                        fontSize: '2.5rem',
-                      }}
-                    >
-                      🎪
-                    </div>
-                  )}
+                  let pill = null;
+                  if (ev.isRegistered) {
+                    pill = <Pill variant="in">Registered</Pill>;
+                  } else if (ev.status === 'live') {
+                    pill = <Pill variant="in">Live now</Pill>;
+                  } else if (ev.isPaid && ev.price > 0) {
+                    pill = <Pill variant="neutral">{`$${ev.price}`}</Pill>;
+                  } else {
+                    pill = <Pill variant="in">Free</Pill>;
+                  }
 
-                  <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    {/* Badges */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '4px' }}>
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        {ev.isOfflinePack && (
-                          <span
-                            style={{
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              background: '#fef3c7',
-                              color: '#b45309',
-                              padding: '1px 6px',
-                              borderRadius: '4px',
-                            }}
+                  return (
+                    <RuledListRow
+                      key={ev._id}
+                      day={day}
+                      weekday={weekday}
+                      title={ev.name}
+                      detail={detail}
+                      pill={pill}
+                      to={`/events/${ev._id}`}
+                      actions={
+                        !ev.isRegistered && (!ev.isPaid || ev.price === 0) && ev.registration?.mode === 'internal' ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={(e) => handleQuickRsvp(e, ev)}
+                            disabled={quickRsvpId === ev._id}
                           >
-                            ⚡ Offline
-                          </span>
-                        )}
-                        <StatusBadge status={ev.status} />
-                        <StatusBadge status={ev.visibility} />
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            background: ev.isPaid && ev.price > 0 ? '#ede9fe' : '#ecfdf5',
-                            color: ev.isPaid && ev.price > 0 ? '#6d28d9' : '#047857',
-                            border: `1px solid ${ev.isPaid && ev.price > 0 ? '#ddd6fe' : '#a7f3d0'}`,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          {ev.isPaid && ev.price > 0 ? `🎟️ ${ev.price} ${ev.currency || 'USD'}` : '✨ FREE RSVP'}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
-                        {ev.eventType || 'Event'}
-                      </span>
-                    </div>
-
-                    {/* Title & Tagline */}
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.35rem' }}>
-                      <Link to={`/events/${ev._id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-                        {ev.name}
-                      </Link>
-                    </h2>
-
-                    {ev.tagline && (
-                      <p
-                        style={{
-                          fontSize: '0.85rem',
-                          color: '#475569',
-                          marginBottom: '0.75rem',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {ev.tagline}
-                      </p>
-                    )}
-
-                    <div style={{ marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', fontSize: '0.8rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                      <div>📅 {startDateFormatted}</div>
-                      <div>📍 {venueName || 'Venue TBD'}</div>
-                      {ev.college?.name && <div>🏛️ {ev.college.name}</div>}
-                    </div>
-                  </div>
-
-                  {/* Proper RSVP & Registration Action Bar */}
-                  <div
-                    style={{
-                      padding: '0.75rem 1.25rem',
-                      background: '#f8fafc',
-                      borderTop: '1px solid #e2e8f0',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
-                      {ev.registration?.mode === 'none'
-                        ? 'Open Entry'
-                        : ev.registration?.mode === 'external'
-                        ? 'External Link'
-                        : ev.isRegistered
-                        ? '✅ Registered'
-                        : ev.isPaid && ev.price > 0
-                        ? `Ticket: ${ev.price} ${ev.currency || 'USD'}`
-                        : 'Free Admission'}
-                    </span>
-
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      {ev.isRegistered ? (
-                        <Link
-                          to="/my-tickets"
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.75rem', padding: '4px 8px', color: '#047857', borderColor: '#a7f3d0' }}
-                        >
-                          ✓ My Pass
-                        </Link>
-                      ) : ev.registration?.mode === 'internal' && (!ev.isPaid || ev.price === 0) ? (
-                        <button
-                          type="button"
-                          onClick={(e) => handleQuickRsvp(e, ev)}
-                          disabled={quickRsvpId === ev._id}
-                          className="btn btn-primary btn-sm"
-                          style={{
-                            fontSize: '0.75rem',
-                            padding: '4px 10px',
-                            background: '#059669',
-                            borderColor: '#059669',
-                          }}
-                        >
-                          {quickRsvpId === ev._id ? 'RSVPing...' : '⚡ Quick RSVP'}
-                        </button>
-                      ) : ev.registration?.mode === 'internal' && ev.isPaid && ev.price > 0 ? (
-                        <Link
-                          to={`/events/${ev._id}`}
-                          className="btn btn-primary btn-sm"
-                          style={{
-                            fontSize: '0.75rem',
-                            padding: '4px 10px',
-                            background: '#4f46e5',
-                            borderColor: '#4f46e5',
-                          }}
-                        >
-                          Get Ticket (${ev.price})
-                        </Link>
-                      ) : null}
-
-                      <Link to={`/events/${ev._id}`} className="btn btn-secondary btn-sm" style={{ fontSize: '0.75rem', padding: '4px 8px' }}>
-                        Details →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                            {quickRsvpId === ev._id ? 'Registering...' : 'Register'}
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
 
           {!isOfflineView && (
             <Pagination
@@ -590,7 +408,7 @@ export default function EventsPage() {
               onPageChange={(p) => setPage(p)}
             />
           )}
-        </>
+        </div>
       )}
     </div>
   );
