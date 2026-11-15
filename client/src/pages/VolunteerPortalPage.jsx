@@ -217,7 +217,7 @@ export default function VolunteerPortalPage() {
         </div>
         <Pill variant={connected ? 'in' : 'neutral'}>
           <Radio size={12} style={{ marginRight: '6px' }} />
-          {connected ? 'Ops live' : 'Connecting...'}
+          {connected ? 'Ops live' : 'Offline / queued'}
         </Pill>
       </header>
 

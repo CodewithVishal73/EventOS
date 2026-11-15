@@ -25,6 +25,10 @@ export default function MyTicketPage() {
   const [loadingQr, setLoadingQr] = useState(false);
 
   useEffect(() => {
+    document.title = 'My Tickets — EventOS';
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
 
     const loadRegistrations = async () => {

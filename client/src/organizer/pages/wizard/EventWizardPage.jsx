@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
@@ -99,6 +99,10 @@ export default function EventWizardPage() {
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    document.title = 'Create Event — EventOS';
+  }, []);
 
   const [formData, setFormData] = useState({
     // Step 1: Basics

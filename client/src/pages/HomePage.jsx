@@ -14,6 +14,10 @@ export default function HomePage() {
   const railRef = useRef(null);
 
   useEffect(() => {
+    document.title = 'EventOS — Every detail of your event, in one place';
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     api.get('/events', { params: { limit: 12 } })
       .then((res) => {
@@ -40,7 +44,7 @@ export default function HomePage() {
     }
   };
 
-  const displayName = user?.name || 'Dev Patel';
+  const displayName = user?.name || 'Pass Holder';
 
   return (
     <main>
@@ -343,15 +347,15 @@ export default function HomePage() {
                   <span>142 / 200</span>
                 </div>
                 <div className={styles.r2}>
-                  <span>{displayName}</span>
+                  <span>{user?.name || 'Main Hall Pass #142'}</span>
                   <span className="pill in">Checked in</span>
                 </div>
                 <div className={styles.r2}>
-                  <span>Main Hall Attendee</span>
+                  <span>Auditorium Pass #141</span>
                   <span className="pill in">Checked in</span>
                 </div>
                 <div className={styles.r2}>
-                  <span>Registered Attendee</span>
+                  <span>Reserved Entry #143</span>
                   <span className="pill">Registered</span>
                 </div>
               </div>

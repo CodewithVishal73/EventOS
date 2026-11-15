@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { HelpCircle, Send, ThumbsUp, ThumbsDown, Check, ExternalLink } from 'lucide-react';
 import api from '../lib/api';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { features } from '../config/features';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 
@@ -139,8 +138,7 @@ export default function EventAssistant({ eventId, eventName }) {
             fontSize: 'var(--text-xs)',
           }}
         >
-          <strong>{features.offline ? 'Assistant is not available offline.' : 'Assistant is currently unavailable.'}</strong>{' '}
-          {features.offline ? 'Please browse the downloaded schedule and FAQs above.' : 'Please browse the event schedule and FAQs.'}
+          <strong>Assistant is not available offline.</strong> Please browse the downloaded schedule and FAQs above.
         </div>
       ) : (
         <>

@@ -3,7 +3,6 @@ import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import EmptyState from '../../components/EmptyState';
-import { features } from '../../../config/features';
 
 // Lightweight pure SVG bar chart component that handles empty datasets safely
 function SvgBarChart({ data = [], xKey = 'label', yKey = 'value', height = 180, color = '#3b82f6' }) {
@@ -269,9 +268,9 @@ export default function TabAnalytics({ event, permissions = [], userRole = '' })
             </div>
 
             <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{features.offline ? 'Offline Pack Downloads' : 'Schedule Pack Downloads'}</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Offline Pack Downloads</div>
               <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#7c3aed' }}>{packDownloads.total}</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{features.offline ? `Offline sync share: ${incidents.offlineSyncShare}%` : `Direct sync share: ${incidents.offlineSyncShare}%`}</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Offline sync share: {incidents.offlineSyncShare}%</div>
             </div>
           </div>
 

@@ -71,7 +71,7 @@ export default function QRScannerPage() {
       if (res.data.success) {
         await saveGateRoster(res.data.data);
         setGateRoster(res.data.data);
-        toast.success('Gate Roster Downloaded', `${res.data.data.count} attendees saved for gate check-in.`);
+        toast.success('Gate Roster Downloaded', `${res.data.data.count} attendees saved for offline check-in.`);
       }
     } catch (err) {
       toast.error('Download Failed', err.response?.data?.message || 'Could not download gate roster.');
@@ -323,7 +323,7 @@ export default function QRScannerPage() {
           Pass verification
         </h1>
         <p style={{ fontSize: '0.875rem', color: 'var(--color-ink-2)' }}>
-          Cryptographic verification for entry tickets and live event schedule updates.
+          Offline cryptographic verification for entry tickets and live event schedule updates.
         </p>
       </div>
 
@@ -399,7 +399,8 @@ export default function QRScannerPage() {
             <strong style={{ fontSize: '18px', color: 'var(--ink, #0F0F10)' }}>Gate Check-in Mode</strong>
           </div>
           <p style={{ fontSize: '14px', color: 'var(--muted, #5E6068)', lineHeight: 1.5, marginBottom: '16px' }}>
-            Verify attendee tickets at the gate. Scans check against the gate roster, validate signatures, flag duplicates, and update attendee check-in records.
+            Verify attendee tickets offline with zero internet. Download the roster prior to the event; scans will check
+            against the local list, flag duplicates, and automatically queue check-in sync events.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -451,7 +452,7 @@ export default function QRScannerPage() {
                   onClick={handleDownloadRoster}
                   disabled={downloadingRoster || !selectedEventId}
                 >
-                  {downloadingRoster ? 'Downloading...' : 'Download Gate Roster'}
+                  {downloadingRoster ? 'Downloading...' : 'Download Offline Roster'}
                 </button>
               )}
             </div>

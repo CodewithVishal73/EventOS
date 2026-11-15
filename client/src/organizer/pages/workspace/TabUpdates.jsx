@@ -80,7 +80,7 @@ export default function TabUpdates({ event }) {
             Event Version Changelog & QR Broadcast
           </h2>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Every content adjustment automatically bumps the event version. Generate signed QR codes for on-venue broadcast to attendees.
+            Every content adjustment automatically bumps the pack version. Generate signed QR codes for on-venue broadcast to offline attendees.
           </p>
         </div>
       </div>
@@ -212,7 +212,7 @@ export default function TabUpdates({ event }) {
               {activeQr.summary}
             </h3>
             <p style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '1.25rem', lineHeight: 1.4 }}>
-              Display on screens or print physical placards. Attendees scan this QR to immediately update their event schedule.
+              Display on screens or print physical placards. Attendees scan this QR offline to immediately patch their local Event Pack.
             </p>
 
             <div style={{ display: 'inline-block', padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>

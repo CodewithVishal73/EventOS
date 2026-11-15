@@ -22,6 +22,7 @@ export default function RegisterPage() {
 
   // Pre-load Google script on mount
   useEffect(() => {
+    document.title = 'Create Account — EventOS';
     loadGoogleScript().catch(() => {});
   }, []);
 

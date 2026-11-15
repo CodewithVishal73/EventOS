@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -35,6 +35,7 @@ const EventPackPage = lazy(() => import('./pages/EventPackPage'));
 const VolunteerPortalPage = lazy(() => import('./pages/VolunteerPortalPage'));
 const MyReportsPage = lazy(() => import('./pages/MyReportsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // Lazy-load heavy map component
 const EventMapPage = lazy(() => import('./pages/EventMapPage'));
@@ -58,6 +59,7 @@ const RefFixture = lazy(() => import('./__design/RefFixture'));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100dvh' }}>
@@ -65,7 +67,10 @@ function ProtectedRoute({ children }) {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    const returnParam = location.pathname && location.pathname !== '/' ? `?returnTo=${encodeURIComponent(location.pathname + location.search)}` : '';
+    return <Navigate to={`/login${returnParam}`} replace />;
+  }
   return children;
 }
 
@@ -164,13 +169,9 @@ function AppRoutes() {
           <Route
             path="/events/:id/pack"
             element={
-              features.offline ? (
-                <ProtectedRoute>
-                  <EventPackPage />
-                </ProtectedRoute>
-              ) : (
-                <Navigate to="/events" replace />
-              )
+              <ProtectedRoute>
+                <EventPackPage />
+              </ProtectedRoute>
             }
           />
           <Route
@@ -265,8 +266,8 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Navigate to="/organizer/dashboard" replace />} />
         <Route path="/events/create" element={<Navigate to="/organizer/events/new" replace />} />
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* 404 Fallback */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
       </ErrorBoundary>
