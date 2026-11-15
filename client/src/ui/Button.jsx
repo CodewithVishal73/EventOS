@@ -12,19 +12,21 @@ export default function Button({
   variant = 'primary',
   size = 'md',
   full = false,
+  fullWidth = false,
   loading = false,
   as: Tag = 'button',
   className,
   disabled,
   ...props
 }) {
+  const isFull = full || fullWidth;
   return (
     <Tag
       className={clsx(
         styles.btn,
         styles[variant],
         size !== 'md' && styles[size],
-        full && styles.full,
+        isFull && styles.full,
         className
       )}
       disabled={Tag === 'button' ? disabled || loading : undefined}
