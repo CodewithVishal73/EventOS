@@ -1,123 +1,112 @@
 /**
- * Computes agenda item states (done, now, next, upcoming) for a live agenda board.
- * Pure function with no side effects — unit testable.
+ * Computes live agenda item statuses (Done, Now, Next, or normal).
+ * Pure function per Front Desk design system section 8.4.
  *
- * @param {Array<{ _id?: string, title: string, startTime: string, endTime?: string }>} items
- * @param {Date|string} currentTime
- * @param {string|Date} eventDate
- * @returns {Array<{ item: object, state: 'done' | 'now' | 'next' | 'upcoming', isNow: boolean, isNext: boolean, isDone: boolean }>}
+ * @param {Array<{ startTime: string, endTime?: string, title: string }>} items
+ * @param {Date} [now]
+ * @param {string|Date} [eventDate]
+ * @returns {Array<{ ...item, status: 'past'|'now'|'next'|null }>}
  */
-export function computeAgendaStates(items, currentTime = new Date(), eventDate = null) {
-  if (!Array.isArray(items) || items.length === 0) {
-    return [];
+export function computeAgendaStates(items = [], now = new Date(), eventDate) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  if (!eventDate) {
+    return items.map(item => ({ ...item, status: null, state: 'upcoming', isDone: false, isNow: false, isNext: false }));
   }
 
-  const now = currentTime instanceof Date ? currentTime : new Date(currentTime);
-  const nowMs = now.getTime();
+  const eDate = new Date(eventDate);
+  const nowDate = new Date(now);
 
-  // If eventDate is provided, verify whether today is the event day
-  if (eventDate) {
-    const eDate = eventDate instanceof Date ? eventDate : new Date(eventDate);
-    const isSameDay =
-      now.getFullYear() === eDate.getFullYear() &&
-      now.getMonth() === eDate.getMonth() &&
-      now.getDate() === eDate.getDate();
+  // Check if today matches the event date
+  const isSameDay =
+    eDate.getFullYear() === nowDate.getFullYear() &&
+    eDate.getMonth() === nowDate.getMonth() &&
+    eDate.getDate() === nowDate.getDate();
 
-    if (!isSameDay) {
-      // Not today: render normal rows without live states
-      return items.map((item) => ({
-        item,
-        state: 'upcoming',
-        isNow: false,
-        isNext: false,
-        isDone: false,
-      }));
-    }
+  if (!isSameDay) {
+    return items.map(item => ({ ...item, status: null, state: 'upcoming', isDone: false, isNow: false, isNext: false }));
   }
 
-  // Parse time strings or ISO dates for each item
-  const parsedItems = items.map((item) => {
-    let startMs = null;
-    let endMs = null;
+  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
 
-    if (item.startTime) {
-      if (item.startTime.includes('T') || item.startTime.includes('-')) {
-        startMs = new Date(item.startTime).getTime();
-      } else {
-        // e.g. "10:00" or "10:00 AM"
-        const [timePart, modifier] = item.startTime.split(' ');
-        const [rawH, rawM] = timePart.split(':').map(Number);
-        let h = rawH || 0;
-        const m = rawM || 0;
-        if (modifier === 'PM' && h < 12) h += 12;
-        if (modifier === 'AM' && h === 12) h = 0;
-        const d = new Date(now);
-        d.setHours(h, m, 0, 0);
-        startMs = d.getTime();
-      }
+  // Helper to parse HH:MM or ISO time to minutes from midnight
+  function parseToMinutes(timeStr) {
+    if (!timeStr) return null;
+    if (typeof timeStr === 'string' && timeStr.includes(':')) {
+      const parts = timeStr.split(':');
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (!isNaN(h) && !isNaN(m)) return h * 60 + m;
     }
-
-    if (item.endTime) {
-      if (item.endTime.includes('T') || item.endTime.includes('-')) {
-        endMs = new Date(item.endTime).getTime();
-      } else {
-        const [timePart, modifier] = item.endTime.split(' ');
-        const [rawH, rawM] = timePart.split(':').map(Number);
-        let h = rawH || 0;
-        const m = rawM || 0;
-        if (modifier === 'PM' && h < 12) h += 12;
-        if (modifier === 'AM' && h === 12) h = 0;
-        const d = new Date(now);
-        d.setHours(h, m, 0, 0);
-        endMs = d.getTime();
-      }
-    } else if (startMs) {
-      // Default duration: 45 minutes if no end time
-      endMs = startMs + 45 * 60 * 1000;
+    const d = new Date(timeStr);
+    if (!isNaN(d.getTime())) {
+      return d.getHours() * 60 + d.getMinutes();
     }
+    return null;
+  }
 
-    return { item, startMs, endMs };
+  const parsed = items.map((item, index) => {
+    const startMin = parseToMinutes(item.startTime || item.time);
+    let endMin = parseToMinutes(item.endTime);
+    return { item, index, startMin, endMin };
   });
 
-  // Check if any items have valid timestamps
-  const hasValidTimes = parsedItems.some((p) => p.startMs !== null && !isNaN(p.startMs));
-  if (!hasValidTimes) {
-    return items.map((item) => ({
-      item,
-      state: 'upcoming',
-      isNow: false,
-      isNext: false,
-      isDone: false,
-    }));
+  // If times are invalid, return with no states
+  if (parsed.some(p => p.startMin === null)) {
+    return items.map(item => ({ ...item, status: null }));
   }
 
-  let foundNow = false;
-  let foundNext = false;
-
-  return parsedItems.map((p) => {
-    const { item, startMs, endMs } = p;
-    if (startMs === null || isNaN(startMs)) {
-      return { item, state: 'upcoming', isNow: false, isNext: false, isDone: false };
-    }
-
-    if (nowMs >= startMs && (!endMs || nowMs < endMs)) {
-      foundNow = true;
-      return { item, state: 'now', isNow: true, isNext: false, isDone: false };
-    }
-
-    if (endMs && nowMs >= endMs) {
-      return { item, state: 'done', isNow: false, isNext: false, isDone: true };
-    }
-
-    if (nowMs < startMs) {
-      if (!foundNext) {
-        foundNext = true;
-        return { item, state: 'next', isNow: false, isNext: true, isDone: false };
+  // Infer end times from next item start if omitted
+  for (let i = 0; i < parsed.length; i++) {
+    if (parsed[i].endMin === null) {
+      if (i + 1 < parsed.length && parsed[i + 1].startMin !== null) {
+        parsed[i].endMin = parsed[i + 1].startMin;
+      } else {
+        parsed[i].endMin = parsed[i].startMin + 60; // default 1 hour
       }
-      return { item, state: 'upcoming', isNow: false, isNext: false, isDone: false };
     }
+  }
 
-    return { item, state: 'upcoming', isNow: false, isNext: false, isDone: false };
+  let nowIndex = -1;
+  for (let i = 0; i < parsed.length; i++) {
+    const { startMin, endMin } = parsed[i];
+    if (nowMinutes >= startMin && nowMinutes < endMin) {
+      nowIndex = i;
+      break;
+    }
+  }
+
+  // If between sessions or before start, find the next upcoming session
+  let nextIndex = -1;
+  if (nowIndex !== -1) {
+    if (nowIndex + 1 < parsed.length) {
+      nextIndex = nowIndex + 1;
+    }
+  } else {
+    for (let i = 0; i < parsed.length; i++) {
+      if (nowMinutes < parsed[i].startMin) {
+        nextIndex = i;
+        break;
+      }
+    }
+  }
+
+  return parsed.map(({ item, index, startMin, endMin }) => {
+    let status = null;
+    if (index === nowIndex) {
+      status = 'now';
+    } else if (index === nextIndex) {
+      status = 'next';
+    } else if (nowIndex !== -1 ? index < nowIndex : nowMinutes >= endMin) {
+      status = 'past';
+    }
+    const state = status === 'past' ? 'done' : (status || 'upcoming');
+    return {
+      ...item,
+      status,
+      state,
+      isDone: status === 'past',
+      isNow: status === 'now',
+      isNext: status === 'next',
+    };
   });
 }
-

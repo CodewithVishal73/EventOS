@@ -85,8 +85,6 @@
 /* ---- Reset & Base ---- */
 *, *::before, *::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
 html {
@@ -97,11 +95,8 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--color-bg);
-  background-image: 
-    linear-gradient(to right, rgba(226, 232, 240, 0.6) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(226, 232, 240, 0.6) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-color: #ffffff;
+  background-image: none;
   color: var(--color-text-primary);
   line-height: 1.6;
   min-height: 100dvh;
@@ -185,17 +180,13 @@ input, textarea, select {
    Cards
    ============================================================ */
 .card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--sp-6);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  text-decoration: none;
+  color: inherit;
 }
 
 .card:hover {
-  border-color: #cbd5e1;
-  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
 }
 
 .card-glass {
@@ -215,14 +206,29 @@ input, textarea, select {
   align-items: center;
   justify-content: center;
   gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-5);
-  border-radius: var(--radius-full);
-  font-weight: 600;
-  font-size: 0.875rem;
+  padding: 0 20px;
+  height: 42px;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 2px solid var(--ink, #0F0F10);
+  background: #ffffff;
+  color: var(--ink, #0F0F10);
+  box-shadow: none;
+  font-weight: 700;
+  font-size: 0.9375rem;
   letter-spacing: -0.01em;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition: transform 0.14s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.15s, border-color 0.15s, color 0.15s;
   white-space: nowrap;
   user-select: none;
+  box-sizing: border-box;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -230,20 +236,28 @@ input, textarea, select {
   cursor: not-allowed;
 }
 
-.btn-primary {
-  background: var(--color-primary);
-  color: #fff;
-  box-shadow: 0 4px 14px var(--color-primary-glow);
+.btn-primary,
+.btn.p,
+.btn.primary {
+  background: var(--blue, #2F5BFF) !important;
+  border-color: var(--blue, #2F5BFF) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px var(--color-primary-glow);
+.btn-primary:hover:not(:disabled),
+.btn.p:hover:not(:disabled),
+.btn.primary:hover:not(:disabled) {
+  background: var(--blue-deep, #1B3FD1) !important;
+  border-color: var(--blue-deep, #1B3FD1) !important;
+  color: #ffffff !important;
+  transform: translateY(-2px);
 }
 
-.btn-primary:active:not(:disabled) {
-  transform: translateY(0);
+.btn-primary:active:not(:disabled),
+.btn.p:active:not(:disabled),
+.btn.primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-secondary {
@@ -260,20 +274,17 @@ input, textarea, select {
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, var(--color-error), #b91c1c);
+  background: var(--color-danger, #A52A26);
   color: #fff;
-  box-shadow: 0 2px 12px rgba(239,68,68,0.3);
 }
 
 .btn-danger:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: var(--shadow-glow-error);
 }
 
 .btn-success {
-  background: linear-gradient(135deg, var(--color-success), #059669);
+  background: var(--accent, #0E8F4F);
   color: #fff;
-  box-shadow: 0 2px 12px rgba(16,185,129,0.3);
 }
 
 .btn-success:hover:not(:disabled) {
@@ -407,7 +418,7 @@ input, textarea, select {
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 2px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
+  background: var(--blue, #2F5BFF);
   opacity: 0;
   transition: opacity var(--transition-normal);
 }
@@ -613,13 +624,7 @@ input, textarea, select {
 .spinner-lg { width: 40px; height: 40px; border-width: 3px; }
 
 .skeleton {
-  background: linear-gradient(90deg,
-    var(--color-surface) 25%,
-    var(--color-surface-2) 50%,
-    var(--color-surface) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  background: var(--paper-3, #ECE8DD);
   border-radius: var(--radius-md);
 }
 
@@ -732,27 +737,27 @@ input, textarea, select {
    Offline Banner
    ============================================================ */
 .offline-banner {
-  background: linear-gradient(90deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05));
-  border-bottom: 1px solid rgba(245,158,11,0.3);
+  background: var(--yellow, #FFC932);
+  border-bottom: 2px solid var(--ink, #0F0F10);
   padding: var(--sp-2) var(--sp-4);
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-warning);
+  font-weight: 700;
+  color: var(--ink, #0F0F10);
 }
 
 .online-banner {
-  background: linear-gradient(90deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05));
-  border-bottom: 1px solid rgba(16,185,129,0.3);
+  background: var(--accent-soft, #D8F5E4);
+  border-bottom: 2px solid var(--ink, #0F0F10);
   padding: var(--sp-2) var(--sp-4);
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-success);
+  font-weight: 700;
+  color: var(--accent-soft-ink, #064D29);
   animation: fadeIn 0.5s ease;
 }
 

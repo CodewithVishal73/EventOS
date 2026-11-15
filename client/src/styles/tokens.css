@@ -25,6 +25,16 @@
   --color-danger-soft:     #FFE7E4;
   --color-danger-soft-ink: #691211; /* 10.5:1 on danger-soft */
 
+  /* ── category accents (editorial tones, WCAG 4.5:1+) ──── */
+  --color-cat-hackathon:      #1E3A8A;
+  --color-cat-hackathon-soft: #DBEAFE;
+  --color-cat-workshop:       #92400E;
+  --color-cat-workshop-soft:  #FEF3C7;
+  --color-cat-fest:           #9A3412;
+  --color-cat-fest-soft:      #FFEDD5;
+  --color-cat-conf:           #0F766E;
+  --color-cat-conf-soft:      #CCFBF1;
+
   /* ── on-ink: text and rules on black bands and tickets ──── */
   --color-on-ink:      #FEFDFB;
   --color-on-ink-2:    #D6D6D6;

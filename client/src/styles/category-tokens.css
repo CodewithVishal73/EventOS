@@ -1,0 +1,321 @@
+/* Category tokens and Flat Poster palette — EventOS Design System */
+:root {
+  /* Core brand and accent fills */
+  --blue: #2F5BFF;
+  --blue-deep: #1B3FD1;
+  --yellow: #FFC932;
+  --coral: #FF6B4A;
+  --pink: #FF9BC2;
+  --orange: #FF9A2E;
+  --lime: #C6E64A;
+  --sky: #7CC8FF;
+
+  --ink: #0F0F10;
+  --ink-2: #2A2B31;
+  --muted: #5E6068;
+  --rule: #E4E0D4;
+  --bs: #8B8D96;
+  --paper: #FFFFFF;
+  --paper-2: #F5F2EA;
+  --paper-3: #ECE8DD;
+  --canvas: #F5F2EA;
+
+  --brand: #2F5BFF;
+  --accent: #0E8F4F;
+  --accent-soft: #D8F5E4;
+  --accent-soft-ink: #064D29;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --shadow-1: 0 1px 2px rgba(15, 15, 16, 0.06), 0 4px 14px rgba(15, 15, 16, 0.06);
+  --shadow-2: 0 2px 4px rgba(15, 15, 16, 0.08), 0 16px 36px rgba(15, 15, 16, 0.14);
+
+  /* Legacy variable mappings for existing UI components */
+  --cat-conference-c: #2F5BFF;
+  --cat-conference-c-soft: #DCE4FF;
+  --cat-conference-c-ink: #FFFFFF;
+  --cat-conference-c-deep: #1B3FD1;
+
+  --cat-workshop-c: #FFC932;
+  --cat-workshop-c-soft: #FFF0BD;
+  --cat-workshop-c-ink: #0F0F10;
+  --cat-workshop-c-deep: #D4A118;
+
+  --cat-hackathon-c: #FF6B4A;
+  --cat-hackathon-c-soft: #FFDCD3;
+  --cat-hackathon-c-ink: #0F0F10;
+  --cat-hackathon-c-deep: #D94828;
+
+  --cat-concert-c: #FF9BC2;
+  --cat-concert-c-soft: #FFE1EE;
+  --cat-concert-c-ink: #0F0F10;
+  --cat-concert-c-deep: #D86B98;
+
+  --cat-festival-c: #FF9A2E;
+  --cat-festival-c-soft: #FFE5C7;
+  --cat-festival-c-ink: #0F0F10;
+  --cat-festival-c-deep: #D47412;
+
+  --cat-sports-c: #C6E64A;
+  --cat-sports-c-soft: #EDF7C3;
+  --cat-sports-c-ink: #0F0F10;
+  --cat-sports-c-deep: #9EBD25;
+
+  --cat-webinar-c: #7CC8FF;
+  --cat-webinar-c-soft: #D9EEFF;
+  --cat-webinar-c-ink: #0F0F10;
+  --cat-webinar-c-deep: #479EE6;
+
+  --cat-other-c: #E2DDCF;
+  --cat-other-c-soft: #F1EEE5;
+  --cat-other-c-ink: #0F0F10;
+  --cat-other-c-deep: #9C978B;
+}
+
+/* Category context selectors mapping --pc (poster color), --fg (foreground), --cc (chip color) */
+.cat-conference, [data-category="conference"] {
+  --pc: #2F5BFF;
+  --fg: #FFFFFF;
+  --cc: #DCE4FF;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #1B3FD1;
+}
+
+.cat-workshop, [data-category="workshop"] {
+  --pc: #FFC932;
+  --fg: #0F0F10;
+  --cc: #FFF0BD;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #D4A118;
+}
+
+.cat-hackathon, [data-category="hackathon"] {
+  --pc: #FF6B4A;
+  --fg: #0F0F10;
+  --cc: #FFDCD3;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #D94828;
+}
+
+.cat-concert, [data-category="concert"] {
+  --pc: #FF9BC2;
+  --fg: #0F0F10;
+  --cc: #FFE1EE;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #D86B98;
+}
+
+.cat-festival, [data-category="festival"], [data-category="fest"] {
+  --pc: #FF9A2E;
+  --fg: #0F0F10;
+  --cc: #FFE5C7;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #D47412;
+}
+
+.cat-sports, [data-category="sports"] {
+  --pc: #C6E64A;
+  --fg: #0F0F10;
+  --cc: #EDF7C3;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #9EBD25;
+}
+
+.cat-webinar, [data-category="webinar"] {
+  --pc: #7CC8FF;
+  --fg: #0F0F10;
+  --cc: #D9EEFF;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #479EE6;
+}
+
+.cat-other, [data-category="other"], [data-category="exhibition"], [data-category="meetup"] {
+  --pc: #E2DDCF;
+  --fg: #0F0F10;
+  --cc: #F1EEE5;
+  --c: var(--pc);
+  --c-soft: var(--cc);
+  --c-ink: var(--fg);
+  --c-deep: #9C978B;
+}
+
+/* Category chip styles */
+.chip {
+  height: 38px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--cc, var(--paper-3));
+  color: var(--ink);
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.14s var(--ease), border-color 0.15s, background-color 0.15s;
+}
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+}
+.chip.on {
+  background: var(--ink) !important;
+  color: #FFFFFF !important;
+  border-color: var(--ink) !important;
+}
+
+/* ── Global Flat Poster Controls & Surfaces ── */
+.btn {
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: none;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  height: 42px;
+  min-height: 42px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease), background 0.15s, color 0.15s, border-color 0.15s;
+  box-sizing: border-box;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn.p,
+.btn.primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.btn.p:hover:not(:disabled),
+.btn.primary:hover:not(:disabled) {
+  background: var(--blue-deep);
+  border-color: var(--blue-deep);
+  color: #ffffff;
+}
+
+.btn.danger {
+  background: #ffffff;
+  border-color: #C2261D;
+  color: #C2261D;
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: #C2261D;
+  color: #ffffff;
+}
+
+.btn.yellow {
+  background: var(--yellow);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.btn.yellow:hover:not(:disabled) {
+  background: #f0bd24;
+}
+
+.btn.black {
+  background: var(--ink);
+  color: #ffffff;
+  border-color: var(--ink);
+}
+
+.btn.black:hover:not(:disabled) {
+  background: #2a2b31;
+}
+
+.pill {
+  background: var(--paper-3);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  width: max-content;
+}
+
+.pill.in {
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+}
+
+.pill.on {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.pill.out {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.well {
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+.sel,
+.search,
+.ctl {
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+}
+
+.ctl:focus-visible,
+.search:focus-visible,
+.sel:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 0;
+}
+
+@keyframes drift {
+  to { transform: translate3d(0, -50%, 0); }
+}
+
+@keyframes drift2 {
+  from { transform: translate3d(0, -50%, 0); }
+  to { transform: none; }
+}
+
+@keyframes marq {
+  to { transform: translateX(-50%); }
+}
+
+@keyframes swash {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+

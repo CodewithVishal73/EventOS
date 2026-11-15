@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import SkeletonLoader from '../../organizer/components/SkeletonLoader';
+import Button from '../../ui/Button';
+import Pill from '../../ui/Pill';
+import Footer from '../../ui/Footer';
 
 const TEMPLATE_VARS = {
   verification: ['{{name}}', '{{verifyUrl}}', '{{appName}}'],
@@ -446,77 +449,55 @@ export default function MasterAdminSettingsPage() {
   const currentPreviewVars = TEMPLATE_PREVIEWS[selectedTemplateKey] || {};
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem 1.25rem 5rem' }}>
+    <div style={{ maxWidth: '1320px', margin: '0 auto', padding: '40px var(--space-lg, 24px) 80px', boxSizing: 'border-box' }}>
       {/* Page Header */}
-      <div style={{ marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+      <div style={{ marginBottom: '32px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              🛡️ Master Admin Unified Dashboard
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: '34px', fontWeight: 700, margin: 0, color: 'var(--color-ink, #0D0D0D)', letterSpacing: '-0.02em' }}>
+              Platform settings
             </h1>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                padding: '3px 10px',
-                borderRadius: '9999px',
-                background: stripe.isConfigured ? '#ecfdf5' : '#fffbeb',
-                color: stripe.isConfigured ? '#047857' : '#b45309',
-                border: `1px solid ${stripe.isConfigured ? '#a7f3d0' : '#fde68a'}`,
-              }}
-            >
-              {stripe.isConfigured ? '🟢 Stripe Active' : '🟡 Stripe Config Needed'}
-            </span>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                padding: '3px 10px',
-                borderRadius: '9999px',
-                background: smtp.isConfigured ? '#ecfdf5' : '#fffbeb',
-                color: smtp.isConfigured ? '#047857' : '#b45309',
-                border: `1px solid ${smtp.isConfigured ? '#a7f3d0' : '#fde68a'}`,
-              }}
-            >
-              {smtp.isConfigured ? '🟢 SMTP Active' : '🟡 SMTP Fallback'}
-            </span>
+            <Pill variant={stripe.isConfigured ? 'in' : 'neutral'}>
+              {stripe.isConfigured ? 'Stripe connected' : 'Stripe pending'}
+            </Pill>
+            <Pill variant={smtp.isConfigured ? 'in' : 'neutral'}>
+              {smtp.isConfigured ? 'SMTP connected' : 'SMTP fallback'}
+            </Pill>
           </div>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '6px 0 0' }}>
-            Extensive single dashboard for platform credentials (Stripe & SMTP), colleges, organizer approvals, payment orders, and audit trail.
+          <p style={{ color: 'var(--color-muted, #525252)', fontSize: '15px', margin: '8px 0 0', maxWidth: '68ch' }}>
+            System configuration for platform payments, email delivery, institution directories, and audit logging.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={loadAllData}
-          className="btn btn-secondary btn-sm"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+          variant="secondary"
+          size="sm"
         >
-          🔄 Refresh Platform Data
-        </button>
+          Refresh data
+        </Button>
       </div>
 
       {/* Navigation Tabs Bar */}
       <div
         style={{
           display: 'flex',
-          gap: '6px',
-          borderBottom: '2px solid #e2e8f0',
-          marginBottom: '2rem',
+          gap: '8px',
+          borderBottom: '1px solid var(--color-rule, #DBDBD8)',
+          marginBottom: '32px',
           overflowX: 'auto',
           paddingBottom: '2px',
         }}
       >
         {[
-          { key: 'overview', label: '📊 Command Center' },
-          { key: 'stripe', label: '💳 Stripe Credentials' },
-          { key: 'smtp', label: '🔌 SMTP Mail Gateway' },
-          { key: 'templates', label: '✉️ Email Templates' },
-          { key: 'colleges', label: '🏛️ Colleges Directory' },
-          { key: 'organizers', label: '👥 Organizer Queue' },
-          { key: 'audit', label: '📜 Audit Logs' },
+          { key: 'overview', label: 'Overview' },
+          { key: 'stripe', label: 'Payments' },
+          { key: 'smtp', label: 'Mail gateway' },
+          { key: 'templates', label: 'Email templates' },
+          { key: 'colleges', label: 'Institutions' },
+          { key: 'organizers', label: 'Organizers' },
+          { key: 'audit', label: 'Audit trail' },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -524,16 +505,16 @@ export default function MasterAdminSettingsPage() {
             onClick={() => setActiveTab(tab.key)}
             style={{
               padding: '10px 16px',
-              fontWeight: 700,
-              fontSize: '0.9rem',
+              fontWeight: 600,
+              fontSize: '14px',
               background: 'none',
               border: 'none',
-              borderBottom: activeTab === tab.key ? '3px solid #2563eb' : '3px solid transparent',
-              color: activeTab === tab.key ? '#2563eb' : '#64748b',
               cursor: 'pointer',
+              color: activeTab === tab.key ? 'var(--color-ink, #0D0D0D)' : 'var(--color-muted, #525252)',
+              borderBottom: activeTab === tab.key ? '2px solid var(--color-ink, #0D0D0D)' : '2px solid transparent',
+              marginBottom: '-3px',
+              fontFamily: 'var(--font-sans)',
               whiteSpace: 'nowrap',
-              marginBottom: '-2px',
-              transition: 'color 0.15s ease',
             }}
           >
             {tab.label}
@@ -549,47 +530,47 @@ export default function MasterAdminSettingsPage() {
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '1.25rem',
-              marginBottom: '2rem',
+              gap: '16px',
+              marginBottom: '32px',
             }}
           >
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Users</span>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
+            <div style={{ background: 'var(--color-paper-2)', borderRadius: '12px', border: '1px solid var(--color-rule)', padding: '20px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--color-muted)', fontWeight: 500 }}>Total users</div>
+              <div style={{ fontSize: '34px', fontWeight: 700, color: 'var(--color-ink)', margin: '4px 0', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
                 {overview?.metrics?.totalUsers ?? 0}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#475569' }}>
-                {overview?.metrics?.totalAttendees ?? 0} Attendees · {overview?.metrics?.totalOrganizers ?? 0} Organizers
+              <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                {overview?.metrics?.totalAttendees ?? 0} attendees, {overview?.metrics?.totalOrganizers ?? 0} organizers
               </span>
             </div>
 
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Campus Events</span>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
+            <div style={{ background: 'var(--color-paper-2)', borderRadius: '12px', border: '1px solid var(--color-rule)', padding: '20px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--color-muted)', fontWeight: 500 }}>Total events</div>
+              <div style={{ fontSize: '34px', fontWeight: 700, color: 'var(--color-ink)', margin: '4px 0', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
                 {overview?.metrics?.totalEvents ?? 0}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>
-                {overview?.metrics?.publishedEvents ?? 0} Live & Published · {overview?.metrics?.draftEvents ?? 0} Draft
+              <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                {overview?.metrics?.publishedEvents ?? 0} published, {overview?.metrics?.draftEvents ?? 0} draft
               </span>
             </div>
 
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Ticket Registrations</span>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#4338ca', margin: '4px 0' }}>
+            <div style={{ background: 'var(--color-paper-2)', borderRadius: '12px', border: '1px solid var(--color-rule)', padding: '20px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--color-muted)', fontWeight: 500 }}>Registrations</div>
+              <div style={{ fontSize: '34px', fontWeight: 700, color: 'var(--color-ink)', margin: '4px 0', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
                 {overview?.metrics?.totalRegistrations ?? 0}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#4338ca', fontWeight: 600 }}>
-                {overview?.metrics?.paidRegistrations ?? 0} Paid Passes · {overview?.metrics?.freeRegistrations ?? 0} Free RSVPs
+              <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                {overview?.metrics?.paidRegistrations ?? 0} paid, {overview?.metrics?.freeRegistrations ?? 0} free
               </span>
             </div>
 
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Platform Ticket Volume</span>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#059669', margin: '4px 0' }}>
+            <div style={{ background: 'var(--color-paper-2)', borderRadius: '12px', border: '1px solid var(--color-rule)', padding: '20px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--color-muted)', fontWeight: 500 }}>Ticket volume</div>
+              <div style={{ fontSize: '34px', fontWeight: 700, color: 'var(--color-ink)', margin: '4px 0', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
                 ${(overview?.metrics?.totalRevenue ?? 0).toLocaleString()} {overview?.services?.currency || 'USD'}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>
-                Processed via Master Stripe
+              <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                Processed via Stripe
               </span>
             </div>
           </div>
@@ -1442,6 +1423,7 @@ export default function MasterAdminSettingsPage() {
           </div>
         </div>
       )}
+      <Footer />
     </div>
   );
 }

@@ -1,0 +1,125 @@
+.workspace {
+  max-width: var(--container-app, 1320px);
+  margin: 0 auto;
+  padding: 32px var(--space-lg, 24px) 80px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .workspace {
+    padding: 20px var(--space-md, 16px) 64px;
+  }
+}
+
+.topBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--ink, #0F0F10);
+}
+
+.crumb {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted, #5E6068);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crumb a {
+  font-weight: 600;
+  color: var(--ink, #0F0F10);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wrk {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+/* Left Sub-Navigation */
+.sub {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sub h4 {
+  margin: 20px 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #5E6068);
+}
+
+.sub h4:first-of-type {
+  margin-top: 0;
+}
+
+.sub a,
+.sub button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #0F0F10);
+  text-decoration: none;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.sub a:hover,
+.sub button:hover {
+  background: var(--paper-2, #F5F2EA);
+  border-color: var(--ink, #0F0F10);
+}
+
+.sub .cur {
+  font-weight: 800;
+  color: var(--ink, #0F0F10);
+  background: var(--paper-2, #F5F2EA);
+  border: 2px solid var(--ink, #0F0F10);
+  box-shadow: 3px 3px 0 var(--ink, #0F0F10);
+}
+
+/* Mobile section picker for subnav (< 900px) */
+.mobilePicker {
+  display: none;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 900px) {
+  .wrk {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .sub {
+    display: none;
+  }
+  .mobilePicker {
+    display: block;
+  }
+}
+
+.content {
+  min-width: 0;
+}

@@ -17,7 +17,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import Skeleton from '../ui/Skeleton';
-import EmptyState from '../ui/EmptyState';
+import EmptyTicket from '../ui/EmptyTicket';
 import styles from './EventInfoPage.module.css';
 
 export default function EventInfoPage() {
@@ -127,14 +127,14 @@ export default function EventInfoPage() {
 
   if (notFound || !event) {
     return (
-      <div className={styles.container} style={{ maxWidth: '600px', margin: '4rem auto', textAlign: 'center' }}>
-        <EmptyState
-          title="Information Not Available"
-          description="The rules and FAQ directory for this event cannot be accessed."
+      <div className={styles.container} style={{ maxWidth: '640px', margin: '4rem auto' }}>
+        <EmptyTicket
+          title="Information not found"
+          description="The guidelines and directory for this event cannot be accessed."
           action={
-            <Link to="/events">
-              <Button variant="primary" size="sm">Discover Other Events</Button>
-            </Link>
+            <Button as={Link} to="/events" variant="primary">
+              Discover events
+            </Button>
           }
         />
       </div>
@@ -146,49 +146,51 @@ export default function EventInfoPage() {
   return (
     <div className={styles.container}>
       <Link to={`/events/${id}`} className={styles.backLink}>
-        <ArrowLeft size={14} /> Back to Event Details
+        <ArrowLeft size={14} /> Back to event details
       </Link>
 
       <header className={styles.header}>
-        <h1 className={styles.title}>Rules, FAQs & Key Contacts</h1>
+        <h1 className={styles.title}>Rules, answers & contacts</h1>
         <p className={styles.subtitle}>
-          Everything you need to know before and during the event.
+          Information and guidelines for {event.name}.
         </p>
       </header>
 
-      {/* Registration Eligibility */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>
-            <FileText size={18} /> Registration Requirements & Eligibility
-          </h2>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
+      {/* Registration Eligibility Facts */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Registration & eligibility</h2>
+        <div className="facts">
           <div>
-            <strong style={{ color: 'var(--color-ink)' }}>Mode: </strong>
-            <span style={{ textTransform: 'capitalize' }}>
+            <div className="l">Entry access</div>
+            <div className="v">
               {reg.mode === 'none'
-                ? 'Open Entry (Walk-In)'
+                ? 'Open entry (walk-in)'
                 : reg.mode === 'external'
-                ? 'External Portal'
-                : 'EventOS Digital Pass'}
-            </span>
-          </div>
-          {reg.eligibility && (
-            <div>
-              <strong style={{ color: 'var(--color-ink)' }}>Eligibility: </strong> {reg.eligibility}
+                ? 'External portal'
+                : 'Digital pass'}
             </div>
-          )}
+          </div>
+          <div>
+            <div className="l">Eligibility</div>
+            <div className="v" style={{ fontSize: '18px' }}>
+              {reg.eligibility || 'All participants welcome'}
+            </div>
+          </div>
           {reg.maxAttendees && (
             <div>
-              <strong style={{ color: 'var(--color-ink)' }}>Capacity: </strong> Limited to {reg.maxAttendees} attendees
+              <div className="l">Total capacity</div>
+              <div className="v">
+                {reg.maxAttendees} <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--color-muted)' }}>seats</span>
+              </div>
             </div>
           )}
           {reg.opensAt && (
             <div>
-              <strong style={{ color: 'var(--color-ink)' }}>Registration Window: </strong> {new Date(reg.opensAt).toLocaleDateString()}
-              {reg.closesAt && ` to ${new Date(reg.closesAt).toLocaleDateString()}`}
+              <div className="l">Registration window</div>
+              <div className="v" style={{ fontSize: '16px' }}>
+                {new Date(reg.opensAt).toLocaleDateString()}
+                {reg.closesAt && ` to ${new Date(reg.closesAt).toLocaleDateString()}`}
+              </div>
             </div>
           )}
         </div>
@@ -196,40 +198,37 @@ export default function EventInfoPage() {
 
       {/* Official Rules */}
       {event.rules && (
-        <section className={styles.card}>
-          <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>
-              <BookOpen size={18} /> Official Rules & Guidelines
-            </h2>
-          </div>
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', whiteSpace: 'pre-wrap' }}>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Official rules</h2>
+          <div style={{ fontSize: '15px', color: 'var(--color-ink-2)', lineHeight: 1.6, whiteSpace: 'pre-wrap', maxWidth: '68ch' }}>
             {event.rules}
           </div>
         </section>
       )}
 
       {/* Searchable FAQs */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>
-            <HelpCircle size={18} /> Frequently Asked Questions
+      <section className={styles.section}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '16px' }}>
+          <h2 className={styles.sectionTitle} style={{ margin: 0 }}>
+            Frequently asked questions
           </h2>
           <input
             type="text"
             value={faqSearch}
             onChange={(e) => setFaqSearch(e.target.value)}
-            placeholder="Search FAQs..."
-            className={styles.faqSearchInput}
+            placeholder="Search answers..."
+            className="ctl"
+            style={{ maxWidth: '240px', minHeight: '44px' }}
             aria-label="Search FAQs"
           />
         </div>
 
         {filteredFaqs.length === 0 ? (
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-3) 0' }}>
-            {faqSearch ? 'No FAQs match your search.' : 'No FAQs published yet.'}
+          <div style={{ fontSize: '14px', color: 'var(--color-muted)', padding: '16px 0', borderTop: '1px solid var(--color-rule)' }}>
+            {faqSearch ? 'No answers match your search.' : 'No questions published yet.'}
           </div>
         ) : (
-          <div>
+          <div style={{ borderTop: '1px solid var(--color-ink)' }}>
             {filteredFaqs.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
@@ -237,10 +236,11 @@ export default function EventInfoPage() {
                   <button
                     type="button"
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className={`${styles.faqQuestion}${isOpen ? ` ${styles.faqQuestionOpen}` : ''}`}
+                    className={styles.faqQuestion}
+                    aria-expanded={isOpen}
                   >
                     <span>{faq.question}</span>
-                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    {isOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                   </button>
                   {isOpen && <div className={styles.faqAnswer}>{faq.answer}</div>}
                 </div>
@@ -251,66 +251,65 @@ export default function EventInfoPage() {
       </section>
 
       {/* Committee & Helpdesk Contacts */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>
-            <Phone size={18} /> Event Coordinators & Helpdesk
-          </h2>
-        </div>
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>
+          Coordinators & contacts
+        </h2>
 
         {contacts.length === 0 ? (
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-2) 0' }}>
+          <div style={{ fontSize: '14px', color: 'var(--color-muted)', padding: '16px 0', borderTop: '1px solid var(--color-rule)' }}>
             No coordinator contacts listed for this event.
           </div>
         ) : (
-          <div className={styles.contactsGrid}>
+          <ul className="ruled-list">
             {contacts.map((c) => (
-              <div key={c._id} className={styles.contactCard}>
-                <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>{c.name}</strong>
-                {c.role && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 600 }}>{c.role}</span>}
-                {c.committee && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>{c.committee}</span>}
+              <li key={c._id}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-ink)' }}>{c.name}</span>
+                    {c.role && <Pill variant="quiet">{c.role}</Pill>}
+                  </div>
+                  {c.committee && (
+                    <div style={{ fontSize: '14px', color: 'var(--color-muted)', marginTop: '2px' }}>
+                      {c.committee}
+                    </div>
+                  )}
+                </div>
 
-                <div style={{ marginTop: 'var(--space-2)', fontSize: 'var(--text-xs)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', fontSize: '14px' }}>
                   {c.phone && (
-                    <a href={`tel:${c.phone}`} style={{ color: 'var(--color-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Phone size={12} /> {c.phone}
+                    <a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Phone size={13} aria-hidden="true" /> {c.phone}
                     </a>
                   )}
                   {c.email && (
-                    <a href={`mailto:${c.email}`} style={{ color: 'var(--color-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Mail size={12} /> {c.email}
+                    <a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Mail size={13} aria-hidden="true" /> {c.email}
                     </a>
                   )}
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
 
       {/* Downloadable Documents */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>
-            <Download size={18} /> Downloadable Rulebooks & Assets
+      {documents.length > 0 && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>
+            Rulebooks & attachments
           </h2>
-        </div>
-
-        {documents.length === 0 ? (
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', padding: 'var(--space-2) 0' }}>
-            No document attachments for this event.
-          </div>
-        ) : (
-          <div>
+          <ul className="ruled-list">
             {documents.map((doc) => (
-              <div key={doc._id} className={styles.docItem}>
+              <li key={doc._id}>
                 <div>
-                  <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)', display: 'block' }}>
+                  <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-ink)' }}>
                     {doc.title}
-                  </strong>
-                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
-                    {doc.fileName} • {formatFileSize(doc.size)} • {doc.kind}
-                  </span>
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--color-muted)', marginTop: '2px' }}>
+                    {doc.fileName} · <span className="mono">{formatFileSize(doc.size)}</span> · {doc.kind}
+                  </div>
                 </div>
 
                 <a
@@ -321,15 +320,15 @@ export default function EventInfoPage() {
                   style={{ textDecoration: 'none' }}
                 >
                   <Button variant="secondary" size="sm">
-                    <Download size={14} style={{ marginRight: '4px' }} />
+                    <Download size={13} style={{ marginRight: '6px' }} aria-hidden="true" />
                     Download
                   </Button>
                 </a>
-              </div>
+              </li>
             ))}
-          </div>
-        )}
-      </section>
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

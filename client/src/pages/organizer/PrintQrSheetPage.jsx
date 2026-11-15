@@ -8,6 +8,7 @@ import Pill from '../../ui/Pill';
 import Skeleton from '../../ui/Skeleton';
 import EmptyState from '../../ui/EmptyState';
 import LogoMark from '../../ui/LogoMark';
+import styles from './PrintQrSheetPage.module.css';
 
 export default function PrintQrSheetPage() {
   const { id } = useParams();
@@ -110,7 +111,7 @@ export default function PrintQrSheetPage() {
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto', padding: 'var(--space-6) var(--space-4) 4rem' }}>
       {/* Screen Controls (Hidden during print) */}
-      <div className="no-print" style={{ marginBottom: 'var(--space-6)', borderBottom: '1px solid var(--color-border)', paddingBottom: 'var(--space-4)' }}>
+      <div className={styles.noPrint} style={{ marginBottom: 'var(--space-6)', borderBottom: '1px solid var(--color-border)', paddingBottom: 'var(--space-4)' }}>
         <Link
           to={`/organizer/events/${id}/venue`}
           style={{
@@ -184,136 +185,38 @@ export default function PrintQrSheetPage() {
       </div>
 
       {/* Printable A4 Grid */}
-      <div className="printable-qr-grid">
+      <div className={styles.printableQrGrid}>
         {printablePlaces.map((place) => (
-          <div key={place._id} className="qr-sign-card">
-            <div className="qr-header">
-              <span className="qr-brand">EventOS Campus Wayfinding</span>
-              <span className="qr-event">{event.name}</span>
+          <div key={place._id} className={styles.qrSignCard}>
+            <div className={styles.qrHeader}>
+              <span className={styles.qrBrand}>EventOS Wayfinding</span>
+              <span className={styles.qrEvent}>{event.name}</span>
             </div>
 
-            <div className="qr-body">
-              <div className="qr-badge">📍 YOU ARE HERE</div>
-              <h2 className="qr-place-name">{place.name}</h2>
-              <div className="qr-place-details">
+            <div className={styles.qrBody}>
+              <div className={styles.qrBadge}>📍 YOU ARE HERE</div>
+              <h2 className={styles.qrPlaceName}>{place.name}</h2>
+              <div className={styles.qrPlaceDetails}>
                 Level {place.level ?? '0'} • {place.category?.replace('-', ' ')}
               </div>
 
               {qrCodeUrls[place._id] && (
-                <div className="qr-image-wrapper">
-                  <img src={qrCodeUrls[place._id]} alt={`QR code for ${place.name}`} className="qr-image" />
+                <div className={styles.qrImageWrapper}>
+                  <img src={qrCodeUrls[place._id]} alt={`QR code for ${place.name}`} className={styles.qrImage} />
                 </div>
               )}
 
-              <p className="qr-instructions">
-                Scan with your phone camera or EventOS App to start campus wayfinding from this location.
+              <p className={styles.qrInstructions}>
+                Scan with your phone camera or EventOS App to start wayfinding from this location.
               </p>
             </div>
 
-            <div className="qr-footer">
+            <div className={styles.qrFooter}>
               Deep link: {window.location.origin}/events/{id}/map?from={place._id}
             </div>
           </div>
         ))}
       </div>
-
-      <style>{`
-        .printable-qr-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-          gap: 1.5rem;
-        }
-        .qr-sign-card {
-          background: #ffffff;
-          border: 2px solid #121212;
-          border-radius: 8px;
-          padding: 1.5rem;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          text-align: center;
-          page-break-inside: avoid;
-          color: #121212;
-        }
-        .qr-header {
-          display: flex;
-          justify-content: space-between;
-          font-size: 0.75rem;
-          color: #64748b;
-          border-bottom: 1px dashed #cbd5e1;
-          padding-bottom: 0.5rem;
-          margin-bottom: 1rem;
-        }
-        .qr-brand { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
-        .qr-event { font-weight: 500; }
-        .qr-badge {
-          display: inline-block;
-          background: #121212;
-          color: #ffffff;
-          font-weight: 800;
-          font-size: 0.75rem;
-          padding: 3px 8px;
-          border-radius: 4px;
-          letter-spacing: 0.08em;
-          margin-bottom: 0.5rem;
-        }
-        .qr-place-name {
-          font-size: 1.3rem;
-          font-weight: 800;
-          margin: 0.25rem 0;
-          color: #121212;
-        }
-        .qr-place-details {
-          font-size: 0.8rem;
-          color: #475569;
-          text-transform: capitalize;
-          margin-bottom: 1rem;
-        }
-        .qr-image-wrapper {
-          display: flex;
-          justify-content: center;
-          margin: 0.5rem 0 1rem;
-        }
-        .qr-image {
-          width: 200px;
-          height: 200px;
-          display: block;
-        }
-        .qr-instructions {
-          font-size: 0.8rem;
-          color: #334155;
-          line-height: 1.4;
-          margin: 0;
-        }
-        .qr-footer {
-          margin-top: 1rem;
-          padding-top: 0.5rem;
-          border-top: 1px dashed #cbd5e1;
-          font-size: 0.65rem;
-          color: #94a3b8;
-          word-break: break-all;
-          font-family: var(--font-mono, monospace);
-        }
-        @media print {
-          .no-print { display: none !important; }
-          body { background: #ffffff !important; }
-          .printable-qr-grid {
-            display: block;
-          }
-          .qr-sign-card {
-            border: 2px solid #000000;
-            margin-bottom: 2rem;
-            page-break-after: always;
-            height: 95vh;
-            justify-content: space-around;
-            padding: 2.5rem;
-          }
-          .qr-image { width: 320px; height: 320px; }
-          .qr-place-name { font-size: 2.2rem; }
-          .qr-badge { font-size: 1rem; padding: 6px 14px; }
-          .qr-instructions { font-size: 1.1rem; }
-        }
-      `}</style>
     </div>
   );
 }

@@ -1,0 +1,118 @@
+.hero {
+  background: var(--pc, var(--paper-2));
+  color: var(--fg, var(--ink));
+  position: relative;
+  overflow: hidden;
+  border-bottom: 2px solid var(--ink);
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--container-public, 1160px);
+  margin: 0 auto;
+  padding: 20px 24px 104px;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 48px;
+  align-items: end;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+
+.crumb {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--fg, var(--ink)) !important;
+  margin: 0;
+}
+
+.crumb a {
+  color: var(--fg, var(--ink)) !important;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dn b {
+  display: block;
+  font-size: 168px;
+  line-height: 0.78;
+  letter-spacing: -0.07em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg, var(--ink)) !important;
+}
+
+.dn span {
+  display: block;
+  font-weight: 700;
+  font-size: 17px;
+  margin-top: 10px;
+  color: var(--fg, var(--ink)) !important;
+}
+
+.hero h1 {
+  font-size: clamp(36px, 4.6vw, 60px);
+  line-height: 1.05;
+  max-width: 18ch;
+  color: var(--fg, var(--ink)) !important;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+.host {
+  margin-top: 14px;
+  font-size: 17px;
+  color: var(--fg, var(--ink)) !important;
+}
+
+.host a {
+  color: var(--fg, var(--ink)) !important;
+  font-weight: 700;
+}
+
+.tags {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.tags span {
+  background: #ffffff;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 14px var(--font-sans);
+  backdrop-filter: none;
+}
+
+.tagIcon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+@media (max-width: 800px) {
+  .wrap {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding-bottom: 88px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .dn {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .dn b {
+    font-size: 96px;
+  }
+}

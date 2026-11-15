@@ -1,0 +1,122 @@
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #ffffff;
+  border-bottom: 2px solid var(--ink, #0F0F10);
+}
+
+.inner {
+  max-width: var(--container-app, 1320px);
+  margin: 0 auto;
+  padding: 0 var(--space-lg, 24px);
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 16px);
+  box-sizing: border-box;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--ink, #0F0F10);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--yellow, #FFC932);
+  color: var(--ink, #0F0F10);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink, #0F0F10);
+  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+}
+
+.navLinks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #0F0F10);
+  text-decoration: none;
+  border: 1.5px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.navLink:hover {
+  background: var(--paper-2, #F5F2EA);
+  border-color: var(--ink, #0F0F10);
+}
+
+.navLink.active {
+  color: var(--ink, #0F0F10);
+  background: var(--paper-2, #F5F2EA);
+  border-color: var(--ink, #0F0F10);
+  box-shadow: 2px 2px 0 var(--ink, #0F0F10);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.collegePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff;
+  border: 2px solid var(--ink, #0F0F10);
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--ink, #0F0F10);
+}
+
+.userPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #0F0F10);
+}
+
+.roleDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--ink, #0F0F10);
+}
+
+.mainContent {
+  min-height: calc(100vh - 120px);
+}
+
+@media (max-width: 768px) {
+  .collegePill {
+    display: none;
+  }
+  .navLinks {
+    overflow-x: auto;
+  }
+}

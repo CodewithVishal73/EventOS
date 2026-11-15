@@ -3,11 +3,12 @@
   display: inline-flex;
   align-items: center;
   height: 24px;
-  padding: 0 var(--space-xs);
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   font: 600 var(--text-xs)/1 var(--font-sans);
   white-space: nowrap;
   letter-spacing: 0;
+  box-sizing: border-box;
 }
 
 /* in: registered, checked-in, published, open, live, valid */
@@ -17,10 +18,11 @@
 }
 
 /* neutral: draft, full, closed, waitlisted, pending */
-.neutral {
+.neutral,
+.out {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
-  color: var(--color-muted);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
 }
 
 /* on: ink, the active/changed state */
@@ -29,8 +31,9 @@
   color: var(--color-on-ink);
 }
 
-/* danger: cancelled, rejected, failed */
-.danger {
+/* danger / bad: cancelled, rejected, failed */
+.danger,
+.bad {
   background: var(--color-danger-soft);
   color: var(--color-danger-soft-ink);
 }
@@ -41,3 +44,60 @@
   color: var(--color-ink-2);
 }
 
+/* ── category accents (editorial tones, WCAG 4.5:1+) ─────── */
+.hackathon {
+  background: var(--color-cat-hackathon-soft);
+  color: var(--color-cat-hackathon);
+}
+
+.workshop {
+  background: var(--color-cat-workshop-soft);
+  color: var(--color-cat-workshop);
+}
+
+.fest {
+  background: var(--color-cat-fest-soft);
+  color: var(--color-cat-fest);
+}
+
+.conference {
+  background: var(--color-cat-conf-soft);
+  color: var(--color-cat-conf);
+}
+
+/* ── live now with animated pulse ring ─────────────────────── */
+.live {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-ink);
+  gap: 6px;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  display: inline-block;
+  animation: livePulse 1.8s var(--ease-out) infinite;
+}
+
+@keyframes livePulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot {
+    animation: none;
+  }
+}

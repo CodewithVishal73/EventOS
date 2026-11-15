@@ -6,6 +6,9 @@ import { useToast } from '../../../context/ToastContext';
 import FormField from '../../components/FormField';
 import MapPicker from '../../components/MapPicker';
 import StatusBadge from '../../components/StatusBadge';
+import EventCard from '../../../ui/EventCard';
+import Pill from '../../../ui/Pill';
+import styles from './EventWizardPage.module.css';
 
 // Preset configurations for event sections by event type
 const SECTION_PRESETS = {
@@ -373,17 +376,18 @@ export default function EventWizardPage() {
 
   const canPublish = reviewItems.every((item) => item.ok);
 
+  const previewD = formData.startDate ? new Date(formData.startDate) : null;
+  const previewDay = previewD && !isNaN(previewD.getTime()) ? String(previewD.getDate()).padStart(2, '0') : '12';
+  const previewWeekday = previewD && !isNaN(previewD.getTime()) ? previewD.toLocaleDateString(undefined, { weekday: 'long' }) : 'Thursday';
+  const previewTime = previewD && !isNaN(previewD.getTime()) ? previewD.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+
   return (
-    <div style={{ maxWidth: '850px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
+    <div className={styles.container}>
       {/* Header */}
-      <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className={styles.topBar}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-text-primary, #0f172a)' }}>
-            Create New Event
-          </h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary, #64748b)' }}>
-            Follow the 6 steps below. You can save a draft at any stage.
-          </p>
+          <h1>Create event</h1>
+          <p>Step {currentStep} of 6. You can save a draft at any stage.</p>
         </div>
         <button
           type="button"
@@ -391,129 +395,102 @@ export default function EventWizardPage() {
           onClick={handleSaveDraft}
           disabled={submitting}
         >
-          {submitting ? 'Saving...' : '💾 Save Draft'}
+          {submitting ? 'Saving...' : 'Save draft'}
         </button>
       </div>
 
       {/* Wizard Progress Bar */}
-      <nav aria-label="Creation Wizard Steps" style={{ marginBottom: '2rem' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            position: 'relative',
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            padding: '0.75rem 1rem',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            overflowX: 'auto',
-          }}
-        >
-          {[
-            { num: 1, label: 'Basics' },
-            { num: 2, label: 'Dates & Venue' },
-            { num: 3, label: 'Audience' },
-            { num: 4, label: 'Registration' },
-            { num: 5, label: 'Sections' },
-            { num: 6, label: 'Review' },
-          ].map((s) => {
-            const isCompleted = s.num < currentStep;
-            const isCurrent = s.num === currentStep;
-            return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => setCurrentStep(s.num)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  color: isCurrent
-                    ? 'var(--color-primary, #2563eb)'
-                    : isCompleted
-                    ? 'var(--color-success, #10b981)'
-                    : 'var(--color-text-muted, #94a3b8)',
-                  fontWeight: isCurrent ? 700 : 500,
-                  fontSize: '0.85rem',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span
-                  style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '50%',
-                    background: isCurrent
-                      ? 'var(--color-primary, #2563eb)'
-                      : isCompleted
-                      ? 'var(--color-success, #10b981)'
-                      : '#f1f5f9',
-                    color: isCurrent || isCompleted ? '#ffffff' : '#64748b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.75rem',
-                  }}
-                >
-                  {isCompleted ? '✓' : s.num}
-                </span>
-                <span>{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      <nav aria-label="Creation wizard steps" className={styles.stepNav}>
+        {[
+          { num: 1, label: 'Basics' },
+          { num: 2, label: 'Dates & venue' },
+          { num: 3, label: 'Audience' },
+          { num: 4, label: 'Registration' },
+          { num: 5, label: 'Sections' },
+          { num: 6, label: 'Review' },
+        ].map((s) => {
+          const isCompleted = s.num < currentStep;
+          const isCurrent = s.num === currentStep;
+          return (
+            <button
+              key={s.num}
+              type="button"
+              onClick={() => setCurrentStep(s.num)}
+              className={`${styles.stepBtn} ${isCurrent ? styles.stepBtnActive : ''} ${isCompleted ? styles.stepBtnCompleted : ''}`}
+            >
+              <span className={styles.stepNum}>
+                {isCompleted ? '✓' : `0${s.num}`}
+              </span>
+              <span>{s.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
-      {/* Step Content Card */}
-      <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-lg, 18px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '2rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05))',
-        }}
-      >
-        {/* STEP 1: BASICS */}
-        {currentStep === 1 && (
-          <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 1: Event Basics</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
-              Give your event a clear title, category, and descriptive summary.
-            </p>
+      {/* Main Layout: Form Card + Sticky Live Preview */}
+      <div className={styles.layout}>
+        <div className={styles.card}>
+          {/* STEP 1: BASICS */}
+          {currentStep === 1 && (
+            <div>
+              <h2 className={styles.cardTitle}>Step 1: Event Basics</h2>
+              <p className={styles.cardLead}>
+                Give your event a clear title, category, and descriptive summary.
+              </p>
 
-            <FormField
-              id="event-name"
-              label="Event Name"
-              required
-              placeholder="e.g. Annual Tech Symposium 2026"
-              value={formData.name}
-              onChange={(e) => updateField('name', e.target.value)}
-              error={errors.name}
-            />
+              <FormField
+                id="event-name"
+                label="Event Name"
+                required
+                placeholder="e.g. Annual Tech Symposium 2026"
+                value={formData.name}
+                onChange={(e) => updateField('name', e.target.value)}
+                error={errors.name}
+              />
 
-            <FormField
-              id="event-tagline"
-              label="Tagline / Short Summary"
-              placeholder="e.g. Innovate, Build, and Code for the Future"
-              value={formData.tagline}
-              onChange={(e) => updateField('tagline', e.target.value)}
-              hint="Shown in event preview cards (recommended under 150 characters)"
-            />
+              <FormField
+                id="event-tagline"
+                label="Tagline / Short Summary"
+                placeholder="e.g. Innovate, Build, and Code for the Future"
+                value={formData.tagline}
+                onChange={(e) => updateField('tagline', e.target.value)}
+                hint="Shown in event preview cards (recommended under 150 characters)"
+              />
 
-            <FormField
-              id="event-type"
-              label="Event Type"
-              type="select"
-              value={formData.eventType}
-              onChange={(e) => handleTypeChange(e.target.value)}
-              hint="Controls section presets and default features"
-            >
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--ink, #0F0F10)', marginBottom: '8px' }}>
+                  Select Category
+                </label>
+                <div className={styles.categoryPicker} aria-label="Visual Category Selector">
+                  {[
+                    { type: 'fest', label: 'Fest', color: '#FF9A2E' },
+                    { type: 'conference', label: 'Conference', color: '#2F5BFF' },
+                    { type: 'hackathon', label: 'Hackathon', color: '#FF6B4A' },
+                    { type: 'workshop', label: 'Workshop', color: '#FFC932' },
+                    { type: 'sports', label: 'Sports', color: '#C6E64A' },
+                    { type: 'exhibition', label: 'Exhibition', color: '#7CC8FF' },
+                    { type: 'other', label: 'Other', color: '#E2DDCF' },
+                  ].map((c) => (
+                    <div
+                      key={c.type}
+                      onClick={() => handleTypeChange(c.type)}
+                      className={`${styles.categoryCard} ${formData.eventType === c.type ? styles.categoryCardSelected : ''}`}
+                    >
+                      <span className={styles.categoryDot} style={{ background: c.color }} />
+                      <span style={{ fontSize: '12px', fontWeight: 700 }}>{c.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <FormField
+                id="event-type"
+                label="Event Type"
+                type="select"
+                value={formData.eventType}
+                onChange={(e) => handleTypeChange(e.target.value)}
+                hint="Controls section presets and default features"
+              >
               <option value="fest">College Fest (Multi-activity)</option>
               <option value="hackathon">Hackathon</option>
               <option value="workshop">Hands-on Workshop</option>
@@ -556,12 +533,12 @@ export default function EventWizardPage() {
         {/* STEP 2: DATES AND VENUE */}
         {currentStep === 2 && (
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 2: Dates and Venue</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            <h2 className={styles.cardTitle}>Step 2: Dates and Venue</h2>
+            <p className={styles.cardLead}>
               Specify the timeline and location coordinates. Times are shown in your browser&apos;s local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}).
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className={styles.twoCol}>
               <FormField
                 id="event-start-date"
                 label="Start Date & Time"
@@ -623,23 +600,14 @@ export default function EventWizardPage() {
         {/* STEP 3: AUDIENCE & VISIBILITY */}
         {currentStep === 3 && (
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 3: Audience and College Visibility</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            <h2 className={styles.cardTitle}>Step 3: Audience and College Visibility</h2>
+            <p className={styles.cardLead}>
               Choose who can discover and register for this event. Visibility is strictly enforced on all APIs.
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
+            <div className={styles.radioList}>
               <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.75rem',
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-md, 12px)',
-                  border: `2px solid ${formData.visibility === 'college' ? 'var(--color-primary, #2563eb)' : 'var(--color-border, #e2e8f0)'}`,
-                  background: formData.visibility === 'college' ? '#eff6ff' : '#ffffff',
-                  cursor: 'pointer',
-                }}
+                className={`${styles.radioCard} ${formData.visibility === 'college' ? styles.radioCardSelected : ''}`}
               >
                 <input
                   type="radio"
@@ -650,11 +618,11 @@ export default function EventWizardPage() {
                   style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className={styles.radioTitleRow}>
                     <strong>🏛️ College-Restricted</strong>
                     <StatusBadge status="college" />
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: '#475569', marginTop: '2px' }}>
+                  <p className={styles.radioDesc}>
                     Only verified students and staff from{' '}
                     <strong>{organizerUser?.college?.name || 'your college'}</strong> can see, search, or register for this event. Hidden from visitors and students from other colleges.
                   </p>
@@ -662,16 +630,7 @@ export default function EventWizardPage() {
               </label>
 
               <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.75rem',
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-md, 12px)',
-                  border: `2px solid ${formData.visibility === 'public' ? 'var(--color-primary, #2563eb)' : 'var(--color-border, #e2e8f0)'}`,
-                  background: formData.visibility === 'public' ? '#eff6ff' : '#ffffff',
-                  cursor: 'pointer',
-                }}
+                className={`${styles.radioCard} ${formData.visibility === 'public' ? styles.radioCardSelected : ''}`}
               >
                 <input
                   type="radio"
@@ -682,27 +641,18 @@ export default function EventWizardPage() {
                   style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className={styles.radioTitleRow}>
                     <strong>🌐 Public (Open to All)</strong>
                     <StatusBadge status="public" />
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: '#475569', marginTop: '2px' }}>
+                  <p className={styles.radioDesc}>
                     Visible to all college students, guest attendees, and visitors. Appears on public explore boards.
                   </p>
                 </div>
               </label>
 
               <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.75rem',
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-md, 12px)',
-                  border: `2px solid ${formData.visibility === 'private' ? 'var(--color-primary, #2563eb)' : 'var(--color-border, #e2e8f0)'}`,
-                  background: formData.visibility === 'private' ? '#eff6ff' : '#ffffff',
-                  cursor: 'pointer',
-                }}
+                className={`${styles.radioCard} ${formData.visibility === 'private' ? styles.radioCardSelected : ''}`}
               >
                 <input
                   type="radio"
@@ -713,11 +663,11 @@ export default function EventWizardPage() {
                   style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className={styles.radioTitleRow}>
                     <strong>🔒 Private (Invite Only)</strong>
                     <StatusBadge status="private" />
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: '#475569', marginTop: '2px' }}>
+                  <p className={styles.radioDesc}>
                     Hidden from search and lists entirely (returns 404 to everyone else). Visible only to event staff and explicitly invited attendee emails.
                   </p>
                 </div>
@@ -742,8 +692,8 @@ export default function EventWizardPage() {
         {/* STEP 4: REGISTRATION */}
         {currentStep === 4 && (
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 4: Registration Settings</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            <h2 className={styles.cardTitle}>Step 4: Registration Settings</h2>
+            <p className={styles.cardLead}>
               Configure how attendees sign up and ticket capacity.
             </p>
 
@@ -760,59 +710,33 @@ export default function EventWizardPage() {
             </FormField>
 
             {/* Event Pricing Option */}
-            <div style={{ marginBottom: '1.25rem', padding: '1rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.5rem' }}>
+            <div className={styles.pricingBox}>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--ink, #0F0F10)', marginBottom: '10px' }}>
                 Event Admission & Ticket Pricing
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '0.75rem',
-                    borderRadius: '8px',
-                    border: `2px solid ${!formData.isPaid ? 'var(--color-primary, #2563eb)' : '#cbd5e1'}`,
-                    background: !formData.isPaid ? '#eff6ff' : '#ffffff',
-                    cursor: 'pointer',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                  }}
-                >
+              <div className={styles.pricingGrid}>
+                <label className={`${styles.pricingOption} ${!formData.isPaid ? styles.pricingOptionSelected : ''}`}>
                   <input
                     type="radio"
                     name="isPaid"
                     checked={!formData.isPaid}
                     onChange={() => updateField('isPaid', false)}
                   />
-                  <span>✨ Free Admission (Open RSVP)</span>
+                  <span>Free Admission (Open RSVP)</span>
                 </label>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '0.75rem',
-                    borderRadius: '8px',
-                    border: `2px solid ${formData.isPaid ? 'var(--color-primary, #2563eb)' : '#cbd5e1'}`,
-                    background: formData.isPaid ? '#eff6ff' : '#ffffff',
-                    cursor: 'pointer',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                  }}
-                >
+                <label className={`${styles.pricingOption} ${formData.isPaid ? styles.pricingOptionSelected : ''}`}>
                   <input
                     type="radio"
                     name="isPaid"
                     checked={formData.isPaid}
                     onChange={() => updateField('isPaid', true)}
                   />
-                  <span>💳 Paid Ticket Event</span>
+                  <span>Paid Ticket Event</span>
                 </label>
               </div>
 
               {formData.isPaid && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #cbd5e1' }}>
+                <div className={styles.twoCol} style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--rule, #E4E0D4)' }}>
                   <FormField
                     id="ticket-price"
                     label="Ticket Price"
@@ -856,7 +780,7 @@ export default function EventWizardPage() {
 
             {formData.registrationMode === 'internal' && (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className={styles.twoCol}>
                   <FormField
                     id="reg-capacity"
                     label="Maximum Attendees Capacity"
@@ -877,7 +801,7 @@ export default function EventWizardPage() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className={styles.twoCol}>
                   <FormField
                     id="reg-opens-at"
                     label="Registration Opens At (Optional)"
@@ -895,40 +819,40 @@ export default function EventWizardPage() {
                 </div>
 
                 {/* Waitlist & Approval Toggles */}
-                <div style={{ marginTop: '1rem', background: '#f8fafc', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
+                <div className={styles.togglesBox}>
+                  <label className={styles.checkboxRow} htmlFor="enable-waitlist">
                     <input
                       id="enable-waitlist"
                       type="checkbox"
                       checked={formData.waitlistEnabled}
                       onChange={(e) => updateField('waitlistEnabled', e.target.checked)}
                     />
-                    <label htmlFor="enable-waitlist" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#1e293b', cursor: 'pointer', margin: 0 }}>
+                    <span className={styles.checkboxLabel}>
                       Enable Waitlist Queue (Auto-promote applicants when spots open up)
-                    </label>
-                  </div>
+                    </span>
+                  </label>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label className={styles.checkboxRow} htmlFor="require-approval">
                     <input
                       id="require-approval"
                       type="checkbox"
                       checked={formData.approvalRequired}
                       onChange={(e) => updateField('approvalRequired', e.target.checked)}
                     />
-                    <label htmlFor="require-approval" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#1e293b', cursor: 'pointer', margin: 0 }}>
+                    <span className={styles.checkboxLabel}>
                       Require Organizer Approval before tickets are issued
-                    </label>
-                  </div>
+                    </span>
+                  </label>
                 </div>
 
                 {/* Custom Registration Questions */}
-                <div style={{ marginTop: '1.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <div style={{ marginTop: '24px' }}>
+                  <div className={styles.questionsHeader}>
                     <div>
-                      <h4 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                      <h4 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--ink, #0F0F10)' }}>
                         Custom Attendee Questions ({formData.questions?.length || 0}/10)
                       </h4>
-                      <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '13px', color: 'var(--muted, #5E6068)', margin: '2px 0 0' }}>
                         Ask attendees for T-shirt sizes, dietary preferences, portfolio links, or custom notes.
                       </p>
                     </div>
@@ -942,27 +866,18 @@ export default function EventWizardPage() {
                           updateField('questions', [...(formData.questions || []), newQ]);
                         }}
                       >
-                        ➕ Add Question
+                        + Add Question
                       </button>
                     )}
                   </div>
 
                   {(formData.questions || []).map((q, idx) => (
-                    <div
-                      key={q.id}
-                      style={{
-                        background: '#ffffff',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '8px',
-                        padding: '1rem',
-                        marginBottom: '0.75rem',
-                      }}
-                    >
-                      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    <div key={q.id} className={styles.questionItem}>
+                      <div className={styles.questionControls}>
                         <div style={{ flex: '1 1 200px' }}>
                           <input
                             type="text"
-                            className="form-control"
+                            className="ctl"
                             placeholder="Question label (e.g. T-Shirt Size, GitHub Profile)"
                             value={q.label}
                             onChange={(e) => {
@@ -973,9 +888,9 @@ export default function EventWizardPage() {
                             required
                           />
                         </div>
-                        <div style={{ width: '130px' }}>
+                        <div style={{ width: '140px' }}>
                           <select
-                            className="form-control"
+                            className="ctl"
                             value={q.type}
                             onChange={(e) => {
                               const updated = [...formData.questions];
@@ -988,7 +903,7 @@ export default function EventWizardPage() {
                             <option value="textarea">Paragraph</option>
                           </select>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '38px' }}>
+                        <label className={styles.checkboxRow} htmlFor={`req-${q.id}`} style={{ height: '44px' }}>
                           <input
                             id={`req-${q.id}`}
                             type="checkbox"
@@ -999,14 +914,12 @@ export default function EventWizardPage() {
                               updateField('questions', updated);
                             }}
                           />
-                          <label htmlFor={`req-${q.id}`} style={{ fontSize: '0.8rem', cursor: 'pointer', margin: 0 }}>
-                            Required
-                          </label>
-                        </div>
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink, #0F0F10)' }}>Required</span>
+                        </label>
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          style={{ color: '#dc2626' }}
+                          style={{ height: '44px', padding: '0 12px', color: '#C2261D' }}
                           onClick={() => {
                             const updated = formData.questions.filter((_, i) => i !== idx);
                             updateField('questions', updated);
@@ -1017,10 +930,10 @@ export default function EventWizardPage() {
                       </div>
 
                       {q.type === 'select' && (
-                        <div style={{ marginTop: '0.5rem' }}>
+                        <div style={{ marginTop: '10px' }}>
                           <input
                             type="text"
-                            className="form-control"
+                            className="ctl"
                             placeholder="Comma-separated options (e.g. Small, Medium, Large, XL)"
                             value={q.options ? q.options.join(', ') : ''}
                             onChange={(e) => {
@@ -1045,13 +958,13 @@ export default function EventWizardPage() {
         {/* STEP 5: SECTIONS */}
         {currentStep === 5 && (
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 5: Optional Event Sections</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.25rem' }}>
+            <h2 className={styles.cardTitle}>Step 5: Optional Event Sections</h2>
+            <p className={styles.cardLead}>
               Choose which operational sections to enable. Only name, dates, and venue are mandatory; everything else is optional.
             </p>
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, alignSelf: 'center', color: '#475569' }}>
+            <div className={styles.presetRow}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink, #0F0F10)' }}>
                 Presets:
               </span>
               {['fest', 'hackathon', 'workshop', 'conference', 'sports'].map((preset) => (
@@ -1060,20 +973,14 @@ export default function EventWizardPage() {
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => handleTypeChange(preset)}
-                  style={{ textTransform: 'capitalize', fontSize: '0.75rem', padding: '3px 8px' }}
+                  style={{ textTransform: 'capitalize', fontSize: '12px', padding: '4px 12px' }}
                 >
                   {preset}
                 </button>
               ))}
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                gap: '0.75rem',
-              }}
-            >
+            <div className={styles.sectionGrid}>
               {[
                 { key: 'schedule', label: '📅 Detailed Schedule', desc: 'Sub-events, tracks & sessions' },
                 { key: 'map', label: '🗺️ Map & Zones', desc: 'Campus map pins and zone markers' },
@@ -1089,16 +996,7 @@ export default function EventWizardPage() {
                 return (
                   <label
                     key={key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '8px',
-                      padding: '0.75rem',
-                      borderRadius: 'var(--radius-sm, 8px)',
-                      border: `1px solid ${isEnabled ? 'var(--color-primary, #2563eb)' : 'var(--color-border, #e2e8f0)'}`,
-                      background: isEnabled ? '#eff6ff' : '#ffffff',
-                      cursor: 'pointer',
-                    }}
+                    className={`${styles.sectionItem} ${isEnabled ? styles.sectionItemActive : ''}`}
                   >
                     <input
                       type="checkbox"
@@ -1107,8 +1005,8 @@ export default function EventWizardPage() {
                       style={{ marginTop: '2px' }}
                     />
                     <div>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{label}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{desc}</div>
+                      <div className={styles.sectionTitle}>{label}</div>
+                      <div className={styles.sectionDesc}>{desc}</div>
                     </div>
                   </label>
                 );
@@ -1120,123 +1018,124 @@ export default function EventWizardPage() {
         {/* STEP 6: REVIEW AND PUBLISH */}
         {currentStep === 6 && (
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>Step 6: Review & Readiness Checklist</h2>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            <h2 className={styles.cardTitle}>Step 6: Review & Readiness Checklist</h2>
+            <p className={styles.cardLead}>
               Check required fields before publishing. You can publish now or save as a draft to edit later.
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2rem' }}>
+            <div className={styles.reviewList}>
               {reviewItems.map((item, i) => (
                 <div
                   key={i}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.75rem 1rem',
-                    borderRadius: '8px',
-                    background: item.ok ? '#f0fdf4' : '#fef2f2',
-                    border: `1px solid ${item.ok ? '#bbf7d0' : '#fecaca'}`,
-                  }}
+                  className={`${styles.reviewItem} ${item.ok ? styles.reviewItemOk : styles.reviewItemIncomplete}`}
                 >
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600, color: item.ok ? '#166534' : '#991b1b' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: item.ok ? '#0E8F4F' : '#C2261D' }}>
                     {item.label}
                   </span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: item.ok ? '#166534' : '#991b1b' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: item.ok ? '#0E8F4F' : '#C2261D' }}>
                     {item.ok ? '✓ Ready' : '✗ Incomplete'}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div
-              style={{
-                padding: '1.25rem',
-                borderRadius: 'var(--radius-md, 12px)',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                marginBottom: '1.5rem',
-              }}
-            >
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Summary</h3>
-              <p style={{ fontSize: '0.85rem', color: '#334155', margin: '4px 0' }}>
+            <div className={styles.reviewSummary}>
+              <h3>Summary</h3>
+              <p>
                 <strong>Title:</strong> {formData.name || 'Untitled'} ({formData.eventType})
               </p>
-              <p style={{ fontSize: '0.85rem', color: '#334155', margin: '4px 0' }}>
+              <p>
                 <strong>Dates:</strong> {formData.startDate ? new Date(formData.startDate).toLocaleString() : 'Not set'} →{' '}
                 {formData.endDate ? new Date(formData.endDate).toLocaleString() : 'Not set'}
               </p>
-              <p style={{ fontSize: '0.85rem', color: '#334155', margin: '4px 0' }}>
+              <p>
                 <strong>Venue:</strong> {formData.venueName || 'Not set'}
               </p>
-              <p style={{ fontSize: '0.85rem', color: '#334155', margin: '4px 0' }}>
+              <p>
                 <strong>Visibility:</strong> <StatusBadge status={formData.visibility} />
               </p>
             </div>
           </div>
         )}
 
-        {/* Wizard Navigation Footer */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: '2rem',
-            paddingTop: '1.25rem',
-            borderTop: '1px solid var(--color-border, #e2e8f0)',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          <div>
-            {currentStep > 1 && (
+        {/* Action Bar */}
+        <div className={styles.actionBar}>
+            <div>
+              {currentStep > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={goToPrevStep}
+                  disabled={submitting}
+                >
+                  ← Back
+                </button>
+              )}
+            </div>
+
+            <div className={styles.actionRight}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={goToPrevStep}
+                onClick={handleSaveDraft}
                 disabled={submitting}
               >
-                ← Back
+                {submitting ? 'Saving...' : 'Save draft'}
               </button>
-            )}
-          </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleSaveDraft}
-              disabled={submitting}
-            >
-              {submitting ? 'Saving...' : 'Save Draft'}
-            </button>
-
-            {currentStep < 6 ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={goToNextStep}
-                disabled={submitting}
-              >
-                Next Step →
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handlePublishNow}
-                disabled={!canPublish || submitting}
-                style={{
-                  background: canPublish ? 'var(--color-success, #10b981)' : undefined,
-                  borderColor: canPublish ? 'var(--color-success, #10b981)' : undefined,
-                }}
-              >
-                {submitting ? 'Publishing...' : '🚀 Publish Event Now'}
-              </button>
-            )}
+              {currentStep < 6 ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={goToNextStep}
+                  disabled={submitting}
+                >
+                  Next step →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handlePublishNow}
+                  disabled={!canPublish || submitting}
+                >
+                  {submitting ? 'Publishing...' : 'Publish event'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
+
+        {/* Live Preview Side Column */}
+        <aside className={styles.previewCol} aria-label="Event preview">
+          <div className={styles.previewHeader}>
+            <span className={styles.previewBadge}>Live Preview</span>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--muted, #5E6068)' }}>Public Feed</span>
+          </div>
+
+          <div style={{ pointerEvents: 'none' }}>
+            <EventCard
+              to="#"
+              category={formData.eventType}
+              day={previewDay}
+              weekday={previewWeekday}
+              title={formData.name.trim() || 'Your Event Title'}
+              time={previewTime ? `${previewTime} IST` : 'Time not set'}
+              venue={formData.venueName.trim() || 'Venue not set yet'}
+              pill={
+                formData.isPaid && formData.price > 0 ? (
+                  <Pill variant="neutral">{`$${formData.price}`}</Pill>
+                ) : (
+                  <Pill variant="in">Free</Pill>
+                )
+              }
+            />
+          </div>
+
+          <p className={styles.previewHint}>
+            This live card updates in real time as you configure event titles, dates, categories and pricing.
+          </p>
+        </aside>
       </div>
     </div>
   );

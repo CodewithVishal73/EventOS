@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { HelpCircle, Send, ThumbsUp, ThumbsDown, Check, ExternalLink } from 'lucide-react';
 import api from '../lib/api';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { features } from '../config/features';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 
@@ -138,7 +139,8 @@ export default function EventAssistant({ eventId, eventName }) {
             fontSize: 'var(--text-xs)',
           }}
         >
-          <strong>Assistant is not available offline.</strong> Please browse the downloaded schedule and FAQs above.
+          <strong>{features.offline ? 'Assistant is not available offline.' : 'Assistant is currently unavailable.'}</strong>{' '}
+          {features.offline ? 'Please browse the downloaded schedule and FAQs above.' : 'Please browse the event schedule and FAQs.'}
         </div>
       ) : (
         <>
@@ -155,7 +157,10 @@ export default function EventAssistant({ eventId, eventName }) {
                   background: 'var(--color-paper-2)',
                   border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-sm)',
-                  padding: 'var(--space-1) var(--space-3)',
+                  padding: '0 var(--space-3)',
+                  minHeight: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                   color: 'var(--color-ink)',
                   cursor: loading ? 'not-allowed' : 'pointer',
                   textAlign: 'left',
@@ -204,7 +209,7 @@ export default function EventAssistant({ eventId, eventName }) {
                 Ask
               </Button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '4px', paddingLeft: '2px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '8px', paddingLeft: '2px' }}>
               <span>Strictly grounded answers with citations</span>
               <span>{question.length}/250</span>
             </div>

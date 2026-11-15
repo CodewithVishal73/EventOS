@@ -2,73 +2,64 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--color-ink);
-  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #ffffff;
 }
 
-.item {
+.row {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  gap: var(--space-md);
+  grid-template-columns: 84px 1fr auto;
+  gap: 16px;
   align-items: center;
-  padding: 14px 0 14px 12px;
-  border-bottom: 1px solid var(--color-rule);
-  transition: background var(--dur-micro) var(--ease-out);
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.time {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
+.row:last-child {
+  border-bottom: 0;
 }
 
-.info {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.mono {
+  font-family: var(--mono);
+  font-size: 14px;
 }
 
 .title {
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--color-ink);
-  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.25;
 }
 
-.speaker {
-  font-size: var(--text-xs);
-  color: var(--color-muted);
+.subtitle {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 2px;
 }
 
 .past {
-  color: var(--color-muted);
+  color: var(--muted);
 }
+
 .past .title {
-  color: var(--color-muted);
+  color: var(--muted);
   font-weight: 400;
 }
 
 .now {
-  background: var(--color-accent-soft);
-  box-shadow: inset 4px 0 0 var(--color-accent);
-  border-bottom-color: transparent;
-}
-.now .title {
-  color: var(--color-accent-soft-ink);
-}
-.now .time {
-  color: var(--color-accent-soft-ink);
+  background: var(--yellow) !important;
+  box-shadow: none !important;
 }
 
-@media (max-width: 600px) {
-  .item {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-  .pillCol {
-    grid-column: 2;
-    justify-self: start;
-    margin-top: 4px;
-  }
+.now .pillNow {
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--ink);
 }
 
+.pillNow {
+  background: var(--ink);
+  color: #ffffff;
+}

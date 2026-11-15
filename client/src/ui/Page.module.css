@@ -1,0 +1,37 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper, #FEFDFB);
+  color: var(--color-ink-2, #292929);
+  box-sizing: border-box;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 80px;
+  box-sizing: border-box;
+}
+
+.public .main {
+  padding-top: 64px;
+}
+
+.app .main {
+  padding-top: 40px;
+}
+
+@media (max-width: 640px) {
+  .public .main {
+    padding-top: 40px;
+    padding-bottom: 64px;
+  }
+  .app .main {
+    padding-top: 24px;
+    padding-bottom: 64px;
+  }
+}
+

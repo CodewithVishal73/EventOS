@@ -1,0 +1,75 @@
+.railContainer {
+  width: 100%;
+}
+
+.rhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrowBtn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border-strong, #868686);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  background: var(--color-paper, #FEFDFB);
+  color: var(--color-ink, #0D0D0D);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 80ms ease, background-color 120ms ease;
+}
+
+.arrowBtn:hover {
+  background: var(--color-paper-2, #F6F5F2);
+}
+
+.arrowBtn:active {
+  transform: scale(0.98);
+}
+
+.arrowBtn:focus-visible {
+  outline: 2px solid var(--color-focus, #00746D);
+  outline-offset: 2px;
+}
+
+.arrowBtn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.rail {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 28px 0 8px;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.railItem {
+  flex: 0 0 260px;
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail {
+    scroll-behavior: auto;
+  }
+}
+

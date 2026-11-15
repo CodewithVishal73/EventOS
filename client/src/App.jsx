@@ -10,6 +10,7 @@ import OfflineBanner from './components/OfflineBanner';
 import UrgentBanner from './components/UrgentBanner';
 import ReloadPrompt from './components/ReloadPrompt';
 import ErrorBoundary from './components/ErrorBoundary';
+import { features } from './config/features';
 
 // Attendee Core Eager Pages
 import HomePage from './pages/HomePage';
@@ -20,12 +21,12 @@ import OrganizerLoginPage from './pages/organizer/OrganizerLoginPage';
 import OrganizerSignupPage from './pages/organizer/OrganizerSignupPage';
 import DashboardPage from './organizer/pages/DashboardPage';
 import EventWorkspacePage from './organizer/pages/workspace/EventWorkspacePage';
+import EventsPage from './pages/EventsPage';
+import EventDetailPage from './pages/EventDetailPage';
+import SchedulePage from './pages/SchedulePage';
+import EventInfoPage from './pages/EventInfoPage';
 
 // Attendee Lazy-loaded Pages (Code Splitting)
-const EventsPage = lazy(() => import('./pages/EventsPage'));
-const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
-const SchedulePage = lazy(() => import('./pages/SchedulePage'));
-const EventInfoPage = lazy(() => import('./pages/EventInfoPage'));
 const MyTicketPage = lazy(() => import('./pages/MyTicketPage'));
 const QRScannerPage = lazy(() => import('./pages/QRScannerPage'));
 const ReportIncidentPage = lazy(() => import('./pages/ReportIncidentPage'));
@@ -50,6 +51,10 @@ const AdminCollegesPage = lazy(() => import('./pages/organizer/AdminCollegesPage
 const MasterAdminSettingsPage = lazy(() => import('./pages/organizer/MasterAdminSettingsPage'));
 const EventWizardPage = lazy(() => import('./organizer/pages/wizard/EventWizardPage'));
 const LegacyOrganizerOps = lazy(() => import('./pages/OrganizerDashboard'));
+
+// Design Reference Harness (Gate B fidelity testing)
+const RefIndex = lazy(() => import('./__design/RefIndex'));
+const RefFixture = lazy(() => import('./__design/RefFixture'));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -76,8 +81,8 @@ function AppRoutes() {
   return (
     <>
       <UrgentBanner />
-      <OfflineBanner />
-      <ReloadPrompt />
+      {features.offline && <OfflineBanner />}
+      {features.offline && <ReloadPrompt />}
       <ErrorBoundary>
         <Suspense fallback={<PageFallback />}>
           <Routes>
@@ -159,9 +164,13 @@ function AppRoutes() {
           <Route
             path="/events/:id/pack"
             element={
-              <ProtectedRoute>
-                <EventPackPage />
-              </ProtectedRoute>
+              features.offline ? (
+                <ProtectedRoute>
+                  <EventPackPage />
+                </ProtectedRoute>
+              ) : (
+                <Navigate to="/events" replace />
+              )
             }
           />
           <Route
@@ -247,6 +256,10 @@ function AppRoutes() {
             }
           />
         </Route>
+
+        {/* Development & Design Reference Fixtures */}
+        <Route path="/__design" element={<RefIndex />} />
+        <Route path="/__design/refs/:name" element={<RefFixture />} />
 
         {/* Legacy route redirects */}
         <Route path="/dashboard" element={<Navigate to="/organizer/dashboard" replace />} />

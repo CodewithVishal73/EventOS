@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import styles from './IncidentPages.module.css';
+import { features } from '../config/features';
 
 const INCIDENT_TYPES = [
   { value: 'medical', label: 'Medical' },
@@ -124,12 +125,12 @@ export default function ReportIncidentPage() {
           <CheckCircle2 size={32} />
         </div>
         <h1 className={styles.title}>
-          {isOnline ? 'Incident Reported' : 'Saved for Sync'}
+          {features.offline && !isOnline ? 'Saved for Sync' : 'Incident Reported'}
         </h1>
         <p className={styles.subtitle} style={{ marginBottom: 'var(--space-6)' }}>
-          {isOnline
-            ? 'The organizer team has been alerted. Operations staff will review shortly.'
-            : 'Incident saved locally. It will sync automatically when you reconnect.'}
+          {features.offline && !isOnline
+            ? 'Incident saved locally. It will sync automatically when you reconnect.'
+            : 'The organizer team has been alerted. Operations staff will review shortly.'}
         </p>
         <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center' }}>
           <Button variant="primary" onClick={() => navigate('/my-reports')}>
@@ -149,7 +150,7 @@ export default function ReportIncidentPage() {
         <div>
           <h1 className={styles.title}>Report Incident</h1>
           <p className={styles.subtitle}>
-            {isOnline ? 'Alert campus organizers immediately' : 'Offline — will sync when reconnected'}
+            {features.offline && !isOnline ? 'Offline — will sync when reconnected' : 'Alert event organizers immediately'}
           </p>
         </div>
       </header>

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api from '../lib/api';
@@ -7,6 +7,7 @@ import SyncStatus from './SyncStatus';
 import LogoMark from '../ui/LogoMark';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
+import { features } from '../config/features';
 import styles from './Navbar.module.css';
 
 let lastUnreadFetchTime = 0;
@@ -18,6 +19,8 @@ export default function Navbar() {
   const socket = socketCtx?.socket;
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   const fetchUnreadCount = async (force = false) => {
     if (!user) return;
@@ -61,10 +64,26 @@ export default function Navbar() {
     };
   }, [socket, user]);
 
+  // Click outside to close account menu
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+    if (menuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [menuOpen]);
+
   const handleLogout = () => {
+    setMenuOpen(false);
     logout();
     navigate('/login');
   };
+
+  const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   return (
     <header className={styles.navbar}>
@@ -74,40 +93,39 @@ export default function Navbar() {
           <span>EventOS</span>
         </Link>
 
+        {/* Top navigation shows at most 4 items on one line, labels never wrap */}
         <nav className={styles.links}>
-          <Link to="/events" className={styles.link}>
+          <NavLink
+            to="/events"
+            className={({ isActive }) => `${styles.link} ${isActive ? styles.linkActive : ''}`}
+          >
             Discover
-          </Link>
+          </NavLink>
+          <NavLink
+            to="/organizer/signup"
+            className={({ isActive }) => `${styles.link} ${isActive ? styles.linkActive : ''}`}
+          >
+            Organize events
+          </NavLink>
           {user && (
             <>
-              <Link to="/my-tickets" className={styles.link}>
+              <NavLink
+                to="/my-tickets"
+                className={({ isActive }) => `${styles.link} ${isActive ? styles.linkActive : ''}`}
+              >
                 My tickets
-              </Link>
-              <Link to="/my-reports" className={styles.link}>
+              </NavLink>
+              <NavLink
+                to="/my-reports"
+                className={({ isActive }) => `${styles.link} ${isActive ? styles.linkActive : ''}`}
+              >
                 My reports
-              </Link>
-              <Link to="/profile" className={styles.link}>
-                Profile
-              </Link>
-              <Link to="/volunteer" className={styles.link}>
-                Volunteer
-              </Link>
+              </NavLink>
             </>
-          )}
-          {(organizerUser || user?.role === 'organizer' || user?.role === 'admin') && (
-            <Link to="/organizer/dashboard" className={styles.link}>
-              Organizer workspace
-            </Link>
-          )}
-          {(organizerUser?.role === 'admin' || user?.role === 'admin') && (
-            <Link to="/admin/settings" className={styles.link}>
-              Admin
-            </Link>
           )}
         </nav>
 
         <div className={styles.right}>
-          <SyncStatus />
           {user ? (
             <div className={styles.userRow}>
               <Link
@@ -116,7 +134,17 @@ export default function Navbar() {
                 title="Notifications"
                 aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                 </svg>
@@ -126,24 +154,103 @@ export default function Navbar() {
                   </span>
                 )}
               </Link>
-              {user.college && (
-                <Pill variant="neutral">{user.college.name}</Pill>
-              )}
-              <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)' }}>
-                {user.name.split(' ')[0]}
-              </span>
-              <Button variant="secondary" size="sm" onClick={handleLogout}>
-                Sign out
-              </Button>
+
+              {/* Account Menu under Avatar */}
+              <div className={styles.menuWrapper} ref={menuRef}>
+                <button
+                  type="button"
+                  className={styles.avatarBtn}
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  aria-expanded={menuOpen}
+                  aria-haspopup="true"
+                  aria-label="Account menu"
+                >
+                  {initial}
+                </button>
+
+                {menuOpen && (
+                  <div className={styles.dropdownMenu} role="menu">
+                    <div className={styles.menuHeader}>
+                      <span className={styles.menuName}>{user.name}</span>
+                      <span className={styles.menuEmail}>{user.email}</span>
+                      {user.college && (
+                        <div style={{ marginTop: '4px' }}>
+                          <Pill variant="neutral">{user.college.name}</Pill>
+                        </div>
+                      )}
+                    </div>
+
+                    {features.offline && (
+                      <div style={{ padding: '6px 16px' }}>
+                        <SyncStatus />
+                      </div>
+                    )}
+
+                    <div className={styles.menuDivider} />
+
+                    <Link
+                      to="/profile"
+                      className={styles.menuItem}
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Profile
+                    </Link>
+
+                    <Link
+                      to="/volunteer"
+                      className={styles.menuItem}
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Volunteer tools
+                    </Link>
+
+                    {(organizerUser || user?.role === 'organizer' || user?.role === 'admin') && (
+                      <Link
+                        to="/organizer/dashboard"
+                        className={styles.menuItem}
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Organizer workspace
+                      </Link>
+                    )}
+
+                    {(organizerUser?.role === 'admin' || user?.role === 'admin') && (
+                      <Link
+                        to="/admin/settings"
+                        className={styles.menuItem}
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Admin
+                      </Link>
+                    )}
+
+                    <div className={styles.menuDivider} />
+
+                    <button
+                      type="button"
+                      className={styles.menuItem}
+                      role="menuitem"
+                      onClick={handleLogout}
+                      style={{ color: 'var(--color-danger)' }}
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
-              <Button as={Link} to="/login" variant="ghost">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Link to="/login" className={styles.signInBtn}>
                 Sign in
-              </Button>
-              <Button as={Link} to="/register" variant="primary">
+              </Link>
+              <Link to="/register" className={styles.signUpBtn}>
                 Sign up
-              </Button>
+              </Link>
             </div>
           )}
         </div>

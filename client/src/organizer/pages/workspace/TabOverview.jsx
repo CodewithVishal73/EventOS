@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
-import StatusBadge from '../../components/StatusBadge';
+import Pill, { statusVariant, statusLabel } from '../../../ui/Pill';
+import Button from '../../../ui/Button';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
 export default function TabOverview({ event, permissions = [], userRole = '', onRefresh }) {
@@ -20,7 +21,7 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
     try {
       const res = await api.post(`/organizer/events/${event._id}/publish`);
       if (res.data.success) {
-        toast.success('Event published! It is now visible to attendees.');
+        toast.success('Event published. It is now visible to attendees.');
         setConfirmPublishOpen(false);
         onRefresh();
       }
@@ -51,109 +52,113 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
   const venueAddress = typeof event.venue === 'object' ? event.venue?.address : '';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Top Banner: Status & Quick Controls */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Top Section: Status & Controls */}
       <div
         style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
+          background: 'var(--color-paper-2, #F6F5F2)',
+          borderRadius: 'var(--radius-well, 12px)',
+          border: '1px solid var(--color-rule, #DBDBD8)',
+          padding: '24px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '1rem',
+          gap: '16px',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#64748b' }}>Current Status:</span>
-            <StatusBadge status={event.status} />
-            <StatusBadge status={event.visibility} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <Pill variant={statusVariant(event.status)}>
+              {statusLabel(event.status)}
+            </Pill>
+            <Pill variant="neutral">
+              {event.visibility === 'public' ? 'Public' : 'Institution only'}
+            </Pill>
             <span
               style={{
-                fontSize: '0.75rem',
-                background: '#f1f5f9',
-                color: '#475569',
-                padding: '2px 8px',
-                borderRadius: '4px',
-                fontWeight: 600,
+                fontSize: '12px',
+                color: 'var(--color-muted, #525252)',
+                fontFamily: 'var(--font-mono)',
               }}
             >
-              Offline Pack v{event.packVersion || 1}
+              Pack v{event.packVersion || 1}
             </span>
           </div>
 
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>
+          <h1 style={{ fontSize: '28px', fontWeight: 700, color: 'var(--color-ink, #0D0D0D)', margin: 0, letterSpacing: '-0.02em' }}>
             {event.name}
-          </h2>
+          </h1>
           {event.tagline && (
-            <p style={{ fontSize: '0.9rem', color: '#475569', marginTop: '2px' }}>
+            <p style={{ fontSize: '15px', color: 'var(--color-muted, #525252)', marginTop: '4px' }}>
               {event.tagline}
             </p>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Link
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button
+            as={Link}
             to={`/organizer/events/${event._id}/venue`}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+            variant="secondary"
+            size="sm"
           >
-            🗺️ Map Editor
-          </Link>
+            Map editor
+          </Button>
 
-          <Link
+          <Button
+            as={Link}
             to={`/events/${event._id}`}
             target="_blank"
             rel="noreferrer"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
           >
-            Public View ↗
-          </Link>
+            Public view ↗
+          </Button>
 
           {canPublish && isDraft && (
-            <button
+            <Button
               type="button"
-              className="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
               onClick={() => setConfirmPublishOpen(true)}
-              style={{ background: 'var(--color-success, #10b981)', borderColor: 'var(--color-success, #10b981)' }}
             >
-              🚀 Publish Event
-            </button>
+              Publish event
+            </Button>
           )}
 
           {canPublish && isPublished && (
-            <button
+            <Button
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
               onClick={() => setConfirmUnpublishOpen(true)}
             >
-              Revert to Draft
-            </button>
+              Revert to draft
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Metrics & Operational Grid */}
+      {/* Figures Grid (§10) */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
+          gap: '16px',
         }}
       >
         <div
           style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.25rem',
+            background: 'var(--color-paper, #FEFDFB)',
+            borderRadius: 'var(--radius-well, 12px)',
+            border: '1px solid var(--color-rule, #DBDBD8)',
+            padding: '20px',
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>📅 SCHEDULE DATES</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a' }}>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted, #525252)' }}>Schedule</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px', color: 'var(--color-ink, #0D0D0D)', fontVariantNumeric: 'tabular-nums' }}>
             {event.startDate
               ? new Date(event.startDate).toLocaleDateString(undefined, {
                   month: 'short',
@@ -162,119 +167,90 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
                 })
               : 'Not set'}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '13px', color: 'var(--color-muted, #525252)', marginTop: '2px' }}>
             Ends {event.endDate ? new Date(event.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'TBD'}
           </div>
         </div>
 
         <div
           style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.25rem',
+            background: 'var(--color-paper, #FEFDFB)',
+            borderRadius: 'var(--radius-well, 12px)',
+            border: '1px solid var(--color-rule, #DBDBD8)',
+            padding: '20px',
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>📍 VENUE & CAMPUS MAP</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a' }}>
-            {venueName || 'Venue not configured'}
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted, #525252)' }}>Venue</div>
+          <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: 'var(--color-ink, #0D0D0D)' }}>
+            {venueName || 'Not configured'}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px', marginBottom: '6px' }}>
-            {venueAddress || (event.venue?.lat ? `Pinned: ${event.venue.lat}, ${event.venue.lng}` : 'No address provided')}
+          <div style={{ fontSize: '13px', color: 'var(--color-muted, #525252)', marginTop: '2px', marginBottom: '8px' }}>
+            {venueAddress || 'No address provided'}
           </div>
           <Link
             to={`/organizer/events/${event._id}/venue`}
-            style={{ fontSize: '0.8rem', color: '#2563eb', fontWeight: 600 }}
+            style={{ fontSize: '13px', color: 'var(--color-ink, #0D0D0D)', fontWeight: 600, textDecoration: 'underline' }}
           >
-            🗺️ Edit Campus Map & Walkways →
+            Edit map & walkways →
           </Link>
         </div>
 
         <div
           style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.25rem',
+            background: 'var(--color-paper, #FEFDFB)',
+            borderRadius: 'var(--radius-well, 12px)',
+            border: '1px solid var(--color-rule, #DBDBD8)',
+            padding: '20px',
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>💰 TICKET & PRICING</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: (event.isPaid || event.registration?.isPaid) ? '#4338ca' : '#059669' }}>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted, #525252)' }}>Pricing</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px', color: 'var(--color-ink, #0D0D0D)', fontVariantNumeric: 'tabular-nums' }}>
             {(event.isPaid || event.registration?.isPaid)
-              ? `$${event.price ?? event.registration?.price ?? 0} ${event.currency || event.registration?.currency || 'USD'}`
-              : 'Free Admission'}
+              ? `₹${event.price ?? event.registration?.price ?? 0}`
+              : 'Free'}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '13px', color: 'var(--color-muted, #525252)', marginTop: '2px' }}>
             {(event.isPaid || event.registration?.isPaid)
-              ? 'Paid passes via Master Stripe'
-              : 'Free open RSVP registration'}
+              ? 'Paid registration pass'
+              : 'Open registration'}
           </div>
         </div>
 
         <div
           style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.25rem',
+            background: 'var(--color-paper, #FEFDFB)',
+            borderRadius: 'var(--radius-well, 12px)',
+            border: '1px solid var(--color-rule, #DBDBD8)',
+            padding: '20px',
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>🎟️ REGISTRATION</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a', textTransform: 'capitalize' }}>
-            {event.registration?.mode || 'internal'} Mode
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted, #525252)' }}>Capacity</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px', color: 'var(--color-ink, #0D0D0D)', fontVariantNumeric: 'tabular-nums' }}>
+            {event.registration?.maxAttendees || event.maxAttendees || 500}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-            Capacity: {event.registration?.maxAttendees || event.maxAttendees || 500} attendees
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--color-surface, #ffffff)',
-            borderRadius: 'var(--radius-md, 12px)',
-            border: '1px solid var(--color-border, #e2e8f0)',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>🛡️ YOUR EVENT ROLE</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px', color: '#0f172a', textTransform: 'capitalize' }}>
-            {userRole || 'Staff'}
-          </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-            {permissions.length} active management permissions
+          <div style={{ fontSize: '13px', color: 'var(--color-muted, #525252)', marginTop: '2px' }}>
+            Maximum attendees
           </div>
         </div>
       </div>
 
-      {/* Enabled Sections Summary */}
+      {/* Operational Modules */}
       <div
         style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
+          background: 'var(--color-paper, #FEFDFB)',
+          borderRadius: 'var(--radius-well, 12px)',
+          border: '1px solid var(--color-rule, #DBDBD8)',
+          padding: '24px',
         }}
       >
-        <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.75rem', color: '#0f172a' }}>
-          Configured Operational Modules
+        <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px', color: 'var(--color-ink, #0D0D0D)' }}>
+          Active modules
         </h3>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {Object.entries(event.enabledSections || {}).map(([sec, enabled]) => (
-            <span
-              key={sec}
-              style={{
-                fontSize: '0.75rem',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontWeight: 600,
-                background: enabled ? '#dcfce7' : '#f1f5f9',
-                color: enabled ? '#15803d' : '#94a3b8',
-                border: `1px solid ${enabled ? '#bbf7d0' : '#e2e8f0'}`,
-                textTransform: 'capitalize',
-              }}
-            >
-              {enabled ? '✓' : '✗'} {sec}
-            </span>
+            <Pill key={sec} variant={enabled ? 'in' : 'neutral'}>
+              {sec}
+            </Pill>
           ))}
         </div>
       </div>
@@ -282,9 +258,9 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
       {/* Confirmation Dialogs */}
       <ConfirmDialog
         isOpen={confirmPublishOpen}
-        title="Publish Event"
-        message="Are you sure you want to publish this event? It will become visible according to your visibility rules (Public / College students) and eligible attendees can start registering."
-        confirmText="Publish Event"
+        title="Publish event"
+        message="Are you sure you want to publish this event? It will become visible according to your visibility settings and attendees can register."
+        confirmText="Publish event"
         confirmVariant="primary"
         loading={loadingAction}
         onConfirm={handlePublish}
@@ -293,9 +269,9 @@ export default function TabOverview({ event, permissions = [], userRole = '', on
 
       <ConfirmDialog
         isOpen={confirmUnpublishOpen}
-        title="Unpublish Event"
-        message="Reverting to draft hides the event from public discovery and disables new registrations. Note: unpublishing is allowed only when no active attendee registrations exist."
-        confirmText="Revert to Draft"
+        title="Unpublish event"
+        message="Reverting to draft hides the event from discovery and disables registration. This is permitted only when no active registrations exist."
+        confirmText="Revert to draft"
         confirmVariant="danger"
         loading={loadingAction}
         onConfirm={handleUnpublish}

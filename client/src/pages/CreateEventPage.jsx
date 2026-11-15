@@ -370,7 +370,7 @@ export default function CreateEventPage() {
           }}
         >
           <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
-            Offline Guidelines & Tags
+            Event Guidelines & Tags
           </h2>
 
           <div style={{ marginBottom: 'var(--space-4)' }}>

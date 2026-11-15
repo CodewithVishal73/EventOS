@@ -1,0 +1,61 @@
+.chk {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0 20px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--color-ink, #0D0D0D);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-strong, #868686);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-paper, #FEFDFB);
+  display: grid;
+  place-items: center;
+  color: var(--color-paper, #FEFDFB);
+  transition: background var(--dur-micro, 120ms) ease-out,
+              border-color var(--dur-micro, 120ms) ease-out;
+}
+
+.checked {
+  background: var(--color-ink, #0D0D0D);
+  border-color: var(--color-ink, #0D0D0D);
+}
+
+.input:focus-visible + .box {
+  outline: 2px solid var(--color-focus, var(--color-accent, #00746D));
+  outline-offset: 2px;
+}
+
+.label {
+  line-height: 1.4;
+}
+
+.label a {
+  color: var(--color-ink, #0D0D0D);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+

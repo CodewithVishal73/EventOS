@@ -25,19 +25,19 @@ export default function SyncStatus() {
 
   const getPillLabel = () => {
     if (!isOnline) {
-      return pendingCount > 0 ? `📴 Offline (${pendingCount})` : '📴 Offline';
+      return pendingCount > 0 ? `📴 Offline (${pendingCount})` : 'Offline';
     }
     if (isSyncing) {
       return 'Syncing...';
     }
     if (failedCount > 0) {
-      return `${failedCount} Conflict${failedCount > 1 ? 's' : ''}`;
+      return `${failedCount} conflict${failedCount > 1 ? 's' : ''}`;
     }
     if (pendingCount > 0) {
-      return `${pendingCount} Pending`;
+      return `${pendingCount} pending`;
     }
     if (appliedCount > 0) {
-      return `✓ ${appliedCount} Synced`;
+      return `${appliedCount} synced`;
     }
     return '✓ Synced';
   };

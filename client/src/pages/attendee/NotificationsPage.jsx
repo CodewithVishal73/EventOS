@@ -176,7 +176,7 @@ export default function NotificationsPage() {
         <div>
           <h1 className={styles.title}>Notifications Inbox</h1>
           <p className={styles.subtitle}>
-            Real-time schedule changes, venue moves, reminders, and campus announcements.
+            Real-time schedule changes, venue moves, reminders, and event announcements.
           </p>
         </div>
 

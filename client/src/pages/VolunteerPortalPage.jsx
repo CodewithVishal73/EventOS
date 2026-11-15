@@ -9,13 +9,13 @@ import { addToSyncQueue } from '../lib/db';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import Skeleton from '../ui/Skeleton';
-import EmptyState from '../ui/EmptyState';
+import EmptyTicket from '../ui/EmptyTicket';
 
 const NEXT_ACTION_META = {
-  assigned: { label: 'Accept Assignment', next: 'accepted' },
-  accepted: { label: 'On The Way', next: 'on-the-way' },
-  'on-the-way': { label: 'Arrived at Location', next: 'arrived' },
-  arrived: { label: 'Complete & Resolve', next: 'resolved' },
+  assigned: { label: 'Accept assignment', next: 'accepted' },
+  accepted: { label: 'On the way', next: 'on-the-way' },
+  'on-the-way': { label: 'Mark arrived', next: 'arrived' },
+  arrived: { label: 'Complete and resolve', next: 'resolved' },
 };
 
 export default function VolunteerPortalPage() {
@@ -204,42 +204,37 @@ export default function VolunteerPortalPage() {
   const completedTasks = assignments.filter((a) => ['resolved', 'cancelled'].includes(a.status));
 
   return (
-    <div style={{ maxWidth: '720px', margin: '0 auto', padding: 'var(--space-6) var(--space-4) 5rem' }}>
+    <div style={{ maxWidth: 'var(--container-app, 1320px)', margin: '0 auto', padding: '40px var(--space-lg, 24px) 80px', boxSizing: 'border-box' }}>
       {/* Header */}
-      <header style={{ marginBottom: 'var(--space-6)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Users size={20} style={{ color: 'var(--color-ink)' }} />
-              <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
-                Volunteer Field Ops
-              </h1>
-            </div>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '2px' }}>
-              {user?.name} • One-touch incident dispatch and response
-            </div>
-          </div>
-          <Pill variant={connected ? 'in' : 'neutral'}>
-            <Radio size={12} style={{ marginRight: '4px' }} />
-            {connected ? 'Ops Live' : 'Offline / Queued'}
-          </Pill>
+      <header style={{ marginBottom: '32px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid var(--color-rule)', paddingBottom: '16px' }}>
+        <div>
+          <h1 style={{ fontSize: '34px', fontWeight: 700, margin: 0, color: 'var(--color-ink)', letterSpacing: '-0.02em' }}>
+            Volunteer field operations
+          </h1>
+          <p style={{ fontSize: '15px', color: 'var(--color-muted)', marginTop: '4px', maxWidth: '68ch' }}>
+            {user?.name ? `${user.name} — ` : ''}Incident dispatch and active response.
+          </p>
         </div>
+        <Pill variant={connected ? 'in' : 'neutral'}>
+          <Radio size={12} style={{ marginRight: '6px' }} />
+          {connected ? 'Ops live' : 'Connecting...'}
+        </Pill>
       </header>
 
       {/* Live Availability Bar */}
       <section
         style={{
-          background: 'var(--color-paper)',
-          borderRadius: 'var(--radius-sm)',
-          border: '1px solid var(--color-border)',
-          padding: 'var(--space-4)',
-          marginBottom: 'var(--space-6)',
+          background: 'var(--color-paper-2)',
+          borderRadius: '12px',
+          border: '1px solid var(--color-rule)',
+          padding: '24px',
+          marginBottom: '32px',
         }}
       >
-        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginBottom: 'var(--space-2)', textTransform: 'uppercase' }}>
-          My Availability Status
+        <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted)', marginBottom: '12px' }}>
+          Availability status
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
           {[
             { id: 'available', label: 'Available' },
             { id: 'busy', label: 'Busy' },
@@ -262,9 +257,9 @@ export default function VolunteerPortalPage() {
         </div>
 
         {eventZones.length > 0 && (
-          <div style={{ marginTop: 'var(--space-3)' }}>
-            <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)' }}>
-              Current Assigned Zone:
+          <div style={{ marginTop: '16px' }}>
+            <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted)', display: 'block', marginBottom: '6px' }}>
+              Assigned zone:
             </label>
             <select
               value={currentZoneId}
@@ -276,16 +271,8 @@ export default function VolunteerPortalPage() {
                   eventId: paramEventId,
                 }).catch(() => {});
               }}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                marginTop: '4px',
-                background: 'var(--color-paper-2)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--color-ink)',
-              }}
+              className="ctl"
+              style={{ maxWidth: '360px' }}
             >
               <option value="">Floating (No specific zone)</option>
               {eventZones.map((z) => (
@@ -299,9 +286,9 @@ export default function VolunteerPortalPage() {
       </section>
 
       {/* Active Tasks Feed */}
-      <section style={{ marginBottom: 'var(--space-8)' }}>
-        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: 'var(--space-3)' }}>
-          Active Assignments ({activeTasks.length})
+      <section style={{ marginBottom: '40px' }}>
+        <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-ink)', marginBottom: '16px' }}>
+          Active assignments ({activeTasks.length})
         </h2>
 
         {loading ? (
@@ -310,62 +297,62 @@ export default function VolunteerPortalPage() {
             <Skeleton height="100px" />
           </div>
         ) : activeTasks.length === 0 ? (
-          <EmptyState
-            title="All Queues Clear"
-            description="No active tasks assigned to you right now. Stay tuned for dispatch updates."
+          <EmptyTicket
+            title="All queues clear"
+            description="No active tasks assigned to you right now. Stand by for dispatch updates."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--color-ink)' }}>
             {activeTasks.map((inc) => {
               const meta = NEXT_ACTION_META[inc.status];
               return (
-                <article
+                <li
                   key={inc._id}
                   style={{
-                    background: 'var(--color-paper)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: 'var(--space-4)',
+                    padding: '20px 0',
+                    borderBottom: '1px solid var(--color-rule)',
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
+                    gap: '16px',
+                    alignItems: 'start',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-2)' }}>
-                    <div>
-                      <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                      <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
                         {inc.title}
                       </h3>
-                      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
-                        {inc.location && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <MapPin size={12} /> {inc.location}
-                          </span>
-                        )}
-                        {inc.type && <span>• {inc.type}</span>}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '4px' }}>
                       <Pill variant={inc.priority === 'critical' ? 'danger' : 'neutral'}>
                         {inc.priority}
                       </Pill>
-                      <Pill variant={inc.status === 'accepted' ? 'on' : 'quiet'}>
+                      <Pill variant={inc.status === 'accepted' ? 'in' : 'quiet'}>
                         {inc.status}
                       </Pill>
                     </div>
+
+                    <div style={{ fontSize: '14px', color: 'var(--color-muted)', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      {inc.location && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <MapPin size={13} aria-hidden="true" /> {inc.location}
+                        </span>
+                      )}
+                      {inc.type && <span>Type: {inc.type}</span>}
+                    </div>
+
+                    {inc.description && (
+                      <p style={{ fontSize: '14px', color: 'var(--color-ink-2)', margin: '8px 0 0', maxWidth: '68ch' }}>
+                        {inc.description}
+                      </p>
+                    )}
                   </div>
 
-                  {inc.description && (
-                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: 'var(--space-2) 0' }}>
-                      {inc.description}
-                    </p>
-                  )}
-
-                  <div style={{ display: 'flex', gap: '8px', marginTop: 'var(--space-3)' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     {meta && (
                       <Button
                         type="button"
                         variant="primary"
                         size="md"
                         onClick={() => handleAdvanceStatus(inc)}
-                        style={{ flex: 1 }}
                       >
                         {meta.label}
                       </Button>
@@ -381,42 +368,39 @@ export default function VolunteerPortalPage() {
                       </Button>
                     )}
                   </div>
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </section>
 
       {/* Completed Tasks Feed */}
       {completedTasks.length > 0 && (
         <section>
-          <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: 'var(--space-3)' }}>
-            Completed Tasks ({completedTasks.length})
+          <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-ink)', marginBottom: '16px' }}>
+            Completed tasks ({completedTasks.length})
           </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--color-ink)' }}>
             {completedTasks.map((inc) => (
-              <div
+              <li
                 key={inc._id}
                 style={{
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: 'var(--space-3)',
+                  padding: '14px 0',
+                  borderBottom: '1px solid var(--color-rule)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  fontSize: 'var(--text-xs)',
                 }}
               >
                 <div>
-                  <strong style={{ color: 'var(--color-ink)' }}>{inc.title}</strong>
-                  {inc.location && <span style={{ color: 'var(--color-muted)', marginLeft: '6px' }}>({inc.location})</span>}
+                  <strong style={{ color: 'var(--color-ink)', fontSize: '15px' }}>{inc.title}</strong>
+                  {inc.location && <span style={{ color: 'var(--color-muted)', marginLeft: '8px', fontSize: '13px' }}>({inc.location})</span>}
                 </div>
                 <Pill variant="in">Resolved</Pill>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
@@ -427,7 +411,7 @@ export default function VolunteerPortalPage() {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(18, 18, 18, 0.45)',
+            background: 'rgba(13, 13, 13, 0.45)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -438,36 +422,34 @@ export default function VolunteerPortalPage() {
           <div
             style={{
               background: 'var(--color-paper)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: 'var(--space-6)',
+              border: '1px solid var(--color-rule)',
+              borderRadius: '12px',
+              padding: '24px',
               maxWidth: '480px',
               width: '100%',
+              boxShadow: 'var(--shadow-float, 0 16px 32px rgba(13, 13, 13, 0.12))',
             }}
           >
-            <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-2)' }}>
-              Complete & Resolve Incident
+            <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px', color: 'var(--color-ink)' }}>
+              Complete and resolve incident
             </h3>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', marginBottom: 'var(--space-4)' }}>
+            <p style={{ fontSize: '14px', color: 'var(--color-muted)', marginBottom: '16px' }}>
               {resolvingIncident.title} • {resolvingIncident.location}
             </p>
 
-            <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '4px' }}>
-              Resolution Summary
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px', color: 'var(--color-ink)' }}>
+              Resolution summary
             </label>
             <textarea
+              className="ctl"
               style={{
                 width: '100%',
-                padding: '8px 12px',
-                background: 'var(--color-paper-2)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 'var(--text-sm)',
-                minHeight: '80px',
-                color: 'var(--color-ink)',
-                marginBottom: 'var(--space-4)',
+                padding: '10px 14px',
+                minHeight: '88px',
+                marginBottom: '20px',
+                height: 'auto',
               }}
-              placeholder="Detail actions taken, team members involved, or facilities repaired..."
+              placeholder="Detail actions taken or outcome..."
               value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
             />
@@ -477,7 +459,7 @@ export default function VolunteerPortalPage() {
                 Cancel
               </Button>
               <Button type="button" variant="primary" size="sm" disabled={isSubmitting} onClick={handleConfirmResolve}>
-                {isSubmitting ? 'Resolving...' : 'Confirm Resolution'}
+                {isSubmitting ? 'Resolving...' : 'Confirm resolution'}
               </Button>
             </div>
           </div>
@@ -491,7 +473,7 @@ export default function VolunteerPortalPage() {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(18, 18, 18, 0.45)',
+            background: 'rgba(13, 13, 13, 0.45)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -502,36 +484,32 @@ export default function VolunteerPortalPage() {
           <div
             style={{
               background: 'var(--color-paper)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: 'var(--space-6)',
+              border: '1px solid var(--color-rule)',
+              borderRadius: '12px',
+              padding: '24px',
               maxWidth: '480px',
               width: '100%',
+              boxShadow: 'var(--shadow-float, 0 16px 32px rgba(13, 13, 13, 0.12))',
             }}
           >
-            <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-2)' }}>
-              Decline Assignment
+            <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px', color: 'var(--color-ink)' }}>
+              Decline assignment
             </h3>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', marginBottom: 'var(--space-4)' }}>
-              This task will be returned to the incident dispatcher for re-assignment.
+            <p style={{ fontSize: '14px', color: 'var(--color-muted)', marginBottom: '16px' }}>
+              This task will be returned to the dispatcher for re-assignment.
             </p>
 
-            <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '4px' }}>
-              Reason (Optional)
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px', color: 'var(--color-ink)' }}>
+              Reason (optional)
             </label>
             <input
               type="text"
+              className="ctl"
               style={{
                 width: '100%',
-                padding: '8px 12px',
-                background: 'var(--color-paper-2)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--color-ink)',
-                marginBottom: 'var(--space-4)',
+                marginBottom: '20px',
               }}
-              placeholder="e.g. Currently occupied at North Gate, off shift..."
+              placeholder="e.g. Occupied with urgent task..."
               value={declineReason}
               onChange={(e) => setDeclineReason(e.target.value)}
             />
@@ -541,7 +519,7 @@ export default function VolunteerPortalPage() {
                 Back
               </Button>
               <Button type="button" variant="danger" size="sm" onClick={handleConfirmDecline}>
-                Confirm Decline
+                Confirm decline
               </Button>
             </div>
           </div>

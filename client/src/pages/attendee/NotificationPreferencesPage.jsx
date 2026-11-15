@@ -163,7 +163,7 @@ export default function NotificationPreferencesPage() {
             Emergency & Safety Alerts Are Always Delivered
           </strong>
           <span style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--color-danger-soft-ink)', marginTop: '2px', lineHeight: 'var(--leading-normal)' }}>
-            Urgent safety broadcasts and campus evacuation notices bypass all category mutes and quiet hours for participant safety.
+            Urgent safety broadcasts and emergency notices bypass all category mutes and quiet hours for participant safety.
           </span>
         </div>
       </div>
@@ -216,7 +216,7 @@ export default function NotificationPreferencesPage() {
               { key: 'schedule_changes', label: 'Schedule Delays & Timing', desc: 'Session time shifts, postpone alerts, or extensions.' },
               { key: 'venue_changes', label: 'Room & Venue Relocations', desc: 'Location changes for registered sessions.' },
               { key: 'reminders', label: 'Session Reminders', desc: 'Departure prompts for your personal agenda items.' },
-              { key: 'incidents', label: 'Incident Updates', desc: 'Status progress for campus safety reports you submitted.' },
+              { key: 'incidents', label: 'Incident Updates', desc: 'Status progress for safety reports you submitted.' },
             ].map((cat) => (
               <label
                 key={cat.key}
