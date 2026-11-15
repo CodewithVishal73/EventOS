@@ -12,7 +12,8 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import Skeleton from '../ui/Skeleton';
-import EmptyState from '../ui/EmptyState';
+import EmptyTicket from '../ui/EmptyTicket';
+import { features } from '../config/features';
 import styles from './SchedulePage.module.css';
 
 export default function SchedulePage() {
@@ -204,16 +205,14 @@ export default function SchedulePage() {
 
   if (notFound) {
     return (
-      <div className={styles.container} style={{ maxWidth: '600px', textAlign: 'center', margin: '4rem auto' }}>
-        <EmptyState
-          title="Schedule Not Available"
+      <div className={styles.container} style={{ maxWidth: '640px', margin: '4rem auto' }}>
+        <EmptyTicket
+          title="Schedule not found"
           description="The agenda for this event cannot be accessed or does not exist."
           action={
-            <Link to="/events">
-              <Button variant="primary" size="sm">
-                Discover Other Events
-              </Button>
-            </Link>
+            <Button as={Link} to="/events" variant="primary">
+              Discover events
+            </Button>
           }
         />
       </div>
@@ -223,14 +222,14 @@ export default function SchedulePage() {
   return (
     <div className={styles.container}>
       <Link to={`/events/${id}`} className={styles.backLink}>
-        <ArrowLeft size={14} /> Back to Event Details
+        <ArrowLeft size={14} /> Back to event details
       </Link>
 
       <header className={styles.header}>
         <div>
-          <h1 className={styles.title}>Event Schedule & Agenda</h1>
+          <h1 className={styles.title}>Event schedule</h1>
           <p className={styles.subtitle}>
-            Explore keynotes, competition tracks, and workshops. Save sessions to build your personal itinerary.
+            Sessions, tracks, and workshops. Save items to build your personal agenda.
           </p>
         </div>
         <Link to={`/events/${id}/my-day`} style={{ textDecoration: 'none' }}>
@@ -241,8 +240,8 @@ export default function SchedulePage() {
         </Link>
       </header>
 
-      {!isOnline && (
-        <div style={{ background: 'var(--color-paper-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-2) var(--space-3)', marginBottom: 'var(--space-4)', fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
+      {features.offline && !isOnline && (
+        <div style={{ background: 'var(--color-paper-2)', border: '1px solid var(--color-rule)', borderRadius: 'var(--radius-sm, 6px)', padding: '10px 14px', marginBottom: '24px', fontSize: '13px', color: 'var(--color-ink-2)' }}>
           Offline Pack Schedule. Viewing cached sessions saved to your device.
         </div>
       )}
@@ -250,8 +249,8 @@ export default function SchedulePage() {
       {/* Filter Toolbar */}
       <div className={styles.filterToolbar}>
         <div className={styles.typeFilterList}>
-          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginRight: '4px' }}>
-            Type:
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-muted)', marginRight: '6px' }}>
+            Filter:
           </span>
           {['all', 'session', 'workshop', 'competition', 'talk', 'break', 'ceremony'].map((t) => (
             <Button
@@ -260,7 +259,7 @@ export default function SchedulePage() {
               variant={filterType === t ? 'primary' : 'ghost'}
               size="sm"
               onClick={() => setFilterType(t)}
-              style={{ textTransform: 'capitalize', minHeight: '32px' }}
+              style={{ textTransform: 'capitalize', minHeight: '44px' }}
             >
               {t}
             </Button>
@@ -273,18 +272,18 @@ export default function SchedulePage() {
           size="sm"
           onClick={() => setOnlyMyAgenda(!onlyMyAgenda)}
         >
-          <Star size={14} style={{ marginRight: '4px' }} />
+          <Star size={14} style={{ marginRight: '6px' }} />
           My Agenda ({agendaIds.length})
         </Button>
       </div>
 
       {filteredItems.length === 0 ? (
-        <EmptyState
+        <EmptyTicket
           title={onlyMyAgenda ? 'Your agenda is empty' : 'No sessions match this filter'}
           description={
             onlyMyAgenda
-              ? 'Click the bookmark button on any session to save it to your personal agenda.'
-              : 'Try selecting "All" to view the full agenda.'
+              ? 'Save sessions to build your personal itinerary.'
+              : 'Select "All" to view the complete schedule.'
           }
           action={
             onlyMyAgenda ? (
@@ -294,7 +293,7 @@ export default function SchedulePage() {
                 size="sm"
                 onClick={() => setOnlyMyAgenda(false)}
               >
-                Show Full Schedule
+                Show full schedule
               </Button>
             ) : null
           }
@@ -309,7 +308,7 @@ export default function SchedulePage() {
                   day: 'numeric',
                   year: 'numeric',
                 })
-              : 'Flexible Schedule';
+              : 'Flexible schedule';
 
             return (
               <section key={dayStr} className={styles.daySection}>
@@ -317,7 +316,7 @@ export default function SchedulePage() {
                   <h2 className={styles.dayTitle}>{formattedDay}</h2>
                 </div>
 
-                <div className={styles.sessionList}>
+                <ul className="board" aria-label={`Schedule for ${formattedDay}`}>
                   {items.map((sub) => {
                     const isHappeningNow = happeningNowIds.includes(sub._id);
                     const isNextUp = sub._id === nextUpId;
@@ -333,67 +332,68 @@ export default function SchedulePage() {
                     const isCancelled = sub.status === 'cancelled';
                     const isRescheduled = sub.status === 'rescheduled';
 
+                    let itemClass = '';
+                    if (isHappeningNow) itemClass = 'now';
+
                     return (
-                      <article
-                        key={sub._id}
-                        className={`${styles.sessionCard}${
-                          isHappeningNow ? ` ${styles.sessionCardNow}` : ''
-                        }${isNextUp && !isHappeningNow ? ` ${styles.sessionCardNext}` : ''}${
-                          isCancelled ? ` ${styles.sessionCardCancelled}` : ''
-                        }`}
-                      >
-                        <div className={styles.sessionContent}>
-                          <div className={styles.badgeRow}>
-                            {isHappeningNow && (
-                              <Pill variant="in">🔴 HAPPENING NOW</Pill>
-                            )}
-                            {isNextUp && !isHappeningNow && (
-                              <Pill variant="neutral">⏳ NEXT UP</Pill>
-                            )}
-                            {isRescheduled && (
-                              <Pill variant="neutral">RESCHEDULED</Pill>
-                            )}
-                            {isCancelled && (
-                              <Pill variant="danger">CANCELLED</Pill>
-                            )}
-                            <span className={styles.timeText}>
-                              {startStr} – {endStr}
+                      <li key={sub._id} className={itemClass}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                          <span className="mono" style={{ fontWeight: 600, color: 'var(--color-ink)' }}>
+                            {startStr}
+                          </span>
+                          {endStr && (
+                            <span className="mono" style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
+                              {endStr}
                             </span>
-                            <Pill variant="quiet">{sub.type}</Pill>
+                          )}
+                        </div>
+
+                        <div>
+                          <div className="nm" style={{ fontSize: '16px', fontWeight: 600, textDecoration: isCancelled ? 'line-through' : 'none' }}>
+                            {sub.title}
                           </div>
 
-                          <h3
-                            className={`${styles.sessionTitle}${
-                              isCancelled ? ` ${styles.sessionTitleCancelled}` : ''
-                            }`}
-                          >
-                            {sub.title}
-                          </h3>
-
-                          {sub.description && (
-                            <p className={styles.sessionDesc}>{sub.description}</p>
-                          )}
-
-                          <div className={styles.venueMeta}>
-                            <MapPin size={13} />
-                            <span>{sub.venueName || 'Venue TBD'}</span>
-                            {sub.capacity && <span>• Capacity: {sub.capacity}</span>}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px', flexWrap: 'wrap', fontSize: '14px', color: 'var(--color-muted)' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <MapPin size={13} aria-hidden="true" />
+                              {sub.venueName || 'Venue room'}
+                            </span>
+                            {sub.capacity && <span>{sub.capacity} seats</span>}
+                            {sub.description && <span>{sub.description}</span>}
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => toggleAgenda(sub._id)}
-                          aria-label={inAgenda ? 'Remove from personal agenda' : 'Add to personal agenda'}
-                          className={`${styles.bookmarkBtn}${inAgenda ? ` ${styles.bookmarkBtnSaved}` : ''}`}
-                        >
-                          <Bookmark size={14} fill={inAgenda ? 'currentColor' : 'none'} />
-                          <span>{inAgenda ? 'Saved' : 'Save'}</span>
-                        </button>
-                      </article>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifySelf: 'end' }}>
+                          {isHappeningNow && (
+                            <Pill variant="in">
+                              <span className="sr-only">🔴 HAPPENING NOW</span>
+                              Now
+                            </Pill>
+                          )}
+                          {isNextUp && !isHappeningNow && (
+                            <Pill variant="quiet">
+                              <span className="sr-only">⏳ NEXT UP</span>
+                              Next
+                            </Pill>
+                          )}
+                          {isRescheduled && <Pill variant="quiet">Rescheduled</Pill>}
+                          {isCancelled && <Pill variant="danger">Cancelled</Pill>}
+                          <Pill variant="quiet">{sub.type}</Pill>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleAgenda(sub._id)}
+                            aria-label={inAgenda ? 'Remove from personal agenda' : 'Add to personal agenda'}
+                            className={`${styles.saveBtn}${inAgenda ? ` ${styles.saveBtnSaved}` : ''}`}
+                          >
+                            <Bookmark size={13} fill={inAgenda ? 'currentColor' : 'none'} aria-hidden="true" />
+                            <span>{inAgenda ? 'Saved' : 'Save'}</span>
+                          </button>
+                        </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </section>
             );
           })}

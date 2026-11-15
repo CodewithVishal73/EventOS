@@ -28,10 +28,12 @@
 
 .clickable {
   cursor: pointer;
-  transition: background var(--dur-micro) var(--ease-out);
+  border-radius: var(--radius-small);
+  transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-micro) ease;
 }
 .clickable:hover {
   background: var(--color-paper-2);
+  transform: translateX(4px);
 }
 
 .noDate.row {

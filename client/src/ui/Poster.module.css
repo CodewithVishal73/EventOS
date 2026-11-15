@@ -1,0 +1,101 @@
+.poster {
+  text-decoration: none;
+  aspect-ratio: 4 / 3.2;
+  border-radius: 14px;
+  background: var(--pc, var(--paper-2));
+  color: var(--fg, var(--ink));
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  border: 2px solid var(--ink, #0F0F10);
+  box-shadow: none;
+  transition: transform 0.3s var(--ease);
+}
+
+.poster:hover {
+  transform: translateY(-2px);
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+  pointer-events: none;
+}
+
+:global(.card):hover .poster .art,
+.poster:hover .art {
+  transform: scale(1.06) rotate(-1.5deg);
+}
+
+.pc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  width: max-content;
+  position: relative;
+  z-index: 1;
+}
+
+.dateBlock {
+  position: relative;
+  z-index: 1;
+}
+
+.num {
+  font-size: clamp(38px, 4.5vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+  color: var(--ink);
+  position: relative;
+  z-index: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.cat-conference) .num,
+:global(.cat-conference) .mo {
+  color: #ffffff;
+}
+
+.mo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+  position: relative;
+  z-index: 1;
+  text-transform: capitalize;
+}
+
+.hasCover {
+  padding: 0;
+  background: var(--paper-3);
+}
+
+.coverImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 480px) {
+  .poster {
+    aspect-ratio: 16 / 11;
+  }
+}

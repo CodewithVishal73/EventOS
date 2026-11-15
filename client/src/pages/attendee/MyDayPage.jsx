@@ -10,7 +10,7 @@ import {
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToast } from '../../context/ToastContext';
 import Skeleton from '../../ui/Skeleton';
-import EmptyState from '../../ui/EmptyState';
+import EmptyTicket from '../../ui/EmptyTicket';
 import Button from '../../ui/Button';
 import Pill from '../../ui/Pill';
 import {
@@ -305,13 +305,13 @@ export default function MyDayPage() {
       </header>
 
       {agendaSessions.length === 0 ? (
-        <EmptyState
-          title="Your Agenda is Empty"
-          description="Browse sessions in the event schedule and bookmark items to build your itinerary with walking times and navigation alerts."
+        <EmptyTicket
+          title="No sessions in your itinerary yet."
+          description="Browse sessions in the event schedule and bookmark items to build your day schedule with walking routes."
           action={
-            <Link to={`/events/${id}/schedule`}>
-              <Button variant="primary">Browse Event Schedule</Button>
-            </Link>
+            <Button as={Link} to={`/events/${id}/schedule`} variant="primary">
+              Browse schedule
+            </Button>
           }
         />
       ) : (
@@ -338,7 +338,7 @@ export default function MyDayPage() {
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <MapPin size={14} />
-                  {nextUpPlace?.name || nextUpSession.venueName || 'Campus Room'}
+                  {nextUpPlace?.name || nextUpSession.venueName || 'Venue Room'}
                 </span>
                 {walkingTimeToNext?.durationSeconds !== undefined && (
                   <span>~{Math.ceil(walkingTimeToNext.durationSeconds / 60)} min walk</span>
@@ -374,57 +374,71 @@ export default function MyDayPage() {
             </div>
           )}
 
-          <div className={styles.timeline}>
+          <ul className="board" aria-label="Personal agenda">
             {sessionTransitions.map(({ session, hasOverlap, overlappingSessionTitle, isTightTransition, gapMinutes, walkingMinutes }) => {
               const place = getSubEventPlace(session);
               const isHappeningNow =
                 new Date(session.startTime) <= now &&
                 new Date(session.endTime || session.startTime) >= now;
+              const isPast = new Date(session.endTime || session.startTime) < now;
+              const isNext = !isPast && !isHappeningNow && session._id === nextUpSession?._id;
               const isCancelled = session.status === 'cancelled';
 
-              return (
-                <article
-                  key={session._id}
-                  className={`${styles.sessionItem}${isHappeningNow ? ` ${styles.sessionItemActive}` : ''}`}
-                >
-                  <div className={styles.itemHeader}>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      {isHappeningNow && <Pill variant="in">HAPPENING NOW</Pill>}
-                      {isCancelled && <Pill variant="danger">CANCELLED</Pill>}
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', color: 'var(--color-ink)', fontWeight: 600 }}>
-                        {new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        {session.endTime && ` – ${new Date(session.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
-                      </span>
-                    </div>
+              let itemClass = '';
+              if (isHappeningNow) itemClass = 'now';
+              else if (isPast) itemClass = 'past';
 
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveItem(session._id)}
-                      className={styles.removeBtn}
-                    >
-                      ✕ Remove
-                    </button>
+              const startTimeStr = new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              const endTimeStr = session.endTime ? new Date(session.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+
+              return (
+                <li key={session._id} className={itemClass}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span className="mono" style={{ fontWeight: 600, color: isPast ? 'var(--color-muted)' : 'var(--color-ink)' }}>
+                      {startTimeStr}
+                    </span>
+                    {endTimeStr && (
+                      <span className="mono" style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
+                        {endTimeStr}
+                      </span>
+                    )}
                   </div>
 
-                  <h3
-                    className={styles.sessionItemTitle}
-                    style={{ textDecoration: isCancelled ? 'line-through' : 'none', color: isCancelled ? 'var(--color-muted)' : 'var(--color-ink)' }}
-                  >
-                    {session.title}
-                  </h3>
-
-                  {session.description && (
-                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: '0 0 var(--space-2)' }}>
-                      {session.description}
-                    </p>
-                  )}
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <MapPin size={13} />
-                      Venue: <strong>{place?.name || session.venueName || 'Campus Room'}</strong>
-                      {place?.level !== undefined && ` (Level ${place.level})`}
+                  <div>
+                    <div className="nm" style={{ fontSize: '16px', fontWeight: 600, textDecoration: isCancelled ? 'line-through' : 'none' }}>
+                      {session.title}
                     </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px', flexWrap: 'wrap', fontSize: '14px', color: 'var(--color-muted)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <MapPin size={13} aria-hidden="true" />
+                        {place?.name || session.venueName || 'Venue room'}
+                        {place?.level !== undefined && ` · Level ${place.level}`}
+                      </span>
+
+                      {session.description && (
+                        <span>{session.description}</span>
+                      )}
+                    </div>
+
+                    {hasOverlap && (
+                      <div className={styles.warningBox}>
+                        Overlaps with <strong>{overlappingSessionTitle}</strong>
+                      </div>
+                    )}
+
+                    {isTightTransition && (
+                      <div className={styles.tightBox}>
+                        Tight transition: {gapMinutes} mins between sessions, walking takes ~{walkingMinutes} mins.
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifySelf: 'end' }}>
+                    {isHappeningNow && <Pill variant="in">Now</Pill>}
+                    {isNext && <Pill variant="quiet">Next</Pill>}
+                    {isPast && <Pill variant="quiet">Done</Pill>}
+                    {isCancelled && <Pill variant="danger">Cancelled</Pill>}
 
                     {place && (
                       <Link to={`/events/${id}/map?dest=${place._id}`} style={{ textDecoration: 'none' }}>
@@ -433,23 +447,20 @@ export default function MyDayPage() {
                         </Button>
                       </Link>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(session._id)}
+                      className={styles.removeBtn}
+                      aria-label={`Remove ${session.title} from My Day`}
+                    >
+                      ✕ Remove
+                    </button>
                   </div>
-
-                  {hasOverlap && (
-                    <div className={styles.warningBox}>
-                      Overlaps with <strong>{overlappingSessionTitle}</strong>
-                    </div>
-                  )}
-
-                  {isTightTransition && (
-                    <div className={styles.tightBox}>
-                      Tight transition: {gapMinutes} mins between sessions, walking takes ~{walkingMinutes} mins.
-                    </div>
-                  )}
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </>
       )}
     </div>

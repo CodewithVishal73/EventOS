@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import React from 'react';
@@ -7,6 +7,7 @@ import EventMapPage from '../../pages/EventMapPage';
 import api from '../../lib/api';
 import * as db from '../../lib/db';
 import * as OnlineStatusHook from '../../hooks/useOnlineStatus';
+import { features } from '../../config/features';
 
 vi.mock('../../lib/api', () => ({
   default: {
@@ -41,6 +42,10 @@ describe('Attendee Schedule & Map Experience', () => {
     vi.spyOn(OnlineStatusHook, 'useOnlineStatus').mockReturnValue(true);
     db.getEventPack.mockResolvedValue(null);
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    features.offline = false;
   });
 
   describe('SchedulePage', () => {
@@ -140,6 +145,7 @@ describe('Attendee Schedule & Map Experience', () => {
     });
 
     it('falls back to offline indexedDB pack when offline', async () => {
+      features.offline = true;
       vi.spyOn(OnlineStatusHook, 'useOnlineStatus').mockReturnValue(false);
 
       db.getEventPack.mockResolvedValueOnce({

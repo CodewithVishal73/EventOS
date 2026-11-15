@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle, Lock, User } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import LogoMark from '../../ui/LogoMark';
+import AuthLayout from '../../ui/AuthLayout';
 import Button from '../../ui/Button';
-import Pill from '../../ui/Pill';
-import styles from '../AuthPage.module.css';
+import FormField from '../../ui/FormField';
 
 export default function AcceptInvitePage() {
   const [searchParams] = useSearchParams();
@@ -55,84 +53,74 @@ export default function AcceptInvitePage() {
   };
 
   return (
-    <div className={styles.authContainer}>
-      <div className={styles.authCard}>
-        <div className={styles.brandRow}>
-          <LogoMark size={28} />
-          <span className={styles.brandName}>EventOS</span>
-          <Pill variant="quiet" style={{ marginLeft: '4px' }}>Invitation</Pill>
-        </div>
-
-        <h1 className={styles.title}>Accept Organizer Invitation</h1>
-        <p className={styles.subtitle}>
-          Complete your profile to access the EventOS Ops Command Center
+    <AuthLayout
+      portal="organizer"
+      title="Accept invitation"
+      lead="Complete your profile to join the event organizer team."
+      errorSummary={error ? { title: error, items: [] } : null}
+      altLinks={
+        <p>
+          Already have an account? <Link to="/organizer/login">Sign in</Link>
         </p>
+      }
+    >
+      {!token ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <p style={{ color: 'var(--color-danger, #A52A26)', fontSize: '14px', margin: 0 }}>
+            No invitation token provided. Please open the link sent to your email.
+          </p>
+          <Link to="/organizer/login" style={{ textDecoration: 'none' }}>
+            <Button variant="primary" full>
+              Sign in
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate>
+          <FormField id="invite-name" label="Full name" required>
+            <input
+              id="invite-name"
+              name="name"
+              type="text"
+              className="ctl"
+              placeholder="Full name"
+              value={form.name}
+              onChange={handleChange}
+              required
+            />
+          </FormField>
 
-        {error && (
-          <div className={styles.errorBanner} role="alert">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
+          <FormField
+            id="invite-password"
+            label="Password"
+            helpText="Use at least 8 characters."
+            required
+          >
+            <input
+              id="invite-password"
+              name="password"
+              type="password"
+              className="ctl"
+              placeholder="••••••••"
+              value={form.password}
+              onChange={handleChange}
+              required
+              minLength={8}
+            />
+          </FormField>
 
-        {!token ? (
-          <div style={{ textAlign: 'center', padding: 'var(--space-6) 0' }}>
-            <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-4)' }}>
-              No invitation token provided. Please open the link sent to your email.
-            </p>
-            <Link to="/organizer/login" style={{ textDecoration: 'none' }}>
-              <Button variant="secondary" size="sm">Go to Organizer Login</Button>
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="invite-name">Full Name</label>
-              <input
-                id="invite-name"
-                name="name"
-                type="text"
-                className={styles.input}
-                placeholder="Your full legal or professional name"
-                value={form.name}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="invite-password">Create Password (min 8 characters)</label>
-              <input
-                id="invite-password"
-                name="password"
-                type="password"
-                className={styles.input}
-                placeholder="••••••••"
-                value={form.password}
-                onChange={handleChange}
-                required
-                minLength={8}
-              />
-            </div>
-
+          <div style={{ marginTop: '24px' }}>
             <Button
               type="submit"
               variant="primary"
-              size="md"
-              disabled={loading}
-              style={{ width: '100%', marginTop: 'var(--space-2)' }}
+              loading={loading}
+              full
             >
-              {loading ? 'Activating Account...' : 'Accept Invite & Join Team'}
+              Accept invitation
             </Button>
-          </form>
-        )}
-
-        <div className={styles.footerLinks}>
-          <Link to="/organizer/login" className={styles.link}>
-            Back to Organizer Login
-          </Link>
-        </div>
-      </div>
-    </div>
+          </div>
+        </form>
+      )}
+    </AuthLayout>
   );
 }

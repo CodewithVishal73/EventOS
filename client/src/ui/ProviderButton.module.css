@@ -1,0 +1,38 @@
+.prov {
+  text-decoration: none;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px solid var(--ink, #0F0F10);
+  border-radius: 12px;
+  background: #ffffff;
+  font: 700 15px var(--font-sans);
+  color: var(--ink, #0F0F10);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, background 0.15s ease;
+}
+
+.prov:hover {
+  background: var(--paper-2, #F5F2EA);
+  transform: translateY(-1px);
+}
+
+.prov:focus-visible {
+  outline: 3px solid var(--yellow, #FFC932);
+}
+
+.prov i {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--paper-3, #ECE8DD);
+  display: grid;
+  place-items: center;
+  font: 700 12px var(--font-sans);
+  font-style: normal;
+}

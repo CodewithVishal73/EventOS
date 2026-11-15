@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import Tabs from '../../components/Tabs';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import EmptyState from '../../components/EmptyState';
 import EventSwitcher from '../../components/EventSwitcher';
+import Button from '../../../ui/Button';
+import styles from './EventWorkspacePage.module.css';
 
 // Workspace Tabs
 import TabOverview from './TabOverview';
@@ -141,78 +142,141 @@ export default function EventWorkspacePage() {
     );
   }
 
-  // Build tabs based on permissions
-  const availableTabs = [
-    { id: 'overview', label: 'Overview', icon: '📊' },
-    { id: 'details', label: 'Details', icon: '✏️' },
-    { id: 'schedule', label: 'Schedule', icon: '📅' },
-    { id: 'venue', label: 'Venue & Zones', icon: '🗺️' },
-    { id: 'announcements', label: 'Announcements', icon: '📢' },
-    { id: 'notifications', label: 'Notifications', icon: '🔔' },
-    { id: 'faqs', label: 'FAQs', icon: '❓' },
-    { id: 'contacts', label: 'Contacts', icon: '📞' },
-    { id: 'documents', label: 'Documents', icon: '📁' },
-    // Staff tab shown only if staff:manage or admin
-    ...(permissions.includes('staff:manage') || isAdmin
-      ? [{ id: 'staff', label: 'Staff', icon: '👥' }]
-      : []),
-    { id: 'registrations', label: 'Registrations', icon: '🎟️' },
-    { id: 'updates', label: 'Updates', icon: '📜' },
-    { id: 'operations', label: 'Operations', icon: '🚨' },
-    ...(permissions.includes('analytics:view') || isAdmin
-      ? [{ id: 'analytics', label: 'Analytics', icon: '📈' }]
-      : []),
-    ...(permissions.includes('audit:view') || isAdmin
-      ? [{ id: 'audit', label: 'Audit Log', icon: '📋' }]
-      : []),
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    navigate(`/organizer/events/${eventId}/${tabId}`, { replace: true });
+  };
+
+  const navGroups = [
+    {
+      title: 'Event',
+      items: [{ id: 'overview', label: 'Overview' }],
+    },
+    {
+      title: 'Setup',
+      items: [
+        { id: 'details', label: 'Details' },
+        { id: 'schedule', label: 'Schedule' },
+        { id: 'venue', label: 'Venue & zones' },
+        { id: 'announcements', label: 'Announcements' },
+        { id: 'notifications', label: 'Notifications' },
+        { id: 'faqs', label: 'FAQs' },
+        { id: 'contacts', label: 'Contacts' },
+        { id: 'documents', label: 'Documents' },
+      ],
+    },
+    {
+      title: 'Registration',
+      items: [
+        { id: 'registrations', label: 'Registrants' },
+      ],
+    },
+    {
+      title: 'Event day',
+      items: [
+        { id: 'operations', label: 'Operations & check-in' },
+        ...(permissions.includes('staff:manage') || isAdmin
+          ? [{ id: 'staff', label: 'Staff' }]
+          : []),
+        { id: 'updates', label: 'Updates' },
+        ...(permissions.includes('analytics:view') || isAdmin
+          ? [{ id: 'analytics', label: 'Analytics' }]
+          : []),
+        ...(permissions.includes('audit:view') || isAdmin
+          ? [{ id: 'audit', label: 'Audit log' }]
+          : []),
+      ],
+    },
   ];
 
+  const allAvailableTabs = navGroups.flatMap((g) => g.items);
+
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '1.25rem 1rem 4rem' }}>
-      {/* Top Workspace Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          marginBottom: '1rem',
-          paddingBottom: '0.75rem',
-          borderBottom: '1px solid var(--color-border, #e2e8f0)',
-        }}
-      >
+    <div className={styles.workspace}>
+      {/* Breadcrumb & Top Action Header (§10, reference/checkin.html) */}
+      <div className={styles.crumb}>
+        <Link to="/organizer/dashboard">Events</Link>
+        <span>/</span>
+        <span style={{ color: 'var(--color-ink)', fontWeight: 600 }}>{event.title}</span>
+      </div>
+
+      <div className={styles.topBar}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => navigate('/organizer/dashboard')}
-            style={{ fontSize: '0.8rem', padding: '4px 8px' }}
+          <Button
+            as={Link}
+            to="/organizer/dashboard"
+            variant="secondary"
+            size="sm"
           >
-            ← All Events
-          </button>
+            ← All events
+          </Button>
           <EventSwitcher currentEventId={event._id} />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-            Logged in as <strong>{userRole}</strong>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+            Role: <strong>{userRole}</strong>
           </span>
+          <Button
+            as={Link}
+            to="/scan"
+            variant="primary"
+            size="sm"
+          >
+            Scan ticket
+          </Button>
         </div>
       </div>
 
-      {/* Tabs Bar */}
-      <Tabs
-        tabs={availableTabs}
-        activeTab={activeTab}
-        onTabChange={(tabId) => {
-          setActiveTab(tabId);
-          navigate(`/organizer/events/${eventId}/${tabId}`, { replace: true });
-        }}
-      />
+      {/* Mobile Section Picker (< 900px) */}
+      <div className={styles.mobilePicker}>
+        <label htmlFor="workspace-mobile-tab" style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-muted)', marginBottom: '6px' }}>
+          Section
+        </label>
+        <select
+          id="workspace-mobile-tab"
+          className="ctl"
+          value={activeTab}
+          onChange={(e) => handleTabChange(e.target.value)}
+        >
+          {navGroups.map((group) => (
+            <optgroup key={group.title} label={group.title}>
+              {group.items.map((tabItem) => (
+                <option key={tabItem.id} value={tabItem.id}>
+                  {tabItem.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
 
-      {/* Active Tab Panel */}
-      <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+      {/* Two-Column Workspace Layout (§7, §10, reference/checkin.html) */}
+      <div className={styles.wrk}>
+        {/* Left Sub-Navigation */}
+        <nav className={styles.sub} aria-label="Workspace sections">
+          {navGroups.map((group) => (
+            <div key={group.title}>
+              <h4>{group.title}</h4>
+              {group.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  id={`tab-${item.id}`}
+                  className={activeTab === item.id ? styles.cur : undefined}
+                  onClick={() => handleTabChange(item.id)}
+                  aria-selected={activeTab === item.id}
+                  role="tab"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        {/* Content Pane */}
+        <div className={styles.content} role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
         {activeTab === 'overview' && (
           <TabOverview
             event={event}
@@ -322,6 +386,7 @@ export default function EventWorkspacePage() {
             userRole={userRole}
           />
         )}
+        </div>
       </div>
     </div>
   );

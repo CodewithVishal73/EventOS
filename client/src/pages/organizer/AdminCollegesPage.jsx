@@ -6,6 +6,7 @@ import Button from '../../ui/Button';
 import Pill from '../../ui/Pill';
 import Skeleton from '../../ui/Skeleton';
 import EmptyState from '../../ui/EmptyState';
+import Footer from '../../ui/Footer';
 
 export default function AdminCollegesPage() {
   const toast = useToast();
@@ -149,49 +150,33 @@ export default function AdminCollegesPage() {
   }
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: 'var(--space-6) var(--space-4) 5rem' }}>
-      <header style={{ marginBottom: 'var(--space-8)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-1)' }}>
-          <Building2 size={24} style={{ color: 'var(--color-ink)' }} />
-          <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>
-            Colleges & Organizer Administration
-          </h1>
-        </div>
-        <p style={{ color: 'var(--color-muted)', margin: 0, fontSize: 'var(--text-sm)' }}>
-          Manage institutional domains for automatic attendee affiliation and issue staff invitations.
+    <div style={{ maxWidth: 'var(--container-app, 1320px)', margin: '0 auto', padding: '40px var(--space-lg, 24px) 80px', boxSizing: 'border-box' }}>
+      <header style={{ marginBottom: '32px' }}>
+        <h1 style={{ fontSize: '34px', fontWeight: 700, margin: '0 0 8px', color: 'var(--color-ink, #0D0D0D)', letterSpacing: '-0.02em' }}>
+          Institutions and staff
+        </h1>
+        <p style={{ color: 'var(--color-muted, #525252)', margin: 0, fontSize: '15px', maxWidth: '68ch' }}>
+          Manage institutional domains for automatic affiliation and issue staff invitations.
         </p>
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
-        {/* Add College Card */}
+        {/* Register Institution Well */}
         <section
-          style={{
-            background: 'var(--color-paper)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-sm)',
-            padding: 'var(--space-6)',
-          }}
+          className="well"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
             <Building2 size={18} style={{ color: 'var(--color-accent)' }} />
-            <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0 }}>Add New College</h2>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>Register institution</h2>
           </div>
-          <form onSubmit={handleCreateCollege} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <form onSubmit={handleCreateCollege} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                College Name
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Institution name
               </label>
               <input
                 type="text"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 placeholder="e.g. Apex Institute of Technology"
                 value={collegeForm.name}
                 onChange={(e) => setCollegeForm({ ...collegeForm, name: e.target.value })}
@@ -200,20 +185,12 @@ export default function AdminCollegesPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                Unique Slug
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Slug
               </label>
               <input
                 type="text"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 placeholder="e.g. apex-tech"
                 value={collegeForm.slug}
                 onChange={(e) => setCollegeForm({ ...collegeForm, slug: e.target.value })}
@@ -222,27 +199,19 @@ export default function AdminCollegesPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                Official Email Domains (comma separated)
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Official email domains (comma separated)
               </label>
               <input
                 type="text"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 placeholder="e.g. a.edu.example, apex.edu"
                 value={collegeForm.emailDomains}
                 onChange={(e) => setCollegeForm({ ...collegeForm, emailDomains: e.target.value })}
                 required
               />
-              <span style={{ color: 'var(--color-muted)', fontSize: 'var(--text-xs)', display: 'block', marginTop: '4px' }}>
-                Each domain must be globally unique to one college.
+              <span style={{ color: 'var(--color-muted)', fontSize: '13px', display: 'block', marginTop: '4px' }}>
+                Each domain must be globally unique to one institution.
               </span>
             </div>
 
@@ -253,46 +222,33 @@ export default function AdminCollegesPage() {
                 checked={collegeForm.allowSubdomains}
                 onChange={(e) => setCollegeForm({ ...collegeForm, allowSubdomains: e.target.checked })}
               />
-              <label htmlFor="allow-sub" style={{ fontSize: 'var(--text-xs)', cursor: 'pointer', margin: 0, color: 'var(--color-ink-2)' }}>
+              <label htmlFor="allow-sub" style={{ fontSize: '13px', cursor: 'pointer', margin: 0, color: 'var(--color-ink-2)' }}>
                 Allow departmental subdomains (e.g. <code style={{ fontFamily: 'var(--font-mono)' }}>*.a.edu.example</code>)
               </label>
             </div>
 
-            <Button type="submit" variant="primary" size="sm" disabled={creatingCollege} style={{ width: '100%', marginTop: 'var(--space-2)' }}>
-              {creatingCollege ? 'Adding...' : 'Register College'}
+            <Button type="submit" variant="primary" size="md" disabled={creatingCollege} style={{ width: '100%', marginTop: '8px' }}>
+              {creatingCollege ? 'Adding...' : 'Register institution'}
             </Button>
           </form>
         </section>
 
-        {/* Invite Organizer Card */}
+        {/* Invite Organizer Well */}
         <section
-          style={{
-            background: 'var(--color-paper)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-sm)',
-            padding: 'var(--space-6)',
-          }}
+          className="well"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
             <UserPlus size={18} style={{ color: 'var(--color-accent)' }} />
-            <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0 }}>Invite Organizer</h2>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>Invite organizer</h2>
           </div>
-          <form onSubmit={handleSendInvite} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <form onSubmit={handleSendInvite} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                Candidate Email
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Candidate email
               </label>
               <input
                 type="email"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 placeholder="candidate@college.edu"
                 value={inviteForm.email}
                 onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
@@ -301,19 +257,11 @@ export default function AdminCollegesPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                Institutional Affiliation
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Institutional affiliation
               </label>
               <select
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 value={inviteForm.college}
                 onChange={(e) => setInviteForm({ ...inviteForm, college: e.target.value })}
                 required
@@ -327,25 +275,17 @@ export default function AdminCollegesPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                Default Staff Role
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                Default staff role
               </label>
               <select
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  background: 'var(--color-paper-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-ink)',
-                }}
+                className="ctl"
                 value={inviteForm.eventRole}
                 onChange={(e) => setInviteForm({ ...inviteForm, eventRole: e.target.value })}
               >
-                <option value="owner">Owner (Full Operations Access)</option>
-                <option value="editor">Editor (Events, Schedule & Content)</option>
-                <option value="ops">Ops (Incidents, Zones & Gate Scanner)</option>
+                <option value="owner">Owner (Full operations access)</option>
+                <option value="editor">Editor (Events, schedule & content)</option>
+                <option value="ops">Ops (Incidents, zones & gate scanner)</option>
                 <option value="viewer">Viewer (Read-only)</option>
               </select>
             </div>
@@ -353,11 +293,11 @@ export default function AdminCollegesPage() {
             <Button
               type="submit"
               variant="primary"
-              size="sm"
+              size="md"
               disabled={sendingInvite || colleges.length === 0}
-              style={{ width: '100%', marginTop: 'var(--space-2)' }}
+              style={{ width: '100%', marginTop: '8px' }}
             >
-              {sendingInvite ? 'Sending...' : 'Dispatch Organizer Invitation'}
+              {sendingInvite ? 'Sending...' : 'Dispatch organizer invitation'}
             </Button>
           </form>
         </section>
@@ -366,37 +306,33 @@ export default function AdminCollegesPage() {
       {/* Colleges List */}
       <section
         style={{
-          background: 'var(--color-paper)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-sm)',
-          padding: 'var(--space-6)',
-          marginBottom: 'var(--space-8)',
+          marginBottom: '40px',
         }}
       >
-        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
-          Active Colleges ({colleges.length})
+        <h2 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 16px', color: 'var(--color-ink)' }}>
+          Active institutions ({colleges.length})
         </h2>
         {colleges.length === 0 ? (
-          <p style={{ color: 'var(--color-muted)', margin: 0, fontSize: 'var(--text-sm)' }}>No colleges registered yet.</p>
+          <p style={{ color: 'var(--color-muted)', margin: 0, fontSize: '14px' }}>No institutions registered yet.</p>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-4)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
             {colleges.map((col) => (
               <div
                 key={col._id}
                 style={{
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: 'var(--space-4)',
+                  border: '1px solid var(--color-rule)',
+                  borderRadius: '12px',
+                  padding: '16px',
                   background: 'var(--color-paper-2)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
-                  <h3 style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--color-ink)' }}>{col.name}</h3>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--color-ink)' }}>{col.name}</h3>
                   <Pill variant={col.status === 'active' ? 'in' : 'danger'}>
                     {col.status}
                   </Pill>
                 </div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginBottom: 'var(--space-2)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ fontSize: '13px', color: 'var(--color-muted)', marginBottom: '8px', fontFamily: 'var(--font-mono)' }}>
                   slug: {col.slug}
                 </div>
                 <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
@@ -404,12 +340,12 @@ export default function AdminCollegesPage() {
                     <span
                       key={d}
                       style={{
-                        fontSize: 'var(--text-xs)',
+                        fontSize: '12px',
                         background: 'var(--color-paper)',
                         color: 'var(--color-ink)',
-                        border: '1px solid var(--color-border)',
+                        border: '1px solid var(--color-rule)',
                         padding: '2px 6px',
-                        borderRadius: 'var(--radius-sm)',
+                        borderRadius: '4px',
                         fontFamily: 'var(--font-mono)',
                       }}
                     >
@@ -417,7 +353,7 @@ export default function AdminCollegesPage() {
                     </span>
                   ))}
                   {col.allowSubdomains && (
-                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', alignSelf: 'center' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--color-accent)', alignSelf: 'center' }}>
                       (subdomains enabled)
                     </span>
                   )}
@@ -431,52 +367,48 @@ export default function AdminCollegesPage() {
       {/* Organizers Review & Approval Queue */}
       <section
         style={{
-          background: 'var(--color-paper)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-sm)',
-          padding: 'var(--space-6)',
-          marginBottom: 'var(--space-8)',
+          marginBottom: '40px',
         }}
       >
-        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: '0 0 var(--space-4)' }}>
-          Registered Organizers & Approval Queue ({organizers.length})
+        <h2 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 16px', color: 'var(--color-ink)' }}>
+          Registered organizers and approval queue ({organizers.length})
         </h2>
         {organizers.length === 0 ? (
-          <p style={{ color: 'var(--color-muted)', margin: 0, fontSize: 'var(--text-sm)' }}>No organizers registered yet.</p>
+          <p style={{ color: 'var(--color-muted)', margin: 0, fontSize: '14px' }}>No organizers registered yet.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
+          <div style={{ overflowX: 'auto', borderTop: '1px solid var(--color-ink)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--color-border)', textAlign: 'left', color: 'var(--color-muted)' }}>
-                  <th style={{ padding: '8px' }}>Organizer Name</th>
-                  <th style={{ padding: '8px' }}>Email</th>
-                  <th style={{ padding: '8px' }}>Affiliation</th>
-                  <th style={{ padding: '8px' }}>Status</th>
-                  <th style={{ padding: '8px' }}>Actions</th>
+                <tr style={{ borderBottom: '1px solid var(--color-rule)', textAlign: 'left', color: 'var(--color-muted)' }}>
+                  <th style={{ padding: '12px 8px' }}>Organizer</th>
+                  <th style={{ padding: '12px 8px' }}>Email</th>
+                  <th style={{ padding: '12px 8px' }}>Affiliation</th>
+                  <th style={{ padding: '12px 8px' }}>Status</th>
+                  <th style={{ padding: '12px 8px' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {organizers.map((org) => (
-                  <tr key={org._id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                    <td style={{ padding: '10px 8px', fontWeight: 600, color: 'var(--color-ink)' }}>{org.name}</td>
-                    <td style={{ padding: '10px 8px', color: 'var(--color-ink-2)' }}>{org.email}</td>
-                    <td style={{ padding: '10px 8px' }}>
+                  <tr key={org._id} style={{ borderBottom: '1px solid var(--color-rule)' }}>
+                    <td style={{ padding: '12px 8px', fontWeight: 600, color: 'var(--color-ink)' }}>{org.name}</td>
+                    <td style={{ padding: '12px 8px', color: 'var(--color-ink-2)' }}>{org.email}</td>
+                    <td style={{ padding: '12px 8px' }}>
                       {org.college ? (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Building2 size={12} style={{ color: 'var(--color-accent)' }} /> {org.college.name}
+                          <Building2 size={13} style={{ color: 'var(--color-accent)' }} /> {org.college.name}
                         </span>
                       ) : (
                         <span style={{ color: 'var(--color-muted)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Globe size={12} /> Independent
+                          <Globe size={13} /> Independent
                         </span>
                       )}
                     </td>
-                    <td style={{ padding: '10px 8px' }}>
+                    <td style={{ padding: '12px 8px' }}>
                       <Pill variant={org.status === 'approved' ? 'in' : org.status === 'rejected' ? 'danger' : 'neutral'}>
                         {org.status || 'pending'}
                       </Pill>
                     </td>
-                    <td style={{ padding: '10px 8px' }}>
+                    <td style={{ padding: '12px 8px' }}>
                       <div style={{ display: 'flex', gap: '6px' }}>
                         {org.status !== 'approved' && (
                           <Button
@@ -484,7 +416,6 @@ export default function AdminCollegesPage() {
                             variant="primary"
                             size="sm"
                             onClick={() => handleUpdateOrganizerStatus(org._id, 'approved')}
-                            style={{ minHeight: '26px', padding: '2px 8px' }}
                           >
                             <Check size={12} style={{ marginRight: '4px' }} />
                             Approve
@@ -496,7 +427,6 @@ export default function AdminCollegesPage() {
                             variant="danger"
                             size="sm"
                             onClick={() => handleUpdateOrganizerStatus(org._id, 'rejected')}
-                            style={{ minHeight: '26px', padding: '2px 8px' }}
                           >
                             <X size={12} style={{ marginRight: '4px' }} />
                             Reject
@@ -573,6 +503,7 @@ export default function AdminCollegesPage() {
           </div>
         )}
       </section>
+      <Footer />
     </div>
   );
 }

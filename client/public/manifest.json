@@ -1,7 +1,7 @@
 {
   "short_name": "EventOS",
-  "name": "EventOS — College Event Management & Offline Operations",
-  "description": "Offline-first college event operations, digital cryptographic QR passes, and incident dispatch platform.",
+  "name": "EventOS",
+  "description": "EventOS front desk event operations platform.",
   "icons": [
     {
       "src": "/pwa-192x192.png",
@@ -23,9 +23,9 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#0f172a",
-  "theme_color": "#4f46e5",
+  "background_color": "#FEFDFB",
+  "theme_color": "#0D0D0D",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "categories": ["education", "events", "productivity"]
+  "categories": ["events", "productivity"]
 }

@@ -1,0 +1,27 @@
+.ban {
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 15px;
+  max-width: 560px;
+  box-sizing: border-box;
+}
+
+.info {
+  background: var(--color-paper-2, #F6F5F2);
+  border: 1px solid var(--color-rule, #DBDBD8);
+  color: var(--color-ink, #0D0D0D);
+}
+
+.ok {
+  background: var(--color-accent-soft, #C3F3EF);
+  color: var(--color-accent-soft-ink, #022D2B);
+}
+
+.bad {
+  background: var(--color-danger-soft, #FFE7E4);
+  color: var(--color-danger-soft-ink, #691211);
+}
+
+.act {
+  margin-top: 10px;
+}

@@ -10,6 +10,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import Pagination from '../components/Pagination';
 import Button from '../../ui/Button';
 import Pill from '../../ui/Pill';
+import { StatFigures } from '../../ui/DashboardPieces';
 
 export default function DashboardPage() {
   const { organizerUser } = useAuth();
@@ -103,6 +104,16 @@ export default function DashboardPage() {
         </Link>
       </header>
 
+      {/* Real Count Figures with Motion Count-Up (§10.1 & §12) */}
+      <StatFigures
+        stats={[
+          { label: 'Events managed', value: events.length },
+          { label: 'Published / live', value: events.filter((e) => ['published', 'live'].includes(e.status)).length },
+          { label: 'Drafts', value: events.filter((e) => e.status === 'draft').length },
+        ]}
+        style={{ marginBottom: '32px' }}
+      />
+
       {/* Onboarding Checklist for Event Organizers */}
       <section
         style={{
@@ -153,10 +164,10 @@ export default function DashboardPage() {
 
           <div style={{ background: 'var(--color-paper)', padding: 'var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)' }}>
             <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: '2px' }}>
-              4. Offline Gates
+              4. Gate Check-in
             </div>
             <div style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
-              Publish event to sign pack and verify attendee QR entry tickets offline.
+              Publish event to verify attendee QR entry tickets at the door.
             </div>
           </div>
         </div>
@@ -169,11 +180,12 @@ export default function DashboardPage() {
           flexWrap: 'wrap',
           gap: 'var(--space-3)',
           alignItems: 'center',
-          background: 'var(--color-paper)',
-          padding: 'var(--space-3)',
-          borderRadius: 'var(--radius-sm)',
-          border: '1px solid var(--color-border)',
-          marginBottom: 'var(--space-6)',
+          background: '#ffffff',
+          padding: '16px',
+          borderRadius: '20px',
+          border: '2px solid var(--ink, #0F0F10)',
+          boxShadow: '4px 4px 0 var(--ink, #0F0F10)',
+          marginBottom: '32px',
         }}
       >
         <div style={{ flex: '1 1 250px', position: 'relative' }}>
@@ -187,18 +199,20 @@ export default function DashboardPage() {
             placeholder="Search events by name or venue..."
             style={{
               width: '100%',
-              padding: '6px 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--color-border)',
-              fontSize: 'var(--text-xs)',
-              background: 'var(--color-paper-2)',
-              color: 'var(--color-ink)',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '2px solid var(--ink, #0F0F10)',
+              fontSize: '14px',
+              fontWeight: 500,
+              background: '#ffffff',
+              color: 'var(--ink, #0F0F10)',
               outline: 'none',
+              boxSizing: 'border-box',
             }}
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -207,12 +221,15 @@ export default function DashboardPage() {
             }}
             aria-label="Filter by Status"
             style={{
-              padding: '6px 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--color-border)',
-              fontSize: 'var(--text-xs)',
-              background: 'var(--color-paper)',
-              color: 'var(--color-ink)',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '2px solid var(--ink, #0F0F10)',
+              fontSize: '14px',
+              fontWeight: 600,
+              background: '#ffffff',
+              color: 'var(--ink, #0F0F10)',
+              outline: 'none',
+              boxSizing: 'border-box',
             }}
           >
             <option value="all">All Statuses</option>
@@ -231,12 +248,15 @@ export default function DashboardPage() {
             }}
             aria-label="Filter by Type"
             style={{
-              padding: '6px 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--color-border)',
-              fontSize: 'var(--text-xs)',
-              background: 'var(--color-paper)',
-              color: 'var(--color-ink)',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '2px solid var(--ink, #0F0F10)',
+              fontSize: '14px',
+              fontWeight: 600,
+              background: '#ffffff',
+              color: 'var(--ink, #0F0F10)',
+              outline: 'none',
+              boxSizing: 'border-box',
             }}
           >
             <option value="all">All Event Types</option>
@@ -280,6 +300,10 @@ export default function DashboardPage() {
             }}
           >
             {paginatedEvents.map((ev) => {
+              const d = ev.startDate ? new Date(ev.startDate) : null;
+              const day = d ? String(d.getDate()).padStart(2, '0') : '--';
+              const monthShort = d ? d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase() : '';
+              const catClass = `cat-${(ev.eventType || 'other').toLowerCase()}`;
               const venueName = typeof ev.venue === 'object' ? ev.venue?.name : ev.venue;
               const startDateFormatted = ev.startDate
                 ? new Date(ev.startDate).toLocaleDateString(undefined, {
@@ -293,10 +317,11 @@ export default function DashboardPage() {
                 <article
                   key={ev._id}
                   style={{
-                    background: 'var(--color-paper)',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--color-border)',
-                    padding: 'var(--space-4)',
+                    background: '#ffffff',
+                    borderRadius: '20px',
+                    border: '2px solid var(--ink, #0F0F10)',
+                    boxShadow: '4px 4px 0 var(--ink, #0F0F10)',
+                    padding: '20px',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -309,19 +334,23 @@ export default function DashboardPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        marginBottom: 'var(--space-2)',
+                        marginBottom: '12px',
                       }}
                     >
-                      <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                         <StatusBadge status={ev.status} />
                         <StatusBadge status={ev.visibility} />
                       </div>
                       <span
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11px',
                           textTransform: 'uppercase',
-                          fontWeight: 700,
-                          color: 'var(--color-muted)',
+                          fontWeight: 800,
+                          color: 'var(--ink, #0F0F10)',
+                          background: 'var(--paper-2, #F5F2EA)',
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          border: '1px solid var(--ink, #0F0F10)',
                           fontFamily: 'var(--font-mono)',
                         }}
                       >
@@ -329,36 +358,72 @@ export default function DashboardPage() {
                       </span>
                     </div>
 
-                    {/* Title & Tagline */}
-                    <h2
-                      style={{
-                        fontSize: 'var(--text-base)',
-                        fontWeight: 700,
-                        color: 'var(--color-ink)',
-                        margin: '0 0 var(--space-1)',
-                        lineHeight: 1.3,
-                      }}
-                    >
-                      <Link
-                        to={`/organizer/events/${ev._id}`}
-                        style={{ color: 'inherit', textDecoration: 'none' }}
-                      >
-                        {ev.name}
-                      </Link>
-                    </h2>
-
-                    {ev.tagline && (
-                      <p
+                    {/* 56px Poster Thumbnail + Title & Tagline */}
+                    <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', margin: '10px 0' }}>
+                      <div
+                        className={catClass}
                         style={{
-                          fontSize: 'var(--text-xs)',
-                          color: 'var(--color-ink-2)',
-                          margin: '0 0 var(--space-3)',
-                          lineHeight: 1.4,
+                          width: '56px',
+                          height: '56px',
+                          borderRadius: '12px',
+                          border: '2px solid var(--ink, #0F0F10)',
+                          background: 'var(--pc, #FFC932)',
+                          color: 'var(--fg, #0F0F10)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          fontWeight: 800,
+                          overflow: 'hidden',
                         }}
                       >
-                        {ev.tagline}
-                      </p>
-                    )}
+                        {ev.coverImage ? (
+                          <img src={ev.coverImage} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <>
+                            <span style={{ fontSize: '20px', lineHeight: 1, letterSpacing: '-0.04em' }}>{day}</span>
+                            <span style={{ fontSize: '10px', fontWeight: 600, marginTop: '2px', opacity: 0.85 }}>{monthShort}</span>
+                          </>
+                        )}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <h2
+                          style={{
+                            fontSize: 'var(--text-base)',
+                            fontWeight: 700,
+                            color: 'var(--color-ink)',
+                            margin: 0,
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          <Link
+                            to={`/organizer/events/${ev._id}`}
+                            style={{
+                              color: 'inherit',
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              minHeight: '44px',
+                            }}
+                          >
+                            {ev.name}
+                          </Link>
+                        </h2>
+                        {ev.tagline && (
+                          <p
+                            style={{
+                              fontSize: 'var(--text-xs)',
+                              color: 'var(--color-ink-2)',
+                              margin: '2px 0 0',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {ev.tagline}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
                     {/* Meta: Dates, Venue, Capacity */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: 'var(--text-xs)', color: 'var(--color-muted)', margin: 'var(--space-3) 0' }}>
@@ -382,9 +447,9 @@ export default function DashboardPage() {
                   {/* Actions Row */}
                   <div
                     style={{
-                      borderTop: '1px solid var(--color-border)',
-                      paddingTop: 'var(--space-3)',
-                      marginTop: 'var(--space-2)',
+                      borderTop: '2px solid var(--ink, #0F0F10)',
+                      paddingTop: '16px',
+                      marginTop: '14px',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -394,24 +459,22 @@ export default function DashboardPage() {
                       to={`/organizer/events/${ev._id}`}
                       style={{ textDecoration: 'none' }}
                     >
-                      <Button variant="secondary" size="sm">
+                      <Button variant="primary" size="sm">
                         Manage Event Workspace
                       </Button>
                     </Link>
 
                     {ev.status === 'published' && (
-                      <Link
-                        to={`/events/${ev._id}`}
+                      <Button
+                        as="a"
+                        href={`/events/${ev._id}`}
                         target="_blank"
                         rel="noreferrer"
-                        style={{
-                          fontSize: 'var(--text-xs)',
-                          color: 'var(--color-muted)',
-                          textDecoration: 'none',
-                        }}
+                        variant="ghost"
+                        size="sm"
                       >
-                        View Public Link
-                      </Link>
+                        Public view
+                      </Button>
                     )}
                   </div>
                 </article>

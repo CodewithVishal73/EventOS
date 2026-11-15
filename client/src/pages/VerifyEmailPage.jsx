@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, AlertCircle, Building } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import LogoMark from '../ui/LogoMark';
+import AuthLayout from '../ui/AuthLayout';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
-import styles from './AuthPage.module.css';
+import Banner from '../ui/Banner';
 
 export default function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -47,78 +46,75 @@ export default function VerifyEmailPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <AuthLayout
+        portal="attendee"
+        title="Verifying email"
+        lead="Confirming your address with EventOS..."
+      >
+        <div style={{ padding: '24px 0' }}>
+          <Banner variant="info">
+            Verifying your security credentials. One moment...
+          </Banner>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (verified) {
+    return (
+      <AuthLayout
+        portal="attendee"
+        title="Email verified"
+        lead="Your email address has been confirmed."
+        altLinks={
+          <p>
+            Ready to explore? <Link to="/events">Discover events</Link>
+          </p>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {affiliation ? (
+            <Banner variant="success" title={`Affiliated with ${affiliation.collegeName}`}>
+              Domain: {affiliation.domain}. You have access to restricted institution events.
+            </Banner>
+          ) : (
+            <Banner variant="success">
+              Account verified. You can now register for all events and workshops.
+            </Banner>
+          )}
+
+          <Button
+            variant="primary"
+            onClick={() => navigate('/events')}
+            full
+          >
+            Discover events
+          </Button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
-        <Link to="/" className={styles.brand} aria-label="EventOS home">
-          <LogoMark size={28} />
-          <span className={styles.brandWordmark}>
-            Event<span className={styles.brandAccent}>OS</span>
-          </span>
+    <AuthLayout
+      portal="attendee"
+      title="Verification failed"
+      lead={error || 'The email verification token is missing or invalid.'}
+      altLinks={
+        <p>
+          Need help? <Link to="/login">Sign in</Link> or request a new code.
+        </p>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <Link to="/login" style={{ textDecoration: 'none' }}>
+          <Button variant="primary" full>
+            Sign in
+          </Button>
         </Link>
-
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: 'var(--space-6) 0' }}>
-            <h1 className={styles.title}>Verifying email address</h1>
-            <p className={styles.subtitle} style={{ marginTop: 'var(--space-2)' }}>
-              Resolving institutional domain affiliation with EventOS...
-            </p>
-          </div>
-        ) : verified ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <span style={{ width: '48px', height: '48px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', borderRadius: 'var(--radius-sm)' }}>
-                <CheckCircle2 size={24} strokeWidth={2} />
-              </span>
-            </div>
-            <div className={styles.header}>
-              <h1 className={styles.title}>Email verified</h1>
-              <p className={styles.subtitle}>
-                Your email address has been confirmed.
-              </p>
-            </div>
-
-            {affiliation ? (
-              <div className={styles.infoWell} style={{ textAlign: 'left' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <Building size={16} />
-                  <strong>Affiliation: {affiliation.collegeName}</strong>
-                </div>
-                <div>Status: <Pill variant="in">Affiliated</Pill></div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '4px' }}>
-                  Domain: {affiliation.domain}
-                </div>
-              </div>
-            ) : (
-              <div className={styles.infoWell}>
-                Account verified. You can now register for all open campus events and workshops.
-              </div>
-            )}
-
-            <Button
-              variant="primary"
-              onClick={() => navigate('/events')}
-              fullWidth
-            >
-              Browse Events
-            </Button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
-            <div className={styles.header}>
-              <h1 className={styles.title}>Verification failed</h1>
-              <p className={styles.subtitle}>
-                {error || 'The email verification token is missing or invalid.'}
-              </p>
-            </div>
-            <Link to="/login">
-              <Button variant="secondary" fullWidth>
-                Back to Sign In
-              </Button>
-            </Link>
-          </div>
-        )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }

@@ -71,7 +71,7 @@ export default function QRScannerPage() {
       if (res.data.success) {
         await saveGateRoster(res.data.data);
         setGateRoster(res.data.data);
-        toast.success('Gate Roster Downloaded', `${res.data.data.count} attendees saved for offline check-in.`);
+        toast.success('Gate Roster Downloaded', `${res.data.data.count} attendees saved for gate check-in.`);
       }
     } catch (err) {
       toast.error('Download Failed', err.response?.data?.message || 'Could not download gate roster.');
@@ -319,11 +319,11 @@ export default function QRScannerPage() {
     <div className="animate-fade-in" style={{ maxWidth: '640px', margin: '0 auto', padding: '1.5rem 1rem 4rem' }}>
       {/* Header */}
       <div style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
-          📷 QR Scanner & Pass Verification
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-ink)', marginBottom: '4px' }}>
+          Pass verification
         </h1>
-        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-          Offline-first cryptographic verification for entry tickets and live event schedule updates.
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-ink-2)' }}>
+          Cryptographic verification for entry tickets and live event schedule updates.
         </p>
       </div>
 
@@ -331,11 +331,12 @@ export default function QRScannerPage() {
       <div
         style={{
           display: 'flex',
-          background: '#f1f5f9',
+          background: 'var(--color-paper-2)',
           padding: '4px',
           borderRadius: '10px',
           marginBottom: '1.5rem',
           gap: '4px',
+          border: '1px solid var(--color-rule)',
         }}
       >
         <button
@@ -346,18 +347,18 @@ export default function QRScannerPage() {
           }}
           style={{
             flex: 1,
-            padding: '8px 12px',
+            padding: '10px 12px',
             borderRadius: '8px',
             border: 'none',
             fontSize: '0.85rem',
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
-            background: scannerMode === 'general' ? '#ffffff' : 'transparent',
-            color: scannerMode === 'general' ? '#0f172a' : '#64748b',
+            background: scannerMode === 'general' ? 'var(--color-paper)' : 'transparent',
+            color: 'var(--color-ink)',
             boxShadow: scannerMode === 'general' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
           }}
         >
-          🔍 General Verification
+          General Verification
         </button>
         <button
           type="button"
@@ -367,18 +368,18 @@ export default function QRScannerPage() {
           }}
           style={{
             flex: 1,
-            padding: '8px 12px',
+            padding: '10px 12px',
             borderRadius: '8px',
             border: 'none',
             fontSize: '0.85rem',
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
-            background: scannerMode === 'gate' ? '#ffffff' : 'transparent',
-            color: scannerMode === 'gate' ? '#2563eb' : '#64748b',
+            background: scannerMode === 'gate' ? 'var(--color-paper)' : 'transparent',
+            color: 'var(--color-ink)',
             boxShadow: scannerMode === 'gate' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
           }}
         >
-          🎟️ Gate Mode (Staff/Volunteer)
+          Gate Mode (Staff and volunteer)
         </button>
       </div>
 
@@ -386,25 +387,24 @@ export default function QRScannerPage() {
       {scannerMode === 'gate' && (
         <div
           style={{
-            background: '#eff6ff',
-            border: '1px solid #bfdbfe',
-            borderRadius: '12px',
-            padding: '1.25rem',
-            marginBottom: '1.5rem',
+            background: '#ffffff',
+            border: '2px solid var(--ink, #0F0F10)',
+            borderRadius: '20px',
+            padding: '24px',
+            marginBottom: '24px',
+            boxShadow: '4px 4px 0 var(--ink, #0F0F10)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
-            <span style={{ fontSize: '1.25rem' }}>🛡️</span>
-            <strong style={{ fontSize: '0.95rem', color: '#1e40af' }}>Gate Check-in Mode</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <strong style={{ fontSize: '18px', color: 'var(--ink, #0F0F10)' }}>Gate Check-in Mode</strong>
           </div>
-          <p style={{ fontSize: '0.8rem', color: '#1e3a8a', lineHeight: 1.4, marginBottom: '1rem' }}>
-            Verify attendee tickets offline with zero internet. Download the roster prior to the event; scans will check
-            against the local list, flag duplicates, and automatically queue check-in sync events.
+          <p style={{ fontSize: '14px', color: 'var(--muted, #5E6068)', lineHeight: 1.5, marginBottom: '16px' }}>
+            Verify attendee tickets at the gate. Scans check against the gate roster, validate signatures, flag duplicates, and update attendee check-in records.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '4px' }}>
+              <label style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink, #0F0F10)', display: 'block', marginBottom: '6px' }}>
                 Select Event:
               </label>
               <select
@@ -412,11 +412,14 @@ export default function QRScannerPage() {
                 onChange={(e) => setSelectedEventId(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.85rem',
+                  padding: '10px 14px',
+                  borderRadius: '12px',
+                  border: '2px solid var(--ink, #0F0F10)',
+                  fontSize: '14px',
+                  fontWeight: 600,
                   background: '#ffffff',
+                  color: 'var(--ink, #0F0F10)',
+                  outline: 'none',
                 }}
               >
                 {savedPacks.map((p) => {
@@ -430,14 +433,14 @@ export default function QRScannerPage() {
               </select>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ fontSize: '14px', color: 'var(--ink, #0F0F10)' }}>
                 {gateRoster ? (
                   <span>
-                    ✅ Roster cached: <strong>{gateRoster.count} attendees</strong>
+                    Roster cached: <strong>{gateRoster.count} attendees</strong>
                   </span>
                 ) : (
-                  <span style={{ color: '#b45309' }}>⚠️ No roster saved locally</span>
+                  <span style={{ color: 'var(--color-muted)' }}>No roster saved locally</span>
                 )}
               </div>
 
@@ -448,7 +451,7 @@ export default function QRScannerPage() {
                   onClick={handleDownloadRoster}
                   disabled={downloadingRoster || !selectedEventId}
                 >
-                  {downloadingRoster ? 'Downloading...' : '📥 Download Offline Roster'}
+                  {downloadingRoster ? 'Downloading...' : 'Download Gate Roster'}
                 </button>
               )}
             </div>
@@ -459,35 +462,35 @@ export default function QRScannerPage() {
       {/* Camera Scanner Card */}
       <div
         style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '1.5rem',
+          background: '#ffffff',
+          borderRadius: '20px',
+          border: '2px solid var(--ink, #0F0F10)',
+          boxShadow: '4px 4px 0 var(--ink, #0F0F10)',
+          padding: '24px',
+          marginBottom: '24px',
         }}
       >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '1rem' }}>
-          📷 Camera Scan
+        <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--ink, #0F0F10)', marginBottom: '16px' }}>
+          Camera scan
         </h2>
 
         {!scanning ? (
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn p"
             onClick={startScanner}
-            style={{ width: '100%', padding: '0.875rem' }}
+            style={{ width: '100%', height: '48px' }}
           >
             Start Camera Scanner
           </button>
         ) : (
           <div>
-            <div id="qr-reader" style={{ width: '100%', borderRadius: '8px', overflow: 'hidden' }} />
+            <div id="qr-reader" style={{ width: '100%', borderRadius: '12px', border: '2px solid var(--ink, #0F0F10)', overflow: 'hidden' }} />
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn"
               onClick={stopScanner}
-              style={{ width: '100%', marginTop: '1rem' }}
+              style={{ width: '100%', marginTop: '16px' }}
             >
               Stop Scanner
             </button>
@@ -498,16 +501,16 @@ export default function QRScannerPage() {
       {/* Manual Input (Accessibility & Testing) */}
       <div
         style={{
-          background: 'var(--color-surface, #ffffff)',
-          borderRadius: 'var(--radius-md, 12px)',
-          border: '1px solid var(--color-border, #e2e8f0)',
-          padding: '1.5rem',
-          boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
-          marginBottom: '1.5rem',
+          background: '#ffffff',
+          borderRadius: '20px',
+          border: '2px solid var(--ink, #0F0F10)',
+          boxShadow: '4px 4px 0 var(--ink, #0F0F10)',
+          padding: '24px',
+          marginBottom: '24px',
         }}
       >
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-          ⌨️ Manual Paste (Testing & Accessibility)
+        <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--ink, #0F0F10)', marginBottom: '12px' }}>
+          Manual paste
         </h2>
         <form onSubmit={handleManualSubmit}>
           <textarea
@@ -517,18 +520,19 @@ export default function QRScannerPage() {
             placeholder="Paste compact signed QR string (payload.signature) or QR text..."
             style={{
               width: '100%',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.85rem',
-              fontFamily: 'monospace',
-              marginBottom: '0.75rem',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              border: '2px solid var(--ink, #0F0F10)',
+              fontSize: '14px',
+              fontFamily: 'var(--font-mono)',
+              marginBottom: '14px',
               outline: 'none',
+              boxSizing: 'border-box',
             }}
           />
           <button
             type="submit"
-            className="btn btn-secondary"
+            className="btn"
             disabled={processing || !manualInput.trim()}
             style={{ width: '100%' }}
           >
@@ -537,77 +541,68 @@ export default function QRScannerPage() {
         </form>
       </div>
 
-      {/* Verification Result Card */}
+      {/* Verification Result Card (§10 Check-in & Scanner patterns) */}
       {scanOutcome && (
         <div
           role="alert"
           style={{
-            background: scanOutcome.valid ? '#ecfdf5' : '#fef2f2',
-            border: `1px solid ${scanOutcome.valid ? '#a7f3d0' : '#fecaca'}`,
+            background: scanOutcome.valid && !scanOutcome.duplicate
+              ? 'var(--color-accent-soft)'
+              : scanOutcome.duplicate
+              ? 'var(--color-paper-3)'
+              : 'var(--color-danger-soft)',
+            color: scanOutcome.valid && !scanOutcome.duplicate
+              ? 'var(--color-accent-soft-ink)'
+              : scanOutcome.duplicate
+              ? 'var(--color-ink)'
+              : 'var(--color-danger-soft-ink)',
+            border: scanOutcome.duplicate
+              ? '1px solid var(--color-ink)'
+              : 'none',
             borderRadius: '12px',
-            padding: '1.5rem',
-            animation: 'fadeIn 0.3s ease-in',
+            padding: '24px',
+            marginBottom: '24px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '0.75rem' }}>
-            <span style={{ fontSize: '1.75rem' }}>
-              {scanOutcome.valid ? (scanOutcome.type === 'ticket' ? '🎟️' : '📢') : '❌'}
-            </span>
-            <div>
-              <div
-                style={{
-                  fontWeight: 800,
-                  fontSize: '1.1rem',
-                  color: scanOutcome.valid ? '#065f46' : '#991b1b',
-                }}
-              >
-                {scanOutcome.valid
-                  ? scanOutcome.duplicate
-                    ? '⚠️ Duplicate Check-in'
-                    : '✅ Verified Authentic'
-                  : '❌ Invalid / Rejected QR'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: scanOutcome.valid ? '#047857' : '#b91c1c' }}>
-                Type: {scanOutcome.type.toUpperCase()} • ECDSA P-256 WebCrypto
-              </div>
-            </div>
+          <div style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '8px' }}>
+            {scanOutcome.valid
+              ? scanOutcome.duplicate
+                ? 'Already checked in'
+                : 'Checked in'
+              : 'Not registered'}
           </div>
 
-          <p style={{ fontSize: '0.9rem', color: '#1f2937', marginBottom: '1rem', lineHeight: 1.5 }}>
+          <p style={{ fontSize: '15px', margin: '0 0 16px', lineHeight: 1.5, opacity: 0.9 }}>
             {scanOutcome.message || scanOutcome.reason}
           </p>
 
-          {/* Detailed payload inspect */}
+          {/* Detailed payload */}
           {scanOutcome.data && (
             <div
               style={{
-                background: 'rgba(255, 255, 255, 0.7)',
-                padding: '0.875rem',
+                background: 'rgba(255, 255, 255, 0.85)',
+                padding: '14px 16px',
                 borderRadius: '8px',
-                fontSize: '0.8rem',
-                fontFamily: 'monospace',
-                overflowX: 'auto',
-                color: '#334155',
+                fontSize: '13px',
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--color-ink)',
+                display: 'grid',
+                gap: '4px',
               }}
             >
-              <div>
-                <strong>Event ID:</strong> {scanOutcome.data.eventId}
-              </div>
-              {scanOutcome.data.tid && (
-                <div>
-                  <strong>Ticket ID:</strong> {scanOutcome.data.tid}
-                </div>
-              )}
-              {scanOutcome.data.newVersion && (
-                <div>
-                  <strong>New Pack Version:</strong> v{scanOutcome.data.newVersion}
-                </div>
-              )}
               {scanOutcome.attendeeName && (
                 <div>
                   <strong>Attendee:</strong> {scanOutcome.attendeeName}
                 </div>
               )}
+              {scanOutcome.data.tid && (
+                <div>
+                  <strong>Ticket ID:</strong> {scanOutcome.data.tid}
+                </div>
+              )}
+              <div>
+                <strong>Event ID:</strong> {scanOutcome.data.eventId}
+              </div>
             </div>
           )}
         </div>

@@ -1,0 +1,43 @@
+.pg {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pageBtn {
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 0 8px;
+  box-sizing: border-box;
+  transition: transform 0.14s var(--ease), background 0.15s;
+}
+
+.pageBtn:hover:not(.cur) {
+  background: var(--paper-2);
+  transform: translateY(-1px);
+}
+
+.pageBtn:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 0;
+}
+
+.cur {
+  background: var(--ink) !important;
+  color: #ffffff !important;
+  border-color: var(--ink) !important;
+}
+

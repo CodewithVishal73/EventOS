@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
-import LogoMark from '../ui/LogoMark';
+import AuthLayout from '../ui/AuthLayout';
 import Button from '../ui/Button';
-import styles from './AuthPage.module.css';
+import FormField from '../ui/FormField';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -47,109 +47,99 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div className={styles.page}>
-        <div className={styles.card}>
-          <Link to="/" className={styles.brand} aria-label="EventOS home">
-            <LogoMark size={28} />
-            <span className={styles.brandWordmark}>
-              Event<span className={styles.brandAccent}>OS</span>
-            </span>
-          </Link>
-          <div className={styles.header}>
-            <h1 className={styles.title}>Invalid reset link</h1>
-            <p className={styles.subtitle}>
-              No password reset token was provided. Request a new password reset link.
-            </p>
-          </div>
-          <Link to="/forgot-password">
-            <Button variant="primary" fullWidth>
-              Request Password Reset
-            </Button>
-          </Link>
-        </div>
-      </div>
+      <AuthLayout
+        portal="attendee"
+        title="Invalid reset link"
+        lead="No password reset token was provided. Request a new password reset link."
+        altLinks={
+          <p>
+            Remember your password? <Link to="/login">Sign in</Link>
+          </p>
+        }
+      >
+        <Button as={Link} to="/forgot-password" variant="primary" full>
+          Request password reset
+        </Button>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
-        <Link to="/" className={styles.brand} aria-label="EventOS home">
-          <LogoMark size={28} />
-          <span className={styles.brandWordmark}>
-            Event<span className={styles.brandAccent}>OS</span>
-          </span>
-        </Link>
-
-        <div className={styles.header}>
-          <h1 className={styles.title}>Set new password</h1>
-          <p className={styles.subtitle}>Choose a strong password with at least 8 characters</p>
-        </div>
-
-        {error && (
-          <div className={styles.errorWell} role="alert">
-            <AlertCircle size={16} strokeWidth={2} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className={styles.form}>
-          <div className={styles.group}>
-            <label className={styles.label} htmlFor="new-password">New Password</label>
-            <div className={styles.inputWrapper}>
-              <input
-                id="new-password"
-                type={showPassword ? 'text' : 'password'}
-                className={styles.input}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-              />
-              <button
-                type="button"
-                className={styles.eyeToggle}
-                onClick={() => setShowPassword(!showPassword)}
-                tabIndex={-1}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={16} strokeWidth={2} /> : <Eye size={16} strokeWidth={2} />}
-              </button>
-            </div>
-          </div>
-
-          <div className={styles.group}>
-            <label className={styles.label} htmlFor="confirm-password">Confirm Password</label>
+    <AuthLayout
+      portal="attendee"
+      title="Set new password"
+      lead="Choose a secure password with at least 8 characters."
+      errorSummary={error ? { title: error, items: [] } : null}
+      altLinks={
+        <p>
+          Remember your password? <Link to="/login">Sign in</Link>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <FormField id="new-password" label="New password" required>
+          <div style={{ position: 'relative', width: '100%' }}>
             <input
-              id="confirm-password"
+              id="new-password"
               type={showPassword ? 'text' : 'password'}
-              className={styles.input}
+              className="ctl"
+              style={{ paddingRight: '48px' }}
               placeholder="••••••••"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 0,
+                width: '44px',
+                height: '44px',
+                minWidth: '44px',
+                minHeight: '44px',
+                border: 0,
+                background: 'none',
+                display: 'grid',
+                placeItems: 'center',
+                color: 'var(--color-ink-2, #292929)',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              {showPassword ? <EyeOff size={18} strokeWidth={1.5} /> : <Eye size={18} strokeWidth={1.5} />}
+            </button>
           </div>
+        </FormField>
 
+        <FormField id="confirm-password" label="Confirm password" required>
+          <input
+            id="confirm-password"
+            type={showPassword ? 'text' : 'password'}
+            className="ctl"
+            placeholder="••••••••"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            minLength={8}
+          />
+        </FormField>
+
+        <div style={{ marginTop: '24px' }}>
           <Button
             type="submit"
             variant="primary"
             loading={loading}
-            fullWidth
+            full
           >
-            Update Password
+            Save password
           </Button>
-        </form>
-
-        <div className={styles.footer}>
-          Remember your password?{' '}
-          <Link to="/login" className={styles.footerLink}>
-            Back to Sign In
-          </Link>
         </div>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   );
 }

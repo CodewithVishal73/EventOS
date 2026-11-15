@@ -4,6 +4,7 @@ import { useSocket } from '../../../context/SocketContext';
 import { useToast } from '../../../context/ToastContext';
 import EmptyState from '../../components/EmptyState';
 import { zonesCache, ZONES_CACHE_TTL } from './TabVenueZones';
+import styles from './TabOperations.module.css';
 
 // Web Audio synthesizer for critical incident alert (no external mp3 file required)
 function playCriticalAlertSound() {
@@ -495,7 +496,7 @@ export default function TabOperations({ event, permissions = [], userRole }) {
       {/* Top Banner Alert for Critical Incidents */}
       {criticalBanner && (
         <div
-          className={`critical-alert-banner ${prefersReducedMotion ? '' : 'pulse-anim'}`}
+          className={`critical-alert-banner ${prefersReducedMotion ? '' : styles.pulseAnim}`}
           style={{
             background: '#b91c1c',
             color: '#ffffff',
@@ -1335,7 +1336,7 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                         <input
                           type="text"
                           className="form-input"
-                          placeholder="Reason to assign busy/offline volunteer"
+                          placeholder="Reason to assign busy or inactive volunteer"
                           value={actionReason}
                           onChange={(e) => setActionReason(e.target.value)}
                           required
@@ -1672,16 +1673,6 @@ export default function TabOperations({ event, permissions = [], userRole }) {
           </div>
         </div>
       )}
-
-      <style>{`
-        @keyframes alertPulse {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.01); opacity: 0.95; }
-        }
-        .pulse-anim {
-          animation: alertPulse 1.5s infinite;
-        }
-      `}</style>
     </div>
   );
 }

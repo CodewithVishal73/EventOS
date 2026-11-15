@@ -17,7 +17,7 @@ import { useToast } from '../context/ToastContext';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import Skeleton from '../ui/Skeleton';
-import EmptyState from '../ui/EmptyState';
+import EmptyTicket from '../ui/EmptyTicket';
 import styles from './EventPackPage.module.css';
 
 export default function EventPackPage() {
@@ -119,14 +119,14 @@ export default function EventPackPage() {
 
   if (!pack) {
     return (
-      <div className={styles.container} style={{ maxWidth: '600px', margin: '4rem auto', textAlign: 'center' }}>
-        <EmptyState
-          title="Event Pack Not Available"
+      <div className={styles.container} style={{ maxWidth: '640px', margin: '4rem auto' }}>
+        <EmptyTicket
+          title="Event pack not found"
           description="This event pack is not accessible, is restricted, or does not exist."
           action={
-            <Link to="/events">
-              <Button variant="primary" size="sm">Browse Available Events</Button>
-            </Link>
+            <Button as={Link} to="/events" variant="primary">
+              Discover events
+            </Button>
           }
         />
       </div>
@@ -141,16 +141,16 @@ export default function EventPackPage() {
   return (
     <div className={styles.container}>
       <Link to={`/events/${id}`} className={styles.backLink}>
-        <ArrowLeft size={14} /> Back to {event.name || 'Event'}
+        <ArrowLeft size={14} /> Back to event details
       </Link>
 
       <header className={styles.header}>
         <div className={styles.titleArea}>
           <div className={styles.badgeRow}>
-            <Pill variant="in">Offline Pack Verified</Pill>
+            <Pill variant="in">Offline pack verified</Pill>
             <Pill variant="quiet">Version {pack?.packVersion || 1}</Pill>
           </div>
-          <h1 className={styles.title}>{event.name || 'Offline Event Pack'}</h1>
+          <h1 className={styles.title}>{event.name || 'Offline event pack'}</h1>
           <p className={styles.subtitle}>
             Self-contained offline dataset cached in your browser storage.
           </p>
@@ -165,7 +165,7 @@ export default function EventPackPage() {
             disabled={!isOnline}
           >
             <RefreshCw size={14} style={{ marginRight: '6px' }} />
-            Refresh Pack
+            Refresh pack
           </Button>
           <Button
             variant="secondary"
@@ -178,85 +178,90 @@ export default function EventPackPage() {
         </div>
       </header>
 
-      {/* Storage & Sync Status */}
-      <section className={styles.statusCard}>
+      {/* Storage & Sync Status Well */}
+      <section className={styles.statusWell}>
         <div className={styles.statsGrid}>
           <div className={styles.statItem}>
-            <span className={styles.statLabel}>CACHE STATUS</span>
-            <span className={styles.statValue} style={{ color: 'var(--color-accent)' }}>
-              IndexedDB Stored
-            </span>
+            <span className={styles.statLabel}>Storage state</span>
+            <span className={styles.statValue}>Saved in browser</span>
           </div>
           <div className={styles.statItem}>
-            <span className={styles.statLabel}>CACHED SIZE</span>
+            <span className={styles.statLabel}>Dataset size</span>
             <span className={styles.statValue}>{packSize}</span>
           </div>
           <div className={styles.statItem}>
-            <span className={styles.statLabel}>DOWNLOADED AT</span>
+            <span className={styles.statLabel}>Last synchronized</span>
             <span className={styles.statValue}>
-              {pack?.downloadedAt ? format(new Date(pack.downloadedAt), 'MMM dd, hh:mm a') : 'Now'}
+              {pack?.downloadedAt ? format(new Date(pack.downloadedAt), 'MMM dd, hh:mm a') : 'Current'}
             </span>
           </div>
           <div className={styles.statItem}>
-            <span className={styles.statLabel}>NETWORK MODE</span>
+            <span className={styles.statLabel}>Network connection</span>
             <span className={styles.statValue}>
-              {isOnline ? 'Online' : 'Offline Active'}
+              {isOnline ? 'Online' : 'You are offline'}
             </span>
           </div>
         </div>
       </section>
 
-      {/* Pack Contents */}
-      <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 var(--space-4)', color: 'var(--color-ink)' }}>
-        Pack Contents
+      {/* Pack Contents List */}
+      <h2 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 var(--space-4, 16px)', color: 'var(--color-ink)' }}>
+        Pack contents
       </h2>
-      <div className={styles.contentGrid}>
-        <div className={styles.contentCard}>
-          <Calendar size={22} style={{ color: 'var(--color-accent)' }} />
-          <h3 className={styles.contentCardTitle}>Timeline & Schedule</h3>
-          <p className={styles.contentCardDesc}>
-            {scheduleCount} sessions, workshops, and keynotes with offline room allocations.
-          </p>
-          <Link to={`/events/${id}/schedule`} style={{ textDecoration: 'none' }}>
-            <Button variant="secondary" size="sm">Browse Schedule</Button>
-          </Link>
-        </div>
+      <ul className={styles.packList}>
+        <li className={styles.packRow}>
+          <Calendar size={20} style={{ color: 'var(--color-accent)' }} aria-hidden="true" />
+          <div>
+            <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-ink)' }}>
+              Schedule & sessions
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--color-muted)', marginTop: '2px' }}>
+              {scheduleCount} sessions, workshops, and keynotes with room allocations.
+            </div>
+          </div>
+          <Button as={Link} to={`/events/${id}/schedule`} variant="secondary" size="sm">
+            Browse schedule
+          </Button>
+        </li>
 
-        <div className={styles.contentCard}>
-          <Compass size={22} style={{ color: 'var(--color-accent)' }} />
-          <h3 className={styles.contentCardTitle}>Interactive Zones & Map</h3>
-          <p className={styles.contentCardDesc}>
-            {zonesCount} zone coordinates, booth labels, and medical point locations.
-          </p>
-          <Link to={`/events/${id}/map`} style={{ textDecoration: 'none' }}>
-            <Button variant="secondary" size="sm">Open Map</Button>
-          </Link>
-        </div>
+        <li className={styles.packRow}>
+          <Compass size={20} style={{ color: 'var(--color-accent)' }} aria-hidden="true" />
+          <div>
+            <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-ink)' }}>
+              Venue map & zones
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--color-muted)', marginTop: '2px' }}>
+              {zonesCount} zone coordinates, booths, and key locations.
+            </div>
+          </div>
+          <Button as={Link} to={`/events/${id}/map`} variant="secondary" size="sm">
+            Open map
+          </Button>
+        </li>
 
-        <div className={styles.contentCard}>
-          <FileText size={22} style={{ color: 'var(--color-accent)' }} />
-          <h3 className={styles.contentCardTitle}>Guidelines & Offline Safety</h3>
-          <p className={styles.contentCardDesc}>
-            {rulesCount} ground rules, emergency procedures, and organizer contact details.
-          </p>
-          <Link to={`/events/${id}`} style={{ textDecoration: 'none' }}>
-            <Button variant="secondary" size="sm">View Rules</Button>
-          </Link>
-        </div>
-      </div>
+        <li className={styles.packRow}>
+          <FileText size={20} style={{ color: 'var(--color-accent)' }} aria-hidden="true" />
+          <div>
+            <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-ink)' }}>
+              Guidelines & organizer details
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--color-muted)', marginTop: '2px' }}>
+              {rulesCount} ground rules, emergency procedures, and contact points.
+            </div>
+          </div>
+          <Button as={Link} to={`/events/${id}`} variant="secondary" size="sm">
+            View rules
+          </Button>
+        </li>
+      </ul>
 
-      {/* Raw JSON Snapshot */}
-      <section className={styles.contentCard}>
-        <h3 className={styles.contentCardTitle}>Offline Pack Payload Inspector</h3>
-        <p className={styles.contentCardDesc}>
-          This data structure is parsed directly by your service worker and offline views when disconnected.
-        </p>
-        <div className={styles.jsonBox}>
-          <pre className={styles.jsonPre}>
-            {JSON.stringify(pack, null, 2)}
-          </pre>
-        </div>
-      </section>
+      {/* Raw JSON Snapshot Disclosure */}
+      <details className={styles.inspector}>
+        <summary>Inspect raw pack payload</summary>
+        <pre className={styles.jsonPre}>
+          {JSON.stringify(pack, null, 2)}
+        </pre>
+      </details>
     </div>
   );
 }

@@ -6,14 +6,18 @@ import { verifyEventPack } from '../lib/verify';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import ColorHero from '../ui/ColorHero';
 import DateHeader from '../ui/DateHeader';
 import AgendaBoard from '../ui/AgendaBoard';
+import SectionNavigation from '../ui/SectionNavigation';
 import Button from '../ui/Button';
 import Pill, { statusVariant, statusLabel } from '../ui/Pill';
 import EmptyState from '../ui/EmptyState';
 import Skeleton from '../ui/Skeleton';
 import MapPicker from '../organizer/components/MapPicker';
 import EventAssistant from '../components/EventAssistant';
+import { getEventCover } from '../lib/eventImages';
+import { features } from '../config/features';
 import styles from './EventDetailPage.module.css';
 
 export default function EventDetailPage() {
@@ -219,13 +223,13 @@ export default function EventDetailPage() {
 
         if (regStatus === 'registered') {
           toast.success(
-            paymentId ? 'Payment Confirmed & Pass Issued! 🎟️' : 'RSVP Confirmed! 🎟️',
+            paymentId ? 'Payment confirmed' : 'Registration confirmed',
             'Your digital pass is ready in My Passes.'
           );
         } else if (regStatus === 'waitlisted') {
-          toast.info('Added to Waitlist ⏳', 'You will be automatically promoted if a spot opens up.');
+          toast.info('Added to waitlist', 'You will be notified if a place opens.');
         } else {
-          toast.info('Registration Submitted ⏱️', 'Awaiting approval from the event organizer.');
+          toast.info('Registration submitted', 'Awaiting organizer review.');
         }
       }
     } catch (err) {
@@ -406,74 +410,66 @@ export default function EventDetailPage() {
     ['urgent', 'schedule-change', 'venue-change', 'cancellation'].includes(a.kind)
   );
 
-  return (
-    <div className="container-public" style={{ padding: '0 var(--space-md) var(--space-2xl)' }}>
-      {/* Offline Pack Status Banner */}
-      {hasPack && (
-        <div
-          className="well"
-          style={{
-            padding: 'var(--space-xs) var(--space-md)',
-            margin: 'var(--space-md) 0',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: 'var(--text-xs)',
-          }}
-        >
-          <span>Offline pack saved (v{packMeta?.packVersion || event.packVersion || 1})</span>
-          <span style={{ color: 'var(--color-muted)' }}>
-            {packMeta?.generatedAt ? `Cached on ${new Date(packMeta.generatedAt).toLocaleDateString()}` : 'Available with no internet'}
-          </span>
-        </div>
-      )}
+  const d = event.startDate ? new Date(event.startDate) : null;
+  const day = d ? String(d.getDate()).padStart(2, '0') : '--';
+  const weekday = d ? d.toLocaleDateString(undefined, { weekday: 'long' }) : '';
+  const month = d ? d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
+  const timeFormatted = d ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
 
-      {/* Date Header: date as the visual §8.3 */}
-      <DateHeader
-        day={event.startDate ? new Date(event.startDate).getDate() : '—'}
-        weekday={event.startDate ? new Date(event.startDate).toLocaleDateString(undefined, { weekday: 'long' }) : undefined}
-        month={event.startDate ? new Date(event.startDate).toLocaleDateString(undefined, { month: 'long' }) : undefined}
+  return (
+    <div className={styles.page}>
+      {/* ── Category Color Hero (§8.3 & §8.8) ── */}
+      <ColorHero
+        category={event.eventType}
+        crumb="← Discover"
+        crumbHref="/events"
+        day={day}
+        weekday={weekday}
+        month={month}
         title={event.name}
-        hostedBy={event.college?.name ? `Hosted by ${event.college.name}` : undefined}
+        host={event.college?.name || event.organizer?.name}
+        tags={[
+          timeFormatted ? { label: `${timeFormatted} IST` } : null,
+          venueName ? { label: venueName } : null,
+          event.eventType ? { label: event.eventType } : null,
+          isRegistered ? { label: 'Registered' } : null,
+        ].filter(Boolean)}
       />
 
-      {/* Banner image if uploaded (§8.3: sits below header at 16:9) */}
-      {event.bannerUrl && (
-        <div className={styles.bannerWrapper}>
-          <img src={event.bannerUrl} alt={event.name} className={styles.bannerImg} />
-        </div>
-      )}
-
-      {/* Urgent Notices Banner */}
-      {urgentOrChanged.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', marginBottom: 'var(--space-lg)' }}>
-          {urgentOrChanged.map((notice) => (
-            <div
-              key={notice._id}
-              className="well"
-              style={{
-                borderLeft: `4px solid ${notice.kind === 'urgent' ? 'var(--color-danger)' : 'var(--color-ink)'}`,
-                padding: 'var(--space-sm) var(--space-md)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-xs)', marginBottom: '2px' }}>
-                <Pill variant={notice.kind === 'urgent' ? 'danger' : 'on'}>
-                  {notice.kind === 'schedule-change' ? 'Schedule changed' : notice.kind === 'venue-change' ? 'Venue changed' : 'Notice'}
-                </Pill>
-                <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>{notice.title}</strong>
-              </div>
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '2px' }}>
-                {notice.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Main Content & Registration Grid */}
-      <div className={styles.grid}>
+      <div className={styles.pull}>
         {/* Left Column: Details & Schedule */}
         <div className={styles.mainCol}>
+          {event.coverImage && (
+            <div className={styles.coverFrame}>
+              <img
+                src={event.coverImage}
+                alt={event.name}
+                className={styles.coverImg}
+                loading="lazy"
+              />
+            </div>
+          )}
+
+          {/* Offline Pack Status Banner */}
+          {features.offline && hasPack && (
+            <div
+              className="well"
+              style={{
+                padding: 'var(--space-xs) var(--space-md)',
+                margin: '0 0 var(--space-md)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 'var(--text-xs)',
+              }}
+            >
+              <span>Offline pack saved (v{packMeta?.packVersion || event.packVersion || 1})</span>
+              <span style={{ color: 'var(--color-muted)' }}>
+                {packMeta?.generatedAt ? `Cached on ${new Date(packMeta.generatedAt).toLocaleDateString()}` : 'Available with no internet'}
+              </span>
+            </div>
+          )}
+
           {/* Quick Navigation Buttons */}
           <div className={styles.navRow}>
             <Button as={Link} to={`/events/${id}/schedule`} variant="secondary" size="sm">
@@ -491,6 +487,32 @@ export default function EventDetailPage() {
               </Button>
             )}
           </div>
+
+          {/* Urgent Notices Banner */}
+          {urgentOrChanged.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)' }}>
+              {urgentOrChanged.map((notice) => (
+                <div
+                  key={notice._id}
+                  className="well"
+                  style={{
+                    borderLeft: `4px solid ${notice.kind === 'urgent' ? 'var(--color-danger)' : 'var(--color-ink)'}`,
+                    padding: 'var(--space-sm) var(--space-md)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-xs)', marginBottom: '2px' }}>
+                    <Pill variant={notice.kind === 'urgent' ? 'danger' : 'on'}>
+                      {notice.kind === 'schedule-change' ? 'Schedule changed' : notice.kind === 'venue-change' ? 'Venue changed' : 'Notice'}
+                    </Pill>
+                    <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>{notice.title}</strong>
+                  </div>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: '2px' }}>
+                    {notice.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Key Facts: Time and Place §8.3 */}
           <div className={styles.facts}>
@@ -525,9 +547,20 @@ export default function EventDetailPage() {
           {/* Event Assistant */}
           <EventAssistant eventId={id} eventName={event.name} />
 
+          {/* Sticky Section Navigation (§10.2) */}
+          <SectionNavigation
+            sections={[
+              { id: 'sec-about', label: 'About' },
+              event.schedule && event.schedule.length > 0 ? { id: 'sec-agenda', label: 'Agenda' } : null,
+              (venueName || venueCoords) ? { id: 'sec-venue', label: 'Venue' } : null,
+              documents && documents.length > 0 ? { id: 'sec-docs', label: 'Documents' } : null,
+            ].filter(Boolean)}
+            style={{ marginBottom: '24px' }}
+          />
+
           {/* Description */}
           {event.description && (
-            <div className={styles.section}>
+            <div id="sec-about" className={styles.section}>
               <h2 className={styles.sectionTitle}>About the event</h2>
               <p style={{ fontSize: 'var(--text-md)', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--color-ink-2)' }}>
                 {event.description}
@@ -547,7 +580,7 @@ export default function EventDetailPage() {
 
           {/* Live Agenda Board (§8.4) */}
           {event.schedule && event.schedule.length > 0 && (
-            <div className={styles.section}>
+            <div id="sec-agenda" className={styles.section}>
               <h2 className={styles.sectionTitle}>Agenda</h2>
               <AgendaBoard items={event.schedule} eventDate={event.startDate} />
             </div>
@@ -555,7 +588,7 @@ export default function EventDetailPage() {
 
           {/* Map Preview if coordinates exist */}
           {venueCoords && (
-            <div className={styles.section}>
+            <div id="sec-venue" className={styles.section}>
               <h2 className={styles.sectionTitle}>Venue location</h2>
               <MapPicker
                 lat={venueCoords.lat}
@@ -568,7 +601,7 @@ export default function EventDetailPage() {
 
           {/* Event Documents */}
           {documents.length > 0 && (
-            <div className={styles.section}>
+            <div id="sec-docs" className={styles.section}>
               <h2 className={styles.sectionTitle}>
                 Event documents ({documents.length})
               </h2>
@@ -611,30 +644,30 @@ export default function EventDetailPage() {
                 <Pill variant="in">Open entry</Pill>
                 <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 4px' }}>Walk in</h3>
                 <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-                  No pre-registration required for this event. Simply attend at the venue.
+                  No registration required. Doors open for all attendees.
                 </p>
               </div>
             ) : isExternal ? (
               <div>
                 <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-md)' }}>
-                  Registration for this event is handled via an external portal.
+                  Registration is managed on an external website.
                 </p>
                 {regConfig.externalUrl && (
                   <Button as="a" href={regConfig.externalUrl} target="_blank" rel="noreferrer" variant="primary" full>
-                    Register on External Site ↗
+                    Register on external site
                   </Button>
                 )}
               </div>
             ) : registrationStatus === 'registered' || isRegistered ? (
               <div>
                 <Pill variant="in">Registered</Pill>
-                <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 4px' }}>You Are Registered!</h3>
+                <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 4px' }}>You are in.</h3>
                 <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-md)' }}>
-                  Your ticket is ready. Show your ticket at the entrance.
+                  You Are Registered! Your ticket is ready on your device.
                 </p>
-                <div style={{ display: 'grid', gap: 'var(--space-xs)' }}>
+                <div style={{ display: 'grid', gap: 'var(--space-sm)' }}>
                   <Button as={Link} to="/my-tickets" variant="primary" full>
-                    View My Pass 🎟️
+                    View My Pass
                   </Button>
                   <Button variant="secondary" size="sm" onClick={handleCancelRegistration} disabled={cancelling} full>
                     {cancelling ? 'Cancelling...' : 'Cancel registration'}
@@ -654,10 +687,10 @@ export default function EventDetailPage() {
               </div>
             ) : registrationStatus === 'pending_approval' ? (
               <div>
-                <Pill variant="neutral">Pending approval</Pill>
+                <Pill variant="neutral">Pending review</Pill>
                 <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 4px' }}>Registration under review.</h3>
                 <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-md)' }}>
-                  Your registration application is being reviewed by the organizing committee.
+                  Your application is being reviewed by the organizer.
                 </p>
                 <Button variant="secondary" size="sm" onClick={handleCancelRegistration} disabled={cancelling} full>
                   {cancelling ? 'Updating...' : 'Withdraw application'}
@@ -676,7 +709,7 @@ export default function EventDetailPage() {
                 <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 4px' }}>Registration opens soon.</h3>
                 {regConfig.opensAt && (
                   <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
-                    Opens: {new Date(regConfig.opensAt).toLocaleDateString()}
+                    Opens {new Date(regConfig.opensAt).toLocaleDateString()}
                   </p>
                 )}
               </div>
@@ -701,7 +734,7 @@ export default function EventDetailPage() {
                 )}
 
                 <h3 style={{ fontSize: 'var(--text-xl)', margin: 'var(--space-xs) 0 var(--space-sm)' }}>
-                  {event.isPaid && event.price > 0 ? 'Get ticket' : 'Register for event'}
+                  {event.isPaid && event.price > 0 ? 'Get ticket' : 'Register for Event'}
                 </h3>
 
                 {!user ? (
@@ -709,12 +742,12 @@ export default function EventDetailPage() {
                     Sign in to register
                   </Button>
                 ) : !user.emailVerifiedAt ? (
-                  <div style={{ display: 'grid', gap: 'var(--space-xs)' }}>
+                  <div style={{ display: 'grid', gap: 'var(--space-sm)' }}>
                     <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-danger)' }}>
                       Email Verification Required
                     </strong>
                     <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
-                      You must verify your email address before registering.
+                      Verify your email address before registering.
                     </p>
                     <Button as={Link} to="/profile" variant="secondary" size="sm" full>
                       Go to Profile to Verify
@@ -732,7 +765,7 @@ export default function EventDetailPage() {
                       : isCapacityReached && regConfig.waitlistEnabled
                       ? 'Join waitlist'
                       : event.isPaid && event.price > 0
-                      ? `Pay $${event.price} & Register for Event`
+                      ? `Pay $${event.price}`
                       : 'Register for Event'}
                   </Button>
                 )}
@@ -741,36 +774,38 @@ export default function EventDetailPage() {
           </div>
 
           {/* Offline Event Pack Panel */}
-          <div className="well" style={{ display: 'grid', gap: 'var(--space-xs)' }}>
-            <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
-              Offline event pack
-            </strong>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', lineHeight: 1.4 }}>
-              Download schedule, rules, and venue details to your device for zero-internet use.
-            </p>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleDownloadPack}
-              disabled={downloadingPack || !isOnline}
-              full
-            >
-              {downloadingPack ? 'Downloading Pack...' : hasPack ? 'Update Offline Pack' : 'Download Event Pack'}
-            </Button>
-            {hasPack && (
+          {features.offline && (
+            <div className="well" style={{ display: 'grid', gap: 'var(--space-sm)' }}>
+              <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
+                Offline event pack
+              </strong>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', lineHeight: 1.4 }}>
+                Download schedule, rules, and venue details to your device for zero-internet use.
+              </p>
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="sm"
-                onClick={handleDeletePack}
-                style={{ color: 'var(--color-danger)' }}
+                onClick={handleDownloadPack}
+                disabled={downloadingPack || !isOnline}
                 full
               >
-                Delete offline data
+                {downloadingPack ? 'Downloading Pack...' : hasPack ? 'Update Offline Pack' : 'Download Event Pack'}
               </Button>
-            )}
-          </div>
+              {hasPack && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDeletePack}
+                  style={{ color: 'var(--color-danger)' }}
+                  full
+                >
+                  Delete offline data
+                </Button>
+              )}
+            </div>
+          )}
         </aside>
       </div>
 
@@ -906,9 +941,9 @@ export default function EventDetailPage() {
             </div>
 
             {/* Payment Form */}
-            <form onSubmit={handleProcessPayment} style={{ padding: 'var(--space-lg)' }}>
-              <div style={{ marginBottom: 'var(--space-md)' }}>
-                <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+            <form onSubmit={handleProcessPayment} style={{ padding: '24px' }}>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
                   Name on card
                 </label>
                 <input
@@ -917,20 +952,12 @@ export default function EventDetailPage() {
                   value={cardDetails.name || user?.name || ''}
                   onChange={(e) => setCardDetails({ ...cardDetails, name: e.target.value })}
                   placeholder="Cardholder name"
-                  style={{
-                    width: '100%',
-                    height: '44px',
-                    padding: '0 var(--space-sm)',
-                    borderRadius: 'var(--radius-control)',
-                    border: '1px solid var(--color-border-strong)',
-                    fontSize: 'var(--text-sm)',
-                    background: 'var(--color-paper)',
-                  }}
+                  className="ctl"
                 />
               </div>
 
-              <div style={{ marginBottom: 'var(--space-md)' }}>
-                <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
                   Card number
                 </label>
                 <input
@@ -943,22 +970,13 @@ export default function EventDetailPage() {
                     setCardDetails({ ...cardDetails, number: val });
                   }}
                   placeholder="4242 4242 4242 4242"
-                  style={{
-                    width: '100%',
-                    height: '44px',
-                    padding: '0 var(--space-sm)',
-                    borderRadius: 'var(--radius-control)',
-                    border: '1px solid var(--color-border-strong)',
-                    fontSize: 'var(--text-sm)',
-                    fontFamily: 'var(--font-mono)',
-                    background: 'var(--color-paper)',
-                  }}
+                  className="ctl font-mono"
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-sm)', marginBottom: 'var(--space-md)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
                     Expires (MM/YY)
                   </label>
                   <input
@@ -972,20 +990,11 @@ export default function EventDetailPage() {
                       setCardDetails({ ...cardDetails, exp: val });
                     }}
                     placeholder="12/28"
-                    style={{
-                      width: '100%',
-                      height: '44px',
-                      padding: '0 var(--space-sm)',
-                      borderRadius: 'var(--radius-control)',
-                      border: '1px solid var(--color-border-strong)',
-                      fontSize: 'var(--text-sm)',
-                      fontFamily: 'var(--font-mono)',
-                      background: 'var(--color-paper)',
-                    }}
+                    className="ctl font-mono"
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
                     CVC
                   </label>
                   <input
@@ -995,21 +1004,12 @@ export default function EventDetailPage() {
                     value={cardDetails.cvc}
                     onChange={(e) => setCardDetails({ ...cardDetails, cvc: e.target.value.replace(/\D/g, '') })}
                     placeholder="123"
-                    style={{
-                      width: '100%',
-                      height: '44px',
-                      padding: '0 var(--space-sm)',
-                      borderRadius: 'var(--radius-control)',
-                      border: '1px solid var(--color-border-strong)',
-                      fontSize: 'var(--text-sm)',
-                      fontFamily: 'var(--font-mono)',
-                      background: 'var(--color-paper)',
-                    }}
+                    className="ctl font-mono"
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 'var(--space-xs)', justifyContent: 'flex-end', marginTop: 'var(--space-lg)' }}>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '24px' }}>
                 <Button type="button" variant="secondary" onClick={() => setShowPaymentModal(false)}>
                   Cancel
                 </Button>

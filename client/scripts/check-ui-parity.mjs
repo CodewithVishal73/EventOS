@@ -36,7 +36,9 @@ export function extractParityData() {
   const routes = new Set();
   let match;
   while ((match = routeRegex.exec(appContent)) !== null) {
-    routes.add(match[1]);
+    if (!match[1].startsWith('/__design')) {
+      routes.add(match[1]);
+    }
   }
 
   // 2. API calls, form fields, and data-testids

@@ -1,0 +1,33 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.gap8 {
+  gap: var(--space-xs, 8px);
+}
+
+.gap16 {
+  gap: var(--space-md, 16px);
+}
+
+.gap20 {
+  gap: 20px;
+}
+
+.gap24 {
+  gap: var(--space-lg, 24px);
+}
+
+.gap32 {
+  gap: var(--space-8, 32px);
+}
+
+.gap40 {
+  gap: var(--space-xl, 40px);
+}
+
+.gap64 {
+  gap: var(--space-2xl, 64px);
+}
+

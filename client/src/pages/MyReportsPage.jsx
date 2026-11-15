@@ -106,9 +106,9 @@ export default function MyReportsPage() {
           title="No Incidents Reported"
           description="If you notice medical emergencies, crowd bottlenecks, or facilities issues, submit a report here."
           action={
-            <Link to="/report-incident">
-              <Button variant="primary" size="sm">Report an Incident</Button>
-            </Link>
+            <Button as={Link} to="/report-incident" variant="primary">
+              Report an incident
+            </Button>
           }
         />
       ) : (

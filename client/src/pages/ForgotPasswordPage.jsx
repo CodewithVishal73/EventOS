@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Mail } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
-import LogoMark from '../ui/LogoMark';
+import AuthLayout from '../ui/AuthLayout';
 import Button from '../ui/Button';
-import styles from './AuthPage.module.css';
+import FormField from '../ui/FormField';
+import Banner from '../ui/Banner';
 
 export default function ForgotPasswordPage({ isOrganizer = false }) {
   const toast = useToast();
@@ -30,82 +30,57 @@ export default function ForgotPasswordPage({ isOrganizer = false }) {
     }
   };
 
+  const signInPath = isOrganizer ? '/organizer/login' : '/login';
+
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
-        <Link to="/" className={styles.brand} aria-label="EventOS home">
-          <LogoMark size={28} />
-          <span className={styles.brandWordmark}>
-            Event<span className={styles.brandAccent}>OS</span>
-          </span>
-        </Link>
-
-        <div className={styles.header}>
-          <h1 className={styles.title}>Reset your password</h1>
-          <p className={styles.subtitle}>
-            Enter the email address associated with your account to receive password reset instructions.
-          </p>
+    <AuthLayout
+      portal={isOrganizer ? 'organizer' : 'attendee'}
+      title="Reset password"
+      lead="Enter the email address associated with your account."
+      errorSummary={error ? { title: error, items: [] } : null}
+      altLinks={
+        <p>
+          Remember your password? <Link to={signInPath}>Sign in</Link>
+        </p>
+      }
+    >
+      {submitted ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <Banner variant="success" title="Instructions sent">
+            If an account matches <strong>{email}</strong>, password reset steps have been sent.
+          </Banner>
+          <Link to={signInPath} style={{ textDecoration: 'none' }}>
+            <Button variant="primary" full>
+              Sign in
+            </Button>
+          </Link>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate>
+          <FormField id="forgot-email" label="Email" required>
+            <input
+              id="forgot-email"
+              type="email"
+              className="ctl"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </FormField>
 
-        {error && (
-          <div className={styles.errorWell} role="alert">
-            <AlertCircle size={16} strokeWidth={2} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {submitted ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', textAlign: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <span style={{ width: '48px', height: '48px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', borderRadius: 'var(--radius-sm)' }}>
-                <Mail size={24} strokeWidth={2} />
-              </span>
-            </div>
-            <div className={styles.successWell}>
-              <strong>Instructions dispatched</strong>
-              <div style={{ marginTop: '4px', fontSize: 'var(--text-xs)' }}>
-                If an account matches <strong>{email}</strong>, password reset steps have been sent.
-              </div>
-            </div>
-            <Link to={isOrganizer ? '/organizer/login' : '/login'}>
-              <Button variant="primary" fullWidth>
-                Back to Sign In
-              </Button>
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className={styles.group}>
-              <label className={styles.label} htmlFor="forgot-email">Account Email Address</label>
-              <input
-                id="forgot-email"
-                type="email"
-                className={styles.input}
-                placeholder="name@institution.edu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
+          <div style={{ marginTop: '24px' }}>
             <Button
               type="submit"
               variant="primary"
               loading={loading}
-              fullWidth
+              full
             >
-              Send Reset Link
+              Send reset link
             </Button>
-          </form>
-        )}
-
-        <div className={styles.footer}>
-          Remember your password?{' '}
-          <Link to={isOrganizer ? '/organizer/login' : '/login'} className={styles.footerLink}>
-            Back to Sign In
-          </Link>
-        </div>
-      </div>
-    </div>
+          </div>
+        </form>
+      )}
+    </AuthLayout>
   );
 }

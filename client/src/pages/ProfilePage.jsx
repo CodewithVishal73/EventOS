@@ -1,22 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  CheckCircle2,
-  AlertCircle,
-  Building,
-  Globe,
-  Shield,
-  Edit2,
-  Copy,
-  LogOut,
-  ArrowUpRight
-} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../lib/api';
+import Container from '../ui/Container';
+import SettingsSection from '../ui/SettingsSection';
+import FormField from '../ui/FormField';
 import Button from '../ui/Button';
 import Pill from '../ui/Pill';
-import styles from './ProfilePage.module.css';
+import Banner from '../ui/Banner';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
@@ -24,7 +16,6 @@ export default function ProfilePage() {
   const navigate = useNavigate();
 
   const [resending, setResending] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [verifyLink, setVerifyLink] = useState(null);
@@ -97,7 +88,6 @@ export default function ProfilePage() {
       const res = await api.put('/auth/me', form);
       if (res.data.success) {
         toast.success('Profile Updated', 'Your profile details have been saved.');
-        setEditing(false);
       }
     } catch (err) {
       toast.error('Update Failed', err.response?.data?.message || 'Failed to update profile.');
@@ -112,269 +102,201 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className={styles.container}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>My Account & Profile</h1>
-        <p className={styles.subtitle}>
-          Manage your personal information, verified college affiliation, and security.
-        </p>
-      </header>
+    <div style={{ padding: '40px 0 64px' }}>
+      <Container size="settings">
+        <h1 style={{ fontSize: '34px', fontWeight: 700, margin: '0 0 24px', letterSpacing: '-0.02em', color: 'var(--color-ink, #0D0D0D)' }}>
+          Profile
+        </h1>
 
-      {/* Personal Details */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>Personal Details</h2>
-          {!editing ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditing(true)}
-            >
-              <Edit2 size={14} style={{ marginRight: '4px' }} />
-              Edit
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </Button>
-          )}
-        </div>
-
-        {!editing ? (
-          <div className={styles.rowList}>
-            <div className={styles.rowItem}>
-              <span className={styles.label}>FULL NAME</span>
-              <strong className={styles.value}>{user.name}</strong>
-            </div>
-            <div className={styles.rowItem}>
-              <span className={styles.label}>EMAIL ADDRESS</span>
-              <span className={styles.value}>{user.email}</span>
-            </div>
-            <div className={styles.rowItem}>
-              <span className={styles.label}>PHONE NUMBER</span>
-              <span className={styles.value}>{user.phone || 'Not provided'}</span>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSaveProfile} className={styles.form}>
-            <div className={styles.inputGroup}>
-              <label className={styles.label}>Full Name</label>
+        {/* 1. Personal Details Section */}
+        <SettingsSection
+          title="Personal details"
+          description="Shown on your tickets and registrations."
+        >
+          <form onSubmit={handleSaveProfile} noValidate>
+            <FormField id="profile-name" label="Full name" required>
               <input
+                id="profile-name"
                 type="text"
+                className="ctl"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 required
-                className={styles.input}
               />
-            </div>
-            <div className={styles.inputGroup}>
-              <label className={styles.label}>Phone Number</label>
+            </FormField>
+
+            <FormField id="profile-email" label="Email" helpText="Email cannot be changed directly.">
               <input
-                type="text"
+                id="profile-email"
+                type="email"
+                className="ctl dis"
+                value={user.email}
+                disabled
+              />
+            </FormField>
+
+            <FormField id="profile-phone" label="Phone" helpText="Used only for event updates.">
+              <input
+                id="profile-phone"
+                type="tel"
+                className="ctl"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 placeholder="+91 98765 43210"
-                className={styles.input}
               />
-            </div>
-            <div>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={saving}
-              >
-                Save Profile
+            </FormField>
+
+            <div style={{ marginTop: '8px' }}>
+              <Button type="submit" variant="primary" loading={saving}>
+                Save changes
               </Button>
             </div>
           </form>
-        )}
-      </section>
+        </SettingsSection>
 
-      {/* Email Verification Status */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>Email Verification Status</h2>
-          <Pill variant={isVerified ? 'in' : 'danger'}>
-            {isVerified ? 'Verified' : 'Unverified'}
-          </Pill>
-        </div>
-
-        {isVerified ? (
-          <div className={styles.statusRow}>
-            <CheckCircle2 size={20} style={{ color: 'var(--color-accent)' }} />
-            <div>
-              <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
-                Email Verified
-              </strong>
-              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
-                Verified on {new Date(user.emailVerifiedAt).toLocaleDateString()}
+        {/* 2. Email Verification Section */}
+        <SettingsSection
+          title="Email verification"
+          description="Required before registering for events."
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Pill variant={isVerified ? 'in' : 'danger'}>
+                {isVerified ? 'Verified' : 'Unverified'}
+              </Pill>
+              <span style={{ fontSize: '14px', color: 'var(--color-ink-2, #292929)' }}>
+                {isVerified
+                  ? `Confirmed on ${new Date(user.emailVerifiedAt).toLocaleDateString()}`
+                  : 'Verification required to access event tickets.'}
               </span>
             </div>
-          </div>
-        ) : (
-          <div>
-            <div className={styles.statusRow} style={{ marginBottom: 'var(--space-2)' }}>
-              <AlertCircle size={20} style={{ color: 'var(--color-danger)' }} />
-              <div>
-                <strong style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-ink)' }}>
-                  Email Unverified
-                </strong>
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)' }}>
-                  Verification is required before registering for events or campus activities.
-                </span>
-              </div>
-            </div>
 
-            <div className={styles.actions}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleResend}
-                loading={resending}
-              >
-                Resend Verification Link
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={handleVerifyDirect}
-                loading={verifyingDirect}
-              >
-                Verify Directly (Dev)
-              </Button>
-            </div>
-
-            {verifyLink && (
-              <div className={styles.infoBanner}>
-                <div style={{ fontWeight: 600, color: 'var(--color-ink)', marginBottom: '4px' }}>
-                  Verification Link (SMTP not configured):
-                </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', wordBreak: 'break-all', marginBottom: '8px' }}>
-                  {verifyLink}
-                </div>
+            {!isVerified && (
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
+                  onClick={handleResend}
+                  loading={resending}
+                >
+                  Resend verification email
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleVerifyDirect}
+                  loading={verifyingDirect}
+                >
+                  Verify directly
+                </Button>
+              </div>
+            )}
+
+            {verifyLink && (
+              <Banner variant="info" title="Verification link generated">
+                <p style={{ wordBreak: 'break-all', fontFamily: 'var(--font-mono)', fontSize: '13px', margin: '4px 0 8px' }}>
+                  {verifyLink}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
                   onClick={() => {
                     navigator.clipboard.writeText(verifyLink);
                     toast.success('Copied', 'Verification link copied to clipboard.');
                   }}
                 >
-                  <Copy size={12} style={{ marginRight: '4px' }} />
-                  Copy Link
+                  Copy link
                 </Button>
-              </div>
+              </Banner>
             )}
           </div>
-        )}
-      </section>
+        </SettingsSection>
 
-      {/* College Affiliation */}
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>College Affiliation</h2>
-          <Pill variant={user.college ? 'in' : 'neutral'}>
-            {user.college ? 'Affiliated' : 'Independent'}
-          </Pill>
-        </div>
-
-        {user.college ? (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <Building size={18} style={{ color: 'var(--color-accent)' }} />
-              <strong style={{ fontSize: 'var(--text-base)', color: 'var(--color-ink)' }}>
-                {user.college.name}
-              </strong>
+        {/* 3. Institution Affiliation Section */}
+        <SettingsSection
+          title="Institution affiliation"
+          description="Access organization-restricted events and activities."
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Pill variant={user.college ? 'in' : 'neutral'}>
+                {user.college ? 'Affiliated' : 'Independent'}
+              </Pill>
+              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-ink, #0D0D0D)' }}>
+                {user.college ? user.college.name : 'Independent participant'}
+              </span>
             </div>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '4px 0 0' }}>
-              Your account is affiliated with {user.college.name} via verified institutional email domain.
+            <p style={{ fontSize: '14px', color: 'var(--color-muted, #525252)', margin: 0, lineHeight: 1.5 }}>
+              {user.college
+                ? `Affiliated with ${user.college.name} via verified institution email domain.`
+                : 'Your email address is not linked to an organization domain. You can access all public events.'}
             </p>
           </div>
-        ) : (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <Globe size={18} style={{ color: 'var(--color-muted)' }} />
-              <strong style={{ fontSize: 'var(--text-base)', color: 'var(--color-ink)' }}>
-                Independent / Public Access
-              </strong>
-            </div>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '4px 0 0' }}>
-              Your email address is not affiliated with a recognized college domain. You have access to all public college fests and events.
-            </p>
-          </div>
-        )}
-      </section>
+        </SettingsSection>
 
-      {/* Organizer Privileges / Upgrade */}
-      {user.role === 'attendee' && (
-        <section className={styles.card}>
-          <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>Organize Events</h2>
-            <Pill variant="quiet">Role: Attendee</Pill>
-          </div>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink-2)', lineHeight: 'var(--leading-normal)', margin: '0 0 var(--space-4)' }}>
-            Publish hackathons, coordinate volunteer teams, manage live incident command, and deploy offline packs for your campus.
-          </p>
-          {isVerified ? (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={handleUpgradeToOrganizer}
-              loading={upgrading}
-            >
-              Upgrade to Organizer Account
-            </Button>
+        {/* 4. Organizer Role Section */}
+        <SettingsSection
+          title="Organizer access"
+          description="Create events, publish schedules, and check attendees in."
+        >
+          {['organizer', 'admin'].includes(user.role) ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Pill variant="in">Active organizer</Pill>
+                <span style={{ fontSize: '14px', color: 'var(--color-ink-2)' }}>
+                  You have access to manage events and check people in.
+                </span>
+              </div>
+              <div>
+                <a href="/organizer/dashboard" style={{ textDecoration: 'none' }}>
+                  <Button variant="primary">
+                    Open organizer dashboard
+                  </Button>
+                </a>
+              </div>
+            </div>
           ) : (
-            <div className={styles.infoBanner}>
-              Verify your email address above to unlock organizer privileges.
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <p style={{ fontSize: '14px', color: 'var(--color-ink-2)', margin: 0, lineHeight: 1.5 }}>
+                Publish events, manage registration rosters, and check attendees in at the door.
+              </p>
+              {isVerified ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={handleUpgradeToOrganizer}
+                    loading={upgrading}
+                  >
+                    Upgrade to organizer
+                  </Button>
+                </div>
+              ) : (
+                <Banner variant="info">
+                  Verify your email address above to enable organizer privileges.
+                </Banner>
+              )}
             </div>
           )}
-        </section>
-      )}
+        </SettingsSection>
 
-      {['organizer', 'admin'].includes(user.role) && (
-        <section className={styles.card} style={{ borderColor: 'var(--color-border-strong)' }}>
-          <div className={styles.cardHeader}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Shield size={18} style={{ color: 'var(--color-accent)' }} />
-              <h2 className={styles.cardTitle}>Organizer Privileges Active</h2>
-            </div>
-            <Pill variant="in">Staff</Pill>
-          </div>
-          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-ink-2)', margin: '0 0 var(--space-4)' }}>
-            You have active operations access to manage events, registrations, and campus incidents.
-          </p>
-          <a href="/organizer/dashboard" style={{ textDecoration: 'none' }}>
-            <Button variant="primary" size="sm">
-              Open Ops Dashboard
-              <ArrowUpRight size={14} style={{ marginLeft: '4px' }} />
-            </Button>
-          </a>
-        </section>
-      )}
-
-      {/* Logout */}
-      <div style={{ textAlign: 'center', marginTop: 'var(--space-8)' }}>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={handleLogout}
+        {/* 5. Session / Sign Out Section */}
+        <SettingsSection
+          title="Sign out"
+          description="End your current session on this device."
+          danger
         >
-          <LogOut size={16} style={{ marginRight: '6px' }} />
-          Sign Out
-        </Button>
-      </div>
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleLogout}
+            >
+              Sign out
+            </Button>
+          </div>
+        </SettingsSection>
+      </Container>
     </div>
   );
 }

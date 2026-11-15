@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import React from 'react';
@@ -8,6 +8,7 @@ import * as db from '../../lib/db';
 import * as AuthContext from '../../context/AuthContext';
 import * as ToastContext from '../../context/ToastContext';
 import * as OnlineStatusHook from '../../hooks/useOnlineStatus';
+import { features } from '../../config/features';
 
 vi.mock('../../lib/api', () => ({
   default: {
@@ -189,7 +190,12 @@ describe('Attendee EventDetailPage', () => {
     });
   });
 
+  afterEach(() => {
+    features.offline = false;
+  });
+
   it('downloads event pack for offline viewing on button click', async () => {
+    features.offline = true;
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: null,
     });

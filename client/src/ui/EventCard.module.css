@@ -1,0 +1,88 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 400;
+  background: #ffffff;
+  border: 2px solid var(--ink, #0F0F10);
+  border-radius: 20px;
+  padding: 12px;
+  box-sizing: border-box;
+  transition: transform var(--dur-short, 0.18s) var(--ease-out, ease-out), box-shadow 0.2s ease;
+  height: 100%;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(15, 15, 16, 0.1);
+}
+
+.cbody {
+  padding: 12px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.cbody h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--ink, #0F0F10);
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 40px;
+}
+
+.meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted, #5E6068);
+  font-size: 13px;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.meta svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--ink, #0F0F10);
+}
+
+.pillWrap {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.32s var(--ease-out, ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none !important;
+    transition: none !important;
+  }
+  .card:hover {
+    transform: none !important;
+  }
+}

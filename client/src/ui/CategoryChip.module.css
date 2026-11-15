@@ -1,0 +1,40 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  min-height: 44px; /* hit target on touch / floor */
+  padding: 0 16px;
+  border-radius: 999px;
+  font: 700 14px var(--font-sans);
+  background: var(--cc, var(--paper-3));
+  color: var(--ink);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease), border-color 0.15s, background-color 0.15s;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.on {
+  background: var(--ink) !important;
+  color: #ffffff !important;
+  border-color: var(--ink) !important;
+}
+
+@media (min-width: 1025px) {
+  .chip {
+    min-height: 38px;
+  }
+}

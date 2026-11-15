@@ -1,13 +1,11 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import clsx from 'clsx';
-import { computeAgendaStates } from './agendaState';
-import Pill from './Pill';
+import { computeAgendaStates } from './agendaState.js';
 import styles from './AgendaBoard.module.css';
 
 /**
- * AgendaBoard — front-desk live agenda board §8.4
- * Shows Done, Now, Next states when the event is today.
- * Refreshes every 60s with timer cleaned up on unmount.
+ * Live AgendaBoard — Front Desk design system section 8.4
+ * Renders live items with Done, Now, Next states and updates every 60s.
  */
 export default function AgendaBoard({
   items = [],
@@ -20,39 +18,49 @@ export default function AgendaBoard({
     const timer = setInterval(() => {
       setNow(new Date());
     }, 60000);
-
     return () => clearInterval(timer);
   }, []);
 
-  const processed = computeAgendaStates(items, now, eventDate);
+  const computedItems = computeAgendaStates(items, now, eventDate);
 
-  if (processed.length === 0) return null;
+  if (!computedItems || computedItems.length === 0) {
+    return null;
+  }
 
   return (
     <ul className={clsx(styles.board, className)}>
-      {processed.map(({ item, state, isNow, isNext, isDone }, idx) => (
-        <li
-          key={item._id || item.id || idx}
-          className={clsx(
-            styles.item,
-            isDone && styles.past,
-            isNow && styles.now
-          )}
-        >
-          <span className={styles.time}>{item.startTime || 'TBD'}</span>
-          <div className={styles.info}>
-            <span className={styles.title}>{item.title}</span>
-            {item.speaker && <span className={styles.speaker}>{item.speaker}</span>}
-            {item.description && <span className={styles.speaker}>{item.description}</span>}
-          </div>
-          <div className={styles.pillCol}>
-            {isNow && <Pill variant="in">Now</Pill>}
-            {isNext && <Pill variant="on">Next</Pill>}
-            {isDone && <Pill variant="neutral">Done</Pill>}
-          </div>
-        </li>
-      ))}
+      {computedItems.map((item, idx) => {
+        const isNow = item.status === 'now';
+        const isPast = item.status === 'past';
+        const isNext = item.status === 'next';
+
+        return (
+          <li
+            key={item.id || item._id || idx}
+            className={clsx(styles.row, {
+              [styles.now]: isNow,
+              [styles.past]: isPast,
+            })}
+          >
+            <span className={styles.mono}>{item.startTime || item.time}</span>
+            <div>
+              <div className={styles.title}>{item.title}</div>
+              {item.description && (
+                <div className={styles.subtitle}>{item.description}</div>
+              )}
+            </div>
+
+            {isPast && <span className="pill">Done</span>}
+            {isNow && (
+              <span className={clsx('pill', styles.pillNow)}>Now</span>
+            )}
+            {isNext && <span className="pill on">Next</span>}
+            {!item.status && item.customPill && (
+              <span className="pill">{item.customPill}</span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
-

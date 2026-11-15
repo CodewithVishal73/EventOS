@@ -22,13 +22,16 @@ export default function FormField({
 
   const commonStyle = {
     width: '100%',
-    padding: '8px 12px',
-    borderRadius: 'var(--radius-sm)',
-    border: `1px solid ${error ? 'var(--color-danger)' : 'var(--color-border)'}`,
-    background: disabled ? 'var(--color-paper-2)' : 'var(--color-paper)',
-    color: 'var(--color-ink)',
-    fontSize: 'var(--text-sm)',
+    padding: '10px 14px',
+    borderRadius: '12px',
+    border: `2px solid ${error ? '#C2261D' : 'var(--ink, #0F0F10)'}`,
+    background: disabled ? 'var(--paper-2, #F5F2EA)' : '#ffffff',
+    color: 'var(--ink, #0F0F10)',
+    fontSize: '14px',
+    fontWeight: '500',
     outline: 'none',
+    boxSizing: 'border-box',
+    transition: 'border-color 0.15s, box-shadow 0.15s',
   };
 
   return (

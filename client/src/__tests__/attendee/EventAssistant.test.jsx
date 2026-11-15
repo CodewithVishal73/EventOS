@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import React from 'react';
 import EventAssistant from '../../components/EventAssistant';
 import api from '../../lib/api';
 import * as OnlineStatusHook from '../../hooks/useOnlineStatus';
+import { features } from '../../config/features';
 
 vi.mock('../../lib/api', () => ({
   default: {
@@ -17,6 +18,10 @@ describe('Attendee EventAssistant Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(OnlineStatusHook, 'useOnlineStatus').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    features.offline = false;
   });
 
   it('renders nothing when assistant is disabled or returns 404', async () => {
@@ -54,6 +59,7 @@ describe('Attendee EventAssistant Component', () => {
   });
 
   it('shows offline warning and disables question asking when offline', async () => {
+    features.offline = true;
     vi.spyOn(OnlineStatusHook, 'useOnlineStatus').mockReturnValue(false);
     api.get.mockResolvedValueOnce({
       data: { success: true, data: { enabled: true, eventId: 'ev-123' } },
