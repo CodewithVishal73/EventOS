@@ -276,6 +276,7 @@ input, textarea, select {
 .btn-danger {
   background: var(--color-danger, #A52A26);
   color: #fff;
+  border: 2px solid var(--ink, #0F0F10);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -285,6 +286,7 @@ input, textarea, select {
 .btn-success {
   background: var(--accent, #0E8F4F);
   color: #fff;
+  border: 2px solid var(--ink, #0F0F10);
 }
 
 .btn-success:hover:not(:disabled) {
@@ -625,6 +627,7 @@ input, textarea, select {
 
 .skeleton {
   background: var(--paper-3, #ECE8DD);
+  animation: pulse 1.5s infinite ease-in-out;
   border-radius: var(--radius-md);
 }
 
@@ -737,27 +740,27 @@ input, textarea, select {
    Offline Banner
    ============================================================ */
 .offline-banner {
-  background: var(--yellow, #FFC932);
+  background: var(--paper-2, #F6F5F2);
   border-bottom: 2px solid var(--ink, #0F0F10);
   padding: var(--sp-2) var(--sp-4);
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink, #0F0F10);
 }
 
 .online-banner {
   background: var(--accent-soft, #D8F5E4);
-  border-bottom: 2px solid var(--ink, #0F0F10);
+  border-bottom: 2px solid var(--accent, #0E8F4F);
   padding: var(--sp-2) var(--sp-4);
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--accent-soft-ink, #064D29);
+  font-weight: 600;
+  color: var(--accent-soft-ink, #022D2B);
   animation: fadeIn 0.5s ease;
 }
 

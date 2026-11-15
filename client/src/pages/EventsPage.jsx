@@ -47,6 +47,10 @@ export default function EventsPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 1 });
 
+  useEffect(() => {
+    document.title = 'Discover Events — EventOS';
+  }, []);
+
   const fetchEvents = useCallback(async () => {
     setLoading(true);
     if (!isOnline) {
@@ -364,7 +368,7 @@ export default function EventsPage() {
                 setPage(1);
               }}
             />
-            <span>My institution only ({user.college.name})</span>
+            <span>My organization only ({user.college.name})</span>
           </label>
         )}
       </div>

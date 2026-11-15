@@ -13,7 +13,6 @@ import Button from '../ui/Button';
 import Pill from '../ui/Pill';
 import Skeleton from '../ui/Skeleton';
 import EmptyTicket from '../ui/EmptyTicket';
-import { features } from '../config/features';
 import styles from './SchedulePage.module.css';
 
 export default function SchedulePage() {
@@ -25,6 +24,10 @@ export default function SchedulePage() {
   const [notFound, setNotFound] = useState(false);
   const [filterType, setFilterType] = useState('all');
   const [onlyMyAgenda, setOnlyMyAgenda] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Event Schedule — EventOS';
+  }, []);
 
   const [agendaIds, setAgendaIds] = useState(() => {
     try {
@@ -240,7 +243,7 @@ export default function SchedulePage() {
         </Link>
       </header>
 
-      {features.offline && !isOnline && (
+      {!isOnline && (
         <div style={{ background: 'var(--color-paper-2)', border: '1px solid var(--color-rule)', borderRadius: 'var(--radius-sm, 6px)', padding: '10px 14px', marginBottom: '24px', fontSize: '13px', color: 'var(--color-ink-2)' }}>
           Offline Pack Schedule. Viewing cached sessions saved to your device.
         </div>

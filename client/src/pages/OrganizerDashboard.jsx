@@ -7,7 +7,6 @@ import { useSocket } from '../context/SocketContext';
 import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import Footer from '../ui/Footer';
-import { features } from '../config/features';
 
 export default function OrganizerDashboard() {
   const { user } = useAuth();
@@ -188,20 +187,18 @@ export default function OrganizerDashboard() {
         <div>
           <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800 }}>Ops Command Center</h1>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Live triage, volunteer dispatch & incident response
+            Live triage, volunteer dispatch & offline broadcast distribution
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          {features.offline && (
-            <button
-              onClick={() => { setShowBroadcastModal(true); setGeneratedQR(null); }}
-              className="btn btn-outline"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-            >
-              <span>📡</span> Broadcast Offline QR
-            </button>
-          )}
+          <button
+            onClick={() => { setShowBroadcastModal(true); setGeneratedQR(null); }}
+            className="btn btn-outline"
+            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+          >
+            <span>📡</span> Broadcast Offline QR
+          </button>
           <Link to="/events/create" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <span>➕</span> New Event
           </Link>
@@ -238,11 +235,9 @@ export default function OrganizerDashboard() {
               <Link to={`/events/${selectedEventId}/schedule`} className="btn btn-sm btn-ghost">
                 📅 Schedule
               </Link>
-              {features.offline && (
-                <Link to={`/events/${selectedEventId}/pack`} className="btn btn-sm btn-ghost">
-                  📦 Offline Pack
-                </Link>
-              )}
+              <Link to={`/events/${selectedEventId}/pack`} className="btn btn-sm btn-ghost">
+                📦 Offline Pack
+              </Link>
             </div>
           )}
         </div>
@@ -259,7 +254,7 @@ export default function OrganizerDashboard() {
           <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '0.25rem', color: '#ef4444' }}>{pendingIncidents}</div>
         </div>
         <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #f59e0b' }}>
-          <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b' }}>Active (Assigned / En Route)</div>
+          <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b' }}>Active (Assigned?Arrived)</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '0.25rem', color: '#f59e0b' }}>{inProgressIncidents}</div>
         </div>
         <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #10b981' }}>
@@ -543,7 +538,7 @@ export default function OrganizerDashboard() {
       )}
 
       {/* Offline Broadcast QR Modal */}
-      {features.offline && showBroadcastModal && (
+      {showBroadcastModal && (
         <div
           style={{
             position: 'fixed',

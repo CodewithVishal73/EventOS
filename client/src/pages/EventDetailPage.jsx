@@ -52,6 +52,14 @@ export default function EventDetailPage() {
   const [downloadingDocId, setDownloadingDocId] = useState(null);
 
   useEffect(() => {
+    if (event?.name) {
+      document.title = `${event.name} — EventOS`;
+    } else {
+      document.title = 'Event Details — EventOS';
+    }
+  }, [event?.name]);
+
+  useEffect(() => {
     let mounted = true;
 
     const loadData = async () => {
@@ -476,7 +484,7 @@ export default function EventDetailPage() {
               Schedule
             </Button>
             <Button as={Link} to={`/events/${id}/map`} variant="secondary" size="sm">
-              Campus map
+              Venue map
             </Button>
             <Button as={Link} to={`/events/${id}/info`} variant="secondary" size="sm">
               Rules & FAQs

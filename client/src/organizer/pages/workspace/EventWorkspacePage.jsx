@@ -46,6 +46,14 @@ export default function EventWorkspacePage() {
   const [activeTab, setActiveTab] = useState(tab || 'overview');
 
   useEffect(() => {
+    if (event?.name) {
+      document.title = `${event.name} — Workspace — EventOS`;
+    } else {
+      document.title = 'Event Workspace — EventOS';
+    }
+  }, [event?.name]);
+
+  useEffect(() => {
     if (tab && tab !== activeTab) {
       setActiveTab(tab);
     }

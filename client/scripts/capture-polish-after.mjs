@@ -117,7 +117,7 @@ async function main() {
     { path: '/admin/settings', role: 'admin', name: '04a_admin_settings' },
     { path: '/admin/colleges', role: 'admin', name: '04b_admin_colleges' },
     { path: `/events/${eventId}/schedule`, role: 'public', name: '05_schedule' },
-    { path: `/events/${eventId}/map`, role: 'public', name: '06_event_map' },
+    { path: `/events/${eventId}/pack`, role: 'public', name: '06_event_pack' },
     { path: '/volunteer', role: 'attendee', name: '07_volunteer_portal' },
     { path: '/events', role: 'public', name: '08a_events_discover' },
     { path: '/events?search=emptyxyz', role: 'public', name: '08b_events_empty' },

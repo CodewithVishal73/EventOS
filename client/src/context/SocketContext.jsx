@@ -30,7 +30,7 @@ export function SocketProvider({ children }) {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 2000,
-        transports: ['websocket', 'polling'],
+        transports: ['polling', 'websocket'],
       });
 
       s.on('connect', () => setConnected(true));

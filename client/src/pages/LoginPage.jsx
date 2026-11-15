@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -14,11 +14,16 @@ export default function LoginPage() {
   const { login, googleLogin } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    document.title = 'Sign In — EventOS';
+  }, []);
 
   // Keep fields clean on mount and prevent aggressive browser autofill
   useEffect(() => {
@@ -43,14 +48,17 @@ export default function LoginPage() {
       const tokenResponse = await promptGoogleOAuth(clientId);
       const user = await googleLogin(tokenResponse);
       toast.success('Welcome!', `Signed in as ${user.name}`);
-      if (user.role === 'admin') navigate('/admin/settings');
+      const searchParams = new URLSearchParams(location.search);
+      const returnTo = searchParams.get('returnTo');
+      if (returnTo) navigate(returnTo);
+      else if (user.role === 'admin') navigate('/admin/settings');
       else navigate('/events');
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Google sign-in failed. Please try again.');
     } finally {
       setGoogleLoading(false);
     }
-  }, [googleLogin, navigate, toast]);
+  }, [googleLogin, navigate, location.search, toast]);
 
   const handleChange = (e) => {
     const field = e.target.dataset.field || e.target.name;
@@ -64,7 +72,11 @@ export default function LoginPage() {
     try {
       const user = await login(form.email.trim(), form.password);
       toast.success('Welcome back!', `Logged in as ${user.name}`);
-      if (user.role === 'admin') {
+      const searchParams = new URLSearchParams(location.search);
+      const returnTo = searchParams.get('returnTo');
+      if (returnTo) {
+        navigate(returnTo);
+      } else if (user.role === 'admin') {
         navigate('/admin/settings');
       } else {
         navigate('/events');

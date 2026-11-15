@@ -23,6 +23,7 @@ export default function OrganizerLoginPage() {
 
   // Keep fields clean on mount and prevent aggressive browser autofill
   useEffect(() => {
+    document.title = 'Organizer Sign In — EventOS';
     setForm({ email: '', password: '' });
   }, []);
 

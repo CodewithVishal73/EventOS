@@ -1336,7 +1336,7 @@ export default function TabOperations({ event, permissions = [], userRole }) {
                         <input
                           type="text"
                           className="form-input"
-                          placeholder="Reason to assign busy or inactive volunteer"
+                          placeholder="Reason to assign busy/offline volunteer"
                           value={actionReason}
                           onChange={(e) => setActionReason(e.target.value)}
                           required

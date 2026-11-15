@@ -4,7 +4,6 @@ import api from '../lib/api';
 import { getEventPack } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from '../context/ToastContext';
-import { features } from '../config/features';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import {
@@ -550,7 +549,7 @@ export default function EventMapPage() {
 
         {/* Mode & Offline Info */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {features.offline && !isOnline && packMeta && (
+          {!isOnline && packMeta && (
             <span style={{ fontSize: '0.75rem', background: '#fef3c7', color: '#92400e', padding: '4px 8px', borderRadius: '6px', fontWeight: 600 }}>
               ⚡ Offline Pack v{packMeta.version}
             </span>
@@ -633,10 +632,10 @@ export default function EventMapPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 800, fontSize: '1rem' }}>
             <span>🚗</span>
-            <span>You appear to be outside the venue premises</span>
+            <span>You appear to be outside the campus premises</span>
           </div>
           <p style={{ fontSize: '0.88rem', color: '#78350f', margin: '6px 0 12px' }}>
-            Get external directions to the venue or arrive at designated venue gates and parking areas:
+            Get external directions to the venue or arrive at designated campus gates and parking areas:
           </p>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {buildExternalNavLinks(event.venue || event.map?.center || { lat: 28.545, lng: 77.192, name: event.name }).map((link, idx) => (

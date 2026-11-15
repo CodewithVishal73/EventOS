@@ -30,6 +30,10 @@ export default function DashboardPage() {
   const itemsPerPage = 9;
 
   useEffect(() => {
+    document.title = 'Organizer Dashboard — EventOS';
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     const fetchEvents = async () => {
       setLoading(true);
@@ -92,7 +96,7 @@ export default function DashboardPage() {
             Organizer Dashboard
           </h1>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', margin: '4px 0 0' }}>
-            Manage campus events, schedules, attendee registrations, and operations.
+            Manage events, schedules, attendee registrations, and operations.
           </p>
         </div>
 
@@ -164,10 +168,10 @@ export default function DashboardPage() {
 
           <div style={{ background: 'var(--color-paper)', padding: 'var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)' }}>
             <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: '2px' }}>
-              4. Gate Check-in
+              4. Offline Gates
             </div>
             <div style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
-              Publish event to verify attendee QR entry tickets at the door.
+              Publish event to sign pack and verify attendee QR entry tickets offline.
             </div>
           </div>
         </div>

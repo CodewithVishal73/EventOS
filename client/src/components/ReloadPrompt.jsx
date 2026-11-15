@@ -9,9 +9,7 @@ export default function ReloadPrompt() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegistered(r) {
-      if (r) {
-        console.log('[EventOS PWA] Service Worker registered:', r.scope);
-      }
+      // SW registered
     },
     onRegisterError(error) {
       console.warn('[EventOS PWA] Service Worker registration failed:', error);
