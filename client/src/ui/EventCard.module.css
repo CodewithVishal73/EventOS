@@ -43,7 +43,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  color: var(--muted, #5E6068);
+  color: var(--color-muted, #525252);
   font-size: 13px;
   margin-top: 4px;
   font-weight: 500;

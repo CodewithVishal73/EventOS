@@ -121,7 +121,7 @@ export default function AuthLayout({
               <div className={styles.previewBox}>
                 <div className={styles.previewTop}>
                   <span className={styles.previewTitle}>Annual Systems & Design Conference</span>
-                  <span className={styles.gatePill} style={{ color: '#0E8F4F', background: '#D8F5E4', borderColor: '#0E8F4F' }}>
+                  <span className={styles.gatePill} style={{ color: '#04582C', background: '#D8F5E4', borderColor: '#04582C' }}>
                     Active Pass
                   </span>
                 </div>

@@ -28,6 +28,7 @@ async function runAxeChecks() {
     }
 
     try {
+      await page.waitForTimeout(1200);
       const accessibilityScanResults = await new AxeBuilder({ page }).analyze();
       const seriousOrCritical = accessibilityScanResults.violations.filter(
         v => v.impact === 'serious' || v.impact === 'critical'
@@ -37,6 +38,10 @@ async function runAxeChecks() {
         console.error(`❌ [${route}] Found ${seriousOrCritical.length} serious/critical accessibility violations:`);
         for (const v of seriousOrCritical) {
           console.error(`   - [${v.impact}] ${v.id}: ${v.description} (${v.nodes.length} occurrences)`);
+          for (const node of v.nodes) {
+            console.error(`     Node HTML: ${node.html}`);
+            console.error(`     Summary: ${node.failureSummary}`);
+          }
         }
         totalSeriousOrCritical += seriousOrCritical.length;
       } else {
