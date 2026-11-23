@@ -81,13 +81,13 @@ export default function MasterAdminSettingsPage() {
 
   // SMTP Settings
   const [smtp, setSmtp] = useState({
-    host: '',
-    port: 587,
-    secure: false,
-    user: '',
+    host: 'smtp.zoho.in',
+    port: 465,
+    secure: true,
+    user: 'eventos@webneticstudios.in',
     pass: '',
     fromName: 'EventOS',
-    fromEmail: 'no-reply@eventos.io',
+    fromEmail: 'eventos@webneticstudios.in',
     hasPassword: false,
     isConfigured: false,
   });
@@ -95,6 +95,7 @@ export default function MasterAdminSettingsPage() {
   const [savingSmtp, setSavingSmtp] = useState(false);
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [testRecipient, setTestRecipient] = useState('');
+  const [smtpTestResult, setSmtpTestResult] = useState(null);
 
   // Email Templates
   const [templates, setTemplates] = useState({});
@@ -221,7 +222,10 @@ export default function MasterAdminSettingsPage() {
     setLoadingAudit(true);
     try {
       const res = await api.get('/admin/audit');
-      if (res.data?.success) setAuditLogs(res.data.data || []);
+      if (res.data?.success) {
+        const list = res.data.data?.logs || (Array.isArray(res.data.data) ? res.data.data : []);
+        setAuditLogs(Array.isArray(list) ? list : []);
+      }
     } catch {
       toast.error('Failed to load platform audit trail');
     } finally {
@@ -320,11 +324,12 @@ export default function MasterAdminSettingsPage() {
     }
 
     setTestingSmtp(true);
+    setSmtpTestResult(null);
     try {
       const res = await api.post('/admin/settings/smtp/test', {
         host: smtp.host,
-        port: smtp.port,
-        secure: smtp.secure,
+        port: Number(smtp.port),
+        secure: Number(smtp.port) === 465 ? true : Boolean(smtp.secure),
         user: smtp.user,
         pass: smtp.pass.includes('••••') ? undefined : smtp.pass,
         fromName: smtp.fromName,
@@ -333,9 +338,18 @@ export default function MasterAdminSettingsPage() {
       });
       if (res.data?.success) {
         toast.success(res.data.message || 'Test email dispatched successfully! ✅');
+        setSmtpTestResult({
+          success: true,
+          message: res.data.message || '✅ Test email dispatched successfully! Check your inbox.',
+        });
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'SMTP test failed. Check credentials.');
+      const errMsg = err.response?.data?.message || err.message || 'SMTP test failed. Check credentials.';
+      toast.error(errMsg);
+      setSmtpTestResult({
+        success: false,
+        message: `❌ ${errMsg}`,
+      });
     } finally {
       setTestingSmtp(false);
     }
@@ -897,105 +911,71 @@ export default function MasterAdminSettingsPage() {
             </p>
 
             {/* Zoho Mail Presets Card */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-                <strong style={{ fontSize: '0.88rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>📮</span> Zoho Mail One-Click Presets
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1.25rem', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                <strong style={{ fontSize: '0.95rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>📮</span> Zoho Mail Free Workspace (5GB) Configuration
                 </strong>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Select your Zoho tier to auto-fill host, port, and SSL/TLS</span>
+                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>smtp.zoho.in for Free Organization accounts</span>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  style={{
+                    fontSize: '0.82rem',
+                    padding: '8px 14px',
+                    background: smtp.port === 465 && smtp.secure ? '#0f172a' : '#ffffff',
+                    color: smtp.port === 465 && smtp.secure ? '#ffffff' : '#0f172a',
+                    fontWeight: 600,
+                  }}
                   onClick={() => {
                     setSmtp((prev) => ({
                       ...prev,
                       host: 'smtp.zoho.in',
                       port: 465,
                       secure: true,
-                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                      user: prev.user || 'eventos@webneticstudios.in',
+                      fromEmail: prev.user || 'eventos@webneticstudios.in',
+                      fromName: prev.fromName || 'EventOS',
                     }));
-                    toast.info('Loaded Zoho Personal / Free (SSL 465) preset');
+                    toast.info('Loaded Zoho Free Workspace SSL (Port 465)');
                   }}
                 >
-                  Zoho Personal (SSL 465)
+                  Zoho Mail SSL (Port 465) — Recommended
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  style={{
+                    fontSize: '0.82rem',
+                    padding: '8px 14px',
+                    background: smtp.port === 587 && !smtp.secure ? '#0f172a' : '#ffffff',
+                    color: smtp.port === 587 && !smtp.secure ? '#ffffff' : '#0f172a',
+                    fontWeight: 600,
+                  }}
                   onClick={() => {
                     setSmtp((prev) => ({
                       ...prev,
                       host: 'smtp.zoho.in',
                       port: 587,
                       secure: false,
-                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                      user: prev.user || 'eventos@webneticstudios.in',
+                      fromEmail: prev.user || 'eventos@webneticstudios.in',
+                      fromName: prev.fromName || 'EventOS',
                     }));
-                    toast.info('Loaded Zoho Personal / Free (TLS 587) preset');
+                    toast.info('Loaded Zoho Free Workspace TLS (Port 587)');
                   }}
                 >
-                  Zoho Personal (TLS 587)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
-                  onClick={() => {
-                    setSmtp((prev) => ({
-                      ...prev,
-                      host: 'smtppro.zoho.in',
-                      port: 465,
-                      secure: true,
-                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
-                    }));
-                    toast.info('Loaded Zoho Workplace Domain (SSL 465) preset');
-                  }}
-                >
-                  Zoho Workplace (SSL 465)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
-                  onClick={() => {
-                    setSmtp((prev) => ({
-                      ...prev,
-                      host: 'smtppro.zoho.in',
-                      port: 587,
-                      secure: false,
-                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
-                    }));
-                    toast.info('Loaded Zoho Workplace Domain (TLS 587) preset');
-                  }}
-                >
-                  Zoho Workplace (TLS 587)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
-                  onClick={() => {
-                    setSmtp((prev) => ({
-                      ...prev,
-                      host: 'smtp.zoho.com',
-                      port: 465,
-                      secure: true,
-                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
-                    }));
-                    toast.info('Loaded Zoho Global .com (SSL 465) preset');
-                  }}
-                >
-                  Zoho Global (SSL 465)
+                  Zoho Mail TLS (Port 587)
                 </button>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.55, background: '#ffffff', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                <strong style={{ color: '#0f172a' }}>Zoho Mail Configuration Guide:</strong><br />
-                • <strong>Sender Address:</strong> Zoho requires <code>Sender Email Address</code> to match your authenticated Zoho email address or registered alias.<br />
-                • <strong>Two-Factor Authentication:</strong> If 2FA is active on your Zoho account, generate an <em>Application-specific Password</em> via Zoho Accounts → Security → App Passwords.<br />
-                • <strong>Avoid Duplicate Sent Copies:</strong> In Zoho Mail Settings → Mail Accounts → select your address → uncheck <em>'Save copy of sent emails'</em>.
+              <div style={{ fontSize: '0.8rem', color: '#334155', lineHeight: 1.6, background: '#ffffff', padding: '12px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                <strong>Zoho Official Setup for Free Organization Users:</strong><br />
+                • <strong>Outgoing Server:</strong> <code>smtp.zoho.in</code> | <strong>Port:</strong> <code>465 (SSL)</code> or <code>587 (TLS)</code><br />
+                • <strong>Username & Sender:</strong> Must be <code>eventos@webneticstudios.in</code> (Zoho strictly requires username and From address to match).<br />
+                • <strong>App Password Required:</strong> Zoho requires a 16-character <em>Application-Specific Password</em> from <code>accounts.zoho.in → Security → App Passwords</code>. Standard account passwords will fail with error 535.<br />
+                • <strong>Duplicate Sent Emails:</strong> In Zoho Mail Settings → Mail Accounts → uncheck <em>'Save copy of sent emails'</em> so EventOS dispatches don't duplicate in your sent box.
               </div>
             </div>
 
@@ -1023,7 +1003,14 @@ export default function MasterAdminSettingsPage() {
                     <input
                       type="number"
                       value={smtp.port}
-                      onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })}
+                      onChange={(e) => {
+                        const p = Number(e.target.value);
+                        setSmtp((prev) => ({
+                          ...prev,
+                          port: p,
+                          secure: p === 465 ? true : (p === 587 ? false : prev.secure),
+                        }));
+                      }}
                       style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                     />
                   </div>
@@ -1060,9 +1047,14 @@ export default function MasterAdminSettingsPage() {
                         fromEmail: (!prev.fromEmail || prev.fromEmail === 'no-reply@eventos.io' || prev.fromEmail === prev.user) ? val : prev.fromEmail,
                       }));
                     }}
-                    placeholder="you@yourdomain.com or user@zohomail.com"
+                    placeholder="eventsos@webneticstudios.in"
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
+                  {smtp.user && !smtp.user.includes('@') && (
+                    <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: '4px', fontWeight: 600 }}>
+                      ⚠️ Must be your full email address (e.g. eventsos@webneticstudios.in), not just '{smtp.user}'.
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1148,6 +1140,25 @@ export default function MasterAdminSettingsPage() {
                   {testingSmtp ? 'Dispatching...' : '✉️ Send Test Email'}
                 </button>
               </div>
+
+              {smtpTestResult && (
+                <div
+                  style={{
+                    marginTop: '1rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '8px',
+                    maxWidth: '520px',
+                    background: smtpTestResult.success ? '#ecfdf5' : '#fef2f2',
+                    border: `1px solid ${smtpTestResult.success ? '#a7f3d0' : '#fecaca'}`,
+                    color: smtpTestResult.success ? '#047857' : '#b91c1c',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {smtpTestResult.message}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1415,7 +1426,7 @@ export default function MasterAdminSettingsPage() {
 
           {loadingAudit ? (
             <SkeletonLoader count={4} type="card" />
-          ) : auditLogs.length === 0 ? (
+          ) : !Array.isArray(auditLogs) || auditLogs.length === 0 ? (
             <p style={{ color: '#64748b', fontSize: '0.9rem' }}>No audit logs recorded yet.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -1429,20 +1440,30 @@ export default function MasterAdminSettingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {auditLogs.slice(0, 30).map((log) => (
-                    <tr key={log._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '8px 10px', color: '#64748b', whiteSpace: 'nowrap' }}>
-                        {new Date(log.createdAt).toLocaleString()}
-                      </td>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>{log.user?.name || log.user?.email || 'System'}</td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <code style={{ background: '#e2e8f0', padding: '1px 5px', borderRadius: '4px' }}>
-                          {log.action}
-                        </code>
-                      </td>
-                      <td style={{ padding: '8px 10px' }}>{log.summary}</td>
-                    </tr>
-                  ))}
+                  {auditLogs.slice(0, 50).map((log) => {
+                    const timestamp = log.at || log.createdAt;
+                    const actorName =
+                      log.actor?.name ||
+                      log.actor?.user?.name ||
+                      log.actor?.user?.email ||
+                      log.user?.name ||
+                      log.user?.email ||
+                      'System';
+                    return (
+                      <tr key={log._id || Math.random()} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '8px 10px', color: '#64748b', whiteSpace: 'nowrap' }}>
+                          {timestamp ? new Date(timestamp).toLocaleString() : '—'}
+                        </td>
+                        <td style={{ padding: '8px 10px', fontWeight: 600 }}>{actorName}</td>
+                        <td style={{ padding: '8px 10px' }}>
+                          <code style={{ background: '#e2e8f0', padding: '1px 5px', borderRadius: '4px' }}>
+                            {log.action}
+                          </code>
+                        </td>
+                        <td style={{ padding: '8px 10px' }}>{log.summary}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

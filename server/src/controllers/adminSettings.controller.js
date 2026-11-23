@@ -138,8 +138,8 @@ export const testSmtpSettings = async (req, res) => {
     const { host, port, secure, user, pass, fromName, fromEmail, testRecipient } = req.body;
 
     let effectiveHost = host;
-    let effectivePort = port;
-    let effectiveSecure = secure;
+    let effectivePort = Number(port) || 587;
+    let effectiveSecure = effectivePort === 465 ? true : Boolean(secure);
     let effectiveUser = user;
     let effectivePass = pass;
     let effectiveFromName = fromName;
@@ -151,8 +151,8 @@ export const testSmtpSettings = async (req, res) => {
       effectivePass = settings?.smtp?.pass || process.env.SMTP_PASS;
       if (!effectiveHost) effectiveHost = settings?.smtp?.host || process.env.SMTP_HOST;
       if (!effectiveUser) effectiveUser = settings?.smtp?.user || process.env.SMTP_USER;
-      if (!effectivePort) effectivePort = settings?.smtp?.port || process.env.SMTP_PORT || 587;
-      if (effectiveSecure === undefined) effectiveSecure = settings?.smtp?.secure;
+      if (!effectivePort) effectivePort = Number(settings?.smtp?.port || process.env.SMTP_PORT) || 587;
+      if (effectiveSecure === undefined) effectiveSecure = effectivePort === 465 ? true : settings?.smtp?.secure;
     }
 
     if (!effectiveHost || !effectiveUser || !effectivePass) {
@@ -160,6 +160,12 @@ export const testSmtpSettings = async (req, res) => {
         success: false,
         message: 'Host, Username, and Password are required to test SMTP connection',
       });
+    }
+
+    if (effectiveHost && effectiveHost.toLowerCase().includes('zoho')) {
+      if (!effectiveFromEmail || effectiveFromEmail === 'no-reply@eventos.io' || !effectiveFromEmail.includes('@') || (effectiveUser.includes('@') && effectiveFromEmail.split('@')[1] !== effectiveUser.split('@')[1])) {
+        effectiveFromEmail = effectiveUser;
+      }
     }
 
     const recipient = testRecipient || req.user?.email || effectiveUser;
