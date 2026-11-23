@@ -26,8 +26,10 @@ export async function getEffectiveSmtpConfig() {
     if (settings?.smtp?.host && settings?.smtp?.user && settings?.smtp?.pass) {
       let fromEmail = settings.smtp.fromEmail;
       // Zoho Mail strictly requires the From address to match the authenticated user or alias
-      if ((!fromEmail || fromEmail === 'no-reply@eventos.io') && settings.smtp.host.toLowerCase().includes('zoho')) {
-        fromEmail = settings.smtp.user;
+      if (settings.smtp.host.toLowerCase().includes('zoho')) {
+        if (!fromEmail || fromEmail === 'no-reply@eventos.io' || !fromEmail.includes('@') || (settings.smtp.user.includes('@') && fromEmail.split('@')[1] !== settings.smtp.user.split('@')[1])) {
+          fromEmail = settings.smtp.user;
+        }
       }
       return {
         source: 'database',
@@ -85,13 +87,21 @@ export async function getEffectiveSmtpConfig() {
  */
 export async function getTransporter(overrideConfig = null) {
   if (overrideConfig) {
+    const isPort465 = Number(overrideConfig.port) === 465;
+    const isSecure = isPort465 || Boolean(overrideConfig.secure);
     return nodemailer.createTransport({
       host: overrideConfig.host,
       port: Number(overrideConfig.port) || 587,
-      secure: Boolean(overrideConfig.secure),
+      secure: isSecure,
       auth: {
         user: overrideConfig.user,
         pass: overrideConfig.pass,
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+      tls: {
+        rejectUnauthorized: false,
       },
     });
   }
@@ -102,15 +112,23 @@ export async function getTransporter(overrideConfig = null) {
   }
 
   // Invalidate cache if credentials or host changed
-  const configHash = `${config.host}:${config.port}:${config.user}:${config.pass}:${config.secure}`;
+  const isPort465 = Number(config.port) === 465;
+  const isSecure = isPort465 || Boolean(config.secure);
+  const configHash = `${config.host}:${config.port}:${config.user}:${config.pass}:${isSecure}`;
   if (!cachedTransporter || lastLoadedConfig !== configHash) {
     cachedTransporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
-      secure: config.secure,
+      secure: isSecure,
       auth: {
         user: config.user,
         pass: config.pass,
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+      tls: {
+        rejectUnauthorized: false,
       },
     });
     lastLoadedConfig = configHash;
