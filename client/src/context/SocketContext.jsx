@@ -24,7 +24,11 @@ export function SocketProvider({ children }) {
         socketRef.current = null;
       }
 
-      const s = io('/', {
+      const socketUrl = import.meta.env.VITE_API_URL
+        ? import.meta.env.VITE_API_URL.replace(/\/+$/, '')
+        : '/';
+
+      const s = io(socketUrl, {
         auth: { token },
         autoConnect: true,
         reconnection: true,

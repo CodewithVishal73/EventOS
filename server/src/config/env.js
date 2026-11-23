@@ -33,12 +33,12 @@ export function validateEnv() {
     }
   }
 
-  // In production, require SMTP setup
+  // In production, check SMTP setup (can be set via env or configured via Master Admin Settings)
   if (process.env.NODE_ENV === 'production') {
     const missingSmtp = SMTP_REQUIRED.filter((key) => !process.env[key]);
     if (missingSmtp.length > 0) {
-      console.error(`\n❌ Production requires SMTP configuration. Missing: ${missingSmtp.join(', ')}\n`);
-      process.exit(1);
+      console.warn(`\n⚠️  WARNING: SMTP environment variables not set: ${missingSmtp.join(', ')}`);
+      console.warn('   Emails will use dev fallback or PlatformSettings configured in Master Admin.\n');
     }
   }
 }
