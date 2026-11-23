@@ -40,10 +40,30 @@ validateEnv();
 const app = express();
 const httpServer = createServer(app);
 
+const rawClientOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true; // Non-browser, health check or server-to-server requests
+  const normalized = origin.replace(/\/+$/, '');
+  if (rawClientOrigins.includes(normalized)) return true;
+  if (process.env.NODE_ENV !== 'production' && normalized.startsWith('http://localhost:')) {
+    return true;
+  }
+  return false;
+};
+
 // Socket.IO
 const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Blocked by CORS policy'));
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   },
@@ -62,7 +82,7 @@ app.use(
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         connectSrc: [
           "'self'",
-          process.env.CLIENT_URL || 'http://localhost:5173',
+          ...rawClientOrigins,
           'ws:',
           'wss:',
         ],
@@ -74,15 +94,10 @@ app.use(
   })
 );
 
-const clientOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser requests or matching client origin
-      if (!origin || origin === clientOrigin) {
-        return callback(null, true);
-      }
-      if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Blocked by CORS policy'));
