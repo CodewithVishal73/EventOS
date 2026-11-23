@@ -8,6 +8,7 @@ import Footer from '../../ui/Footer';
 
 const TEMPLATE_VARS = {
   verification: ['{{name}}', '{{verifyUrl}}', '{{appName}}'],
+  passwordReset: ['{{name}}', '{{resetUrl}}', '{{appName}}'],
   ticketConfirmation: ['{{name}}', '{{eventName}}', '{{ticketId}}', '{{venueName}}', '{{startDate}}', '{{ticketUrl}}'],
   organizerInvite: ['{{collegeName}}', '{{eventName}}', '{{inviteUrl}}', '{{appName}}'],
   incidentAlert: ['{{title}}', '{{priority}}', '{{location}}', '{{status}}', '{{description}}', '{{opsUrl}}'],
@@ -18,6 +19,11 @@ const TEMPLATE_PREVIEWS = {
   verification: {
     name: 'Alex Johnson',
     verifyUrl: 'https://eventos.io/verify-email?token=token_preview_123',
+    appName: 'EventOS',
+  },
+  passwordReset: {
+    name: 'Alex Johnson',
+    resetUrl: 'https://eventos.io/reset-password?token=reset_preview_789',
     appName: 'EventOS',
   },
   ticketConfirmation: {
@@ -887,8 +893,111 @@ export default function MasterAdminSettingsPage() {
               SMTP Server Details
             </h2>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.5rem' }}>
-              Credentials for your mail provider. Dispatches verification emails, tickets, and event notifications.
+              Credentials for your mail provider. Dispatches verification emails, password resets, tickets, and event notifications.
             </p>
+
+            {/* Zoho Mail Presets Card */}
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                <strong style={{ fontSize: '0.88rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>📮</span> Zoho Mail One-Click Presets
+                </strong>
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Select your Zoho tier to auto-fill host, port, and SSL/TLS</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  onClick={() => {
+                    setSmtp((prev) => ({
+                      ...prev,
+                      host: 'smtp.zoho.in',
+                      port: 465,
+                      secure: true,
+                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                    }));
+                    toast.info('Loaded Zoho Personal / Free (SSL 465) preset');
+                  }}
+                >
+                  Zoho Personal (SSL 465)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  onClick={() => {
+                    setSmtp((prev) => ({
+                      ...prev,
+                      host: 'smtp.zoho.in',
+                      port: 587,
+                      secure: false,
+                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                    }));
+                    toast.info('Loaded Zoho Personal / Free (TLS 587) preset');
+                  }}
+                >
+                  Zoho Personal (TLS 587)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  onClick={() => {
+                    setSmtp((prev) => ({
+                      ...prev,
+                      host: 'smtppro.zoho.in',
+                      port: 465,
+                      secure: true,
+                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                    }));
+                    toast.info('Loaded Zoho Workplace Domain (SSL 465) preset');
+                  }}
+                >
+                  Zoho Workplace (SSL 465)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  onClick={() => {
+                    setSmtp((prev) => ({
+                      ...prev,
+                      host: 'smtppro.zoho.in',
+                      port: 587,
+                      secure: false,
+                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                    }));
+                    toast.info('Loaded Zoho Workplace Domain (TLS 587) preset');
+                  }}
+                >
+                  Zoho Workplace (TLS 587)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', background: '#ffffff' }}
+                  onClick={() => {
+                    setSmtp((prev) => ({
+                      ...prev,
+                      host: 'smtp.zoho.com',
+                      port: 465,
+                      secure: true,
+                      fromEmail: prev.user && prev.user.includes('@') ? prev.user : prev.fromEmail,
+                    }));
+                    toast.info('Loaded Zoho Global .com (SSL 465) preset');
+                  }}
+                >
+                  Zoho Global (SSL 465)
+                </button>
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.55, background: '#ffffff', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                <strong style={{ color: '#0f172a' }}>Zoho Mail Configuration Guide:</strong><br />
+                • <strong>Sender Address:</strong> Zoho requires <code>Sender Email Address</code> to match your authenticated Zoho email address or registered alias.<br />
+                • <strong>Two-Factor Authentication:</strong> If 2FA is active on your Zoho account, generate an <em>Application-specific Password</em> via Zoho Accounts → Security → App Passwords.<br />
+                • <strong>Avoid Duplicate Sent Copies:</strong> In Zoho Mail Settings → Mail Accounts → select your address → uncheck <em>'Save copy of sent emails'</em>.
+              </div>
+            </div>
 
             <form onSubmit={handleSaveSmtp}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
@@ -901,7 +1010,7 @@ export default function MasterAdminSettingsPage() {
                     required
                     value={smtp.host}
                     onChange={(e) => setSmtp({ ...smtp, host: e.target.value })}
-                    placeholder="smtp.gmail.com or smtp.mailgun.org"
+                    placeholder="smtp.zoho.in or smtppro.zoho.in"
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
@@ -943,8 +1052,15 @@ export default function MasterAdminSettingsPage() {
                     type="text"
                     required
                     value={smtp.user}
-                    onChange={(e) => setSmtp({ ...smtp, user: e.target.value })}
-                    placeholder="account@gmail.com"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSmtp((prev) => ({
+                        ...prev,
+                        user: val,
+                        fromEmail: (!prev.fromEmail || prev.fromEmail === 'no-reply@eventos.io' || prev.fromEmail === prev.user) ? val : prev.fromEmail,
+                      }));
+                    }}
+                    placeholder="you@yourdomain.com or user@zohomail.com"
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                   />
                 </div>
@@ -1052,6 +1168,7 @@ export default function MasterAdminSettingsPage() {
                 style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff' }}
               >
                 <option value="verification">Verification Email (Email verification)</option>
+                <option value="passwordReset">Password Reset (One-time password reset link)</option>
                 <option value="ticketConfirmation">Ticket Confirmation (Pass + QR confirmation)</option>
                 <option value="organizerInvite">Organizer Invitation (Campus organizer onboard)</option>
                 <option value="incidentAlert">Incident Alert (Ops priority notification)</option>

@@ -24,6 +24,11 @@ export async function getEffectiveSmtpConfig() {
   try {
     const settings = await PlatformSettings.findOne({ key: 'system_settings' });
     if (settings?.smtp?.host && settings?.smtp?.user && settings?.smtp?.pass) {
+      let fromEmail = settings.smtp.fromEmail;
+      // Zoho Mail strictly requires the From address to match the authenticated user or alias
+      if ((!fromEmail || fromEmail === 'no-reply@eventos.io') && settings.smtp.host.toLowerCase().includes('zoho')) {
+        fromEmail = settings.smtp.user;
+      }
       return {
         source: 'database',
         host: settings.smtp.host,
@@ -32,7 +37,7 @@ export async function getEffectiveSmtpConfig() {
         user: settings.smtp.user,
         pass: settings.smtp.pass,
         fromName: settings.smtp.fromName || 'EventOS',
-        fromEmail: settings.smtp.fromEmail || 'no-reply@eventos.io',
+        fromEmail: fromEmail || settings.smtp.user || 'no-reply@eventos.io',
         isConfigured: true,
         templates: settings.templates,
       };
@@ -43,6 +48,10 @@ export async function getEffectiveSmtpConfig() {
 
   // Fallback to process.env
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    let fromEmail = process.env.MAIL_FROM;
+    if ((!fromEmail || fromEmail === 'no-reply@eventos.io') && process.env.SMTP_HOST.toLowerCase().includes('zoho')) {
+      fromEmail = process.env.SMTP_USER;
+    }
     return {
       source: 'environment',
       host: process.env.SMTP_HOST,
@@ -51,7 +60,7 @@ export async function getEffectiveSmtpConfig() {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
       fromName: 'EventOS',
-      fromEmail: process.env.MAIL_FROM || 'no-reply@eventos.io',
+      fromEmail: fromEmail || process.env.SMTP_USER || 'no-reply@eventos.io',
       isConfigured: true,
       templates: null,
     };
@@ -184,6 +193,42 @@ export async function sendVerificationEmail(to, token, name = 'Attendee') {
   );
 
   return dispatchEmail({ to, subject, html });
+}
+
+/**
+ * Send password reset email with secure one-time reset link.
+ */
+export async function sendPasswordResetEmail(to, token, name = 'Attendee') {
+  const resetUrl = `${getBaseUrl()}/reset-password?token=${token}`;
+  const config = await getEffectiveSmtpConfig();
+  const tpl = config.templates?.passwordReset;
+
+  console.log(`\n========================================================`);
+  console.log(`✉️  [EventOS Password Reset Dispatch]`);
+  console.log(`   Recipient: ${to}`);
+  console.log(`   🔗 Direct Reset Link: ${resetUrl}`);
+  console.log(`   SMTP Status: ${config.isConfigured ? '🟢 Live SMTP Relay' : '🟡 Dev Fallback (Configure SMTP in Master Admin)'}`);
+  console.log(`========================================================\n`);
+
+  const vars = {
+    name,
+    resetUrl,
+    appName: config.fromName || 'EventOS',
+  };
+
+  const subject = renderTemplate(tpl?.subject || 'Reset your EventOS password', vars);
+  const html = renderTemplate(
+    tpl?.body ||
+      `<h2>Password Reset Request</h2>
+<p>Hello {{name}},</p>
+<p>We received a request to reset your EventOS account password. Click the button below to choose a new password:</p>
+<p><a href="{{resetUrl}}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Reset Password</a></p>
+<p><small>Or copy this link: {{resetUrl}}</small></p>
+<p>This password reset link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>`,
+    vars
+  );
+
+  return dispatchEmail({ to, subject, html, verifyUrl: resetUrl });
 }
 
 /**

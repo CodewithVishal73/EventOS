@@ -49,6 +49,21 @@ const PlatformSettingsSchema = new mongoose.Schema(
 <p>This verification link expires in 24 hours.</p>`,
         },
       },
+      passwordReset: {
+        subject: {
+          type: String,
+          default: 'Reset your EventOS password',
+        },
+        body: {
+          type: String,
+          default: `<h2>Password Reset Request</h2>
+<p>Hello {{name}},</p>
+<p>We received a request to reset your EventOS account password. Click the button below to choose a new password:</p>
+<p><a href="{{resetUrl}}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Reset Password</a></p>
+<p><small>Or copy this link: {{resetUrl}}</small></p>
+<p>This password reset link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>`,
+        },
+      },
       organizerInvite: {
         subject: {
           type: String,
