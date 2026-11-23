@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>EventOS - Architecture, Security & Database Design Specification</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 16mm 14mm 16mm 14mm;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.55;
+      color: #1e293b;
+      background: #ffffff;
+      margin: 0;
+      padding: 0;
+    }
+    header.doc-header {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 8.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #e0e7ff;
+      color: #3730a3;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 20pt;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 6px 0;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 11pt;
+      color: #64748b;
+      margin: 0;
+    }
+    .meta-bar {
+      display: flex;
+      gap: 20px;
+      font-size: 9pt;
+      color: #64748b;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
+    h2 {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin: 22px 0 10px 0;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin: 14px 0 6px 0;
+      page-break-after: avoid;
+    }
+    p, ul, ol {
+      margin: 0 0 10px 0;
+      font-size: 10pt;
+    }
+    ul, ol {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 4px;
+    }
+    pre, code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      font-size: 8.8pt;
+    }
+    code {
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid #e2e8f0;
+    }
+    pre {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 14px;
+      overflow-x: auto;
+      margin: 0 0 14px 0;
+      page-break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 16px 0;
+      font-size: 9pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .callout {
+      border-left: 4px solid #2563eb;
+      background: #eff6ff;
+      padding: 10px 14px;
+      border-radius: 0 6px 6px 0;
+      margin: 12px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    .callout.alert {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+    }
+    .callout.success {
+      border-left-color: #059669;
+      background: #ecfdf5;
+    }
+    .domain-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      background: #ffffff;
+      page-break-inside: avoid;
+    }
+    .domain-title {
+      font-weight: 700;
+      font-size: 10.5pt;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+    }
+    .page-break {
+      page-break-before: always;
+    }
+    footer.doc-footer {
+      margin-top: 30px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 8.5pt;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="doc-header">
+    <span class="badge">System Architecture & Engineering Specification</span>
+    <h1>EventOS Technical Documentation</h1>
+    <p class="subtitle">Comprehensive Architecture, Security Safeguards, and Database Design Specification</p>
+    <div class="meta-bar">
+      <span><strong>Platform:</strong> EventOS v1.0.0</span>
+      <span><strong>Stack:</strong> Node.js (Express), React 19 (Vite), MongoDB (Mongoose), Socket.IO</span>
+      <span><strong>Status:</strong> Production Verified</span>
+    </div>
+  </header>
+
+  <div class="callout success">
+    <strong>Executive Architecture Summary:</strong> EventOS utilizes a decoupled, high-resilience architecture consisting of an Express.js ES-module REST & WebSockets backend and a modern React 19 Progressive Web App (PWA) client. It implements strict dual-portal role isolation (Attendee vs Organizer), multi-layered rate limiting, robust cryptographic safeguards, and a domain-driven schema with 31 Mongoose models.
+  </div>
+
+  <h2>1. File Structure Overview</h2>
+  <p>The codebase is organized into two primary sub-systems (<code>client</code> and <code>server</code>), separating presentation and offline PWA service workers from transactional persistence and socket dispatchers.</p>
+
+  <pre><code>EventOS/
+├── client/                               # Frontend Single Page App (React 19 + Vite 8)
+│   ├── src/
+│   │   ├── __tests__/                   # Vitest unit & integration test suites
+│   │   ├── components/                  # Domain components (Navbar, ProtectedRoute, etc.)
+│   │   ├── config/                      # Client configuration (features.js, env bindings)
+│   │   ├── context/                     # Shared React Context (AuthContext, ToastContext)
+│   │   ├── hooks/                       # Custom React hooks (useAuth, useOffline, usePush)
+│   │   ├── lib/                         # Axios instance with auth interceptors (api.js)
+│   │   ├── organizer/                   # Organizer management portal
+│   │   │   ├── components/              # Operational checklists, skeleton loaders
+│   │   │   └── pages/                   # Multi-step wizard, workspace tabs (Details, Agenda)
+│   │   ├── pages/                       # Attendee pages & Admin dashboards
+│   │   │   ├── EventsPage.jsx           # Public event catalog with Free/Paid filters & RSVP
+│   │   │   ├── EventDetailPage.jsx      # Ticket checkout modal, maps, admission tiers
+│   │   │   ├── organizer/               # MasterAdminSettingsPage (unified admin center)
+│   │   │   └── Auth pages (Login, Register, ForgotPassword, ResetPassword)
+│   │   ├── styles/                      # Design system tokens, category themes, resets
+│   │   └── ui/                          # Design primitives (Button, Pill, FormField, Modal)
+│   └── vite.config.js                   # Vite bundler configuration with PWA plugin
+│
+└── server/                               # Backend REST & Realtime API (Node.js ES modules)
+    ├── src/
+    │   ├── app.js                       # Express app assembly, global middleware & HTTP server
+    │   ├── config/                      # Environment schema validation (Zod) & DB connection
+    │   ├── controllers/                 # Business logic handlers (auth, events, admin, notifications)
+    │   ├── middleware/                  # Auth guards, role checks, rate limiters, validation
+    │   ├── models/                      # 31 Mongoose data models organized by domain
+    │   ├── routes/                      # REST endpoints organized by domain
+    │   ├── services/                    # Mailer, audit logger, college resolver, socket handlers
+    │   ├── socket/                      # Socket.IO live notifications, check-ins, event updates
+    │   └── validators/                  # Joi & Zod request body schemas
+    └── tests/                           # Vitest server test suites (46 integration tests)</code></pre>
+
+  <h2>2. Middlewares Used</h2>
+  <p>The Express pipeline applies defensive middleware at both global and route-specific layers:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 22%;">Middleware</th>
+        <th style="width: 28%;">File / Source</th>
+        <th style="width: 50%;">Security & Operational Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>helmet</code></td>
+        <td><code>server/src/app.js</code></td>
+        <td>Sets defensive HTTP response headers and a strict Content Security Policy (CSP) restricting scripts, styles, fonts, and WebSocket origins.</td>
+      </tr>
+      <tr>
+        <td><code>cors</code></td>
+        <td><code>server/src/app.js</code></td>
+        <td>Enforces origin validation against configured client origins with credentials (cookies / authorization headers) support.</td>
+      </tr>
+      <tr>
+        <td><code>express.json</code></td>
+        <td><code>server/src/app.js</code></td>
+        <td>Parses inbound JSON payloads with an explicit <code>10mb</code> ceiling to handle ticket badges and asset representations safely.</td>
+      </tr>
+      <tr>
+        <td><code>requestLogger</code></td>
+        <td><code>services/logger.service.js</code></td>
+        <td>Logs structured HTTP access metrics and latencies with automatic masking of passwords, secrets, and auth tokens.</td>
+      </tr>
+      <tr>
+        <td><code>protectAttendee</code></td>
+        <td><code>middleware/auth.middleware.js</code></td>
+        <td>Verifies attendee JWT tokens; rejects organizer tokens to enforce portal boundary isolation.</td>
+      </tr>
+      <tr>
+        <td><code>protectOrganizer</code></td>
+        <td><code>middleware/auth.middleware.js</code></td>
+        <td>Verifies organizer JWT tokens; returns HTTP 403 Forbidden if accessed by standard attendees.</td>
+      </tr>
+      <tr>
+        <td><code>requireAdmin</code></td>
+        <td><code>middleware/auth.middleware.js</code></td>
+        <td>Restricts critical platform endpoints to platform administrators or verified superadmins.</td>
+      </tr>
+      <tr>
+        <td><code>requirePermission</code></td>
+        <td><code>middleware/permission.middleware.js</code></td>
+        <td>Fine-grained Role-Based Access Control (RBAC) checking permissions like <code>notify:send</code>, <code>checkin:scan</code>, and <code>ops:manage</code>.</td>
+      </tr>
+      <tr>
+        <td><code>validate</code></td>
+        <td><code>middleware/validate.middleware.js</code></td>
+        <td>Validates incoming request parameters and bodies against Zod or Joi schemas before controller invocation.</td>
+      </tr>
+      <tr>
+        <td><code>objectIdValidator</code></td>
+        <td><code>server/src/app.js</code></td>
+        <td>Intercepts route parameters and immediately rejects malformed non-hexadecimal MongoDB IDs with HTTP 400.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+
+  <h2>3. CORS Configuration</h2>
+  <p>CORS policies are implemented in <code>server/src/app.js</code>:</p>
+  <ul>
+    <li><strong>Dynamic Origin Resolution:</strong> Inbound origins are evaluated against <code>process.env.CLIENT_URL</code> (defaults to <code>http://localhost:5173</code>).</li>
+    <li><strong>Development Port Support:</strong> During non-production runs, any local port origin matching <code>http://localhost:</code> is permitted for local developer tools.</li>
+    <li><strong>Credentials Transmission:</strong> Configured with <code>credentials: true</code>, allowing cross-origin authorization headers and authenticated cookies.</li>
+    <li><strong>WebSocket Transport Alignment:</strong> The Socket.IO server shares the identical CORS rules and allowed methods (<code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>).</li>
+  </ul>
+
+  <h2>4. Multi-Tiered Rate Limiting Strategy</h2>
+  <p>Built with <code>express-rate-limit</code> to safeguard platform availability against denial-of-service, credential brute-forcing, and spam:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Rate Limiter</th>
+        <th style="width: 25%;">Window & Threshold</th>
+        <th style="width: 50%;">Protected Endpoints & Rationale</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>authLimiter</code></td>
+        <td>15 min &bull; 20 requests</td>
+        <td>Targeted at <code>/api/auth/login</code>, <code>/api/auth/register</code>, <code>/api/auth/forgot-password</code>, and organizer authentication. Defends against credential stuffing and password guessing.</td>
+      </tr>
+      <tr>
+        <td><code>verificationLimiter</code></td>
+        <td>15 min &bull; 15 requests</td>
+        <td>Protects <code>/api/auth/resend-verification</code> and token dispatchers against mailbox flooding and relay quota exhaustion.</td>
+      </tr>
+      <tr>
+        <td><code>syncLimiter</code></td>
+        <td>1 min &bull; 60 requests</td>
+        <td>Throttles offline delta sync requests (<code>/api/sync</code>) during large-scale network reconnect events.</td>
+      </tr>
+      <tr>
+        <td><code>assistantLimiter</code></td>
+        <td>15 min &bull; 30 requests</td>
+        <td>Guards AI event assistant endpoints to prevent API quota drain.</td>
+      </tr>
+      <tr>
+        <td><code>notificationSendLimiter</code></td>
+        <td>10 min &bull; 10 requests</td>
+        <td>Restricts mass announcement broadcasts by organizers to mitigate accidental duplicate broadcasts.</td>
+      </tr>
+      <tr>
+        <td><code>emergencyBroadcastLimiter</code></td>
+        <td>Stateful cooldown & token</td>
+        <td>Enforces a strict cooling interval and requires a two-step confirmation token before campus-wide push and alerts dispatch.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>5. Comprehensive Security Safeguards & Guardrails</h2>
+  <ul>
+    <li><strong>Bcrypt Password Hashing:</strong> Passwords hashed with salt factor <code>12</code>. Model schemas define <code>select: false</code>, preventing hash exposure in standard JSON database responses.</li>
+    <li><strong>Dual-Portal Boundary Isolation:</strong> Strict separation between attendee and organizer portals. An attendee token cannot access organizer workspace routes; organizer accounts cannot sign in through the public attendee portal.</li>
+    <li><strong>Instant Session Revocation (<code>tokenVersion</code>):</strong> Changing a password or resetting credentials increments the user's <code>tokenVersion</code>, instantly invalidating all previously issued JWT tokens.</li>
+    <li><strong>Cryptographic One-Time Token Hashes:</strong> Verification and password reset tokens generate 32 bytes of cryptographic randomness (<code>crypto.randomBytes(32).toString('hex')</code>). Only the SHA-256 hash (<code>tokenHash</code>) is stored in MongoDB, ensuring tokens cannot be stolen from raw database dumps.</li>
+    <li><strong>CSV Formula Injection Sanitization:</strong> Exports of attendee registries and check-in rosters sanitize all fields beginning with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, <code>\t</code>, or <code>\r</code> by prepending a single quote (<code>'</code>).</li>
+    <li><strong>Credential Masking & Audit Trail:</strong> Secret keys, passwords, and webhook secrets are masked in administrative responses. The audit service (<code>auditLog.service.js</code>) strips sensitive authorization headers and passwords before logging.</li>
+  </ul>
+
+  <div class="page-break"></div>
+
+  <h2>6. Database Models & Schema Design (MongoDB / Mongoose)</h2>
+  <p>The system runs on MongoDB with Mongoose, structured into 6 logical domains encompassing 31 distinct models:</p>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 1: Identity, Institutions & Access Control</div>
+    <ul>
+      <li><code>User</code>: Primary user entity (name, email, role: <code>attendee | organizer | admin</code>, password hash, <code>emailVerifiedAt</code>, <code>tokenVersion</code>, institutional <code>college</code> reference).</li>
+      <li><code>College</code>: Higher education institutions with domain matching (e.g. <code>@jklu.edu.in</code>), addresses, and verification state.</li>
+      <li><code>EmailVerification</code>: Time-limited SHA-256 token hashes, usage timestamps (<code>usedAt</code>), and expiration markers.</li>
+      <li><code>OrganizerInvite</code>: Institutional onboarding invitations with domain verification and expiration dates.</li>
+    </ul>
+  </div>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 2: Events, Pricing & Admissions</div>
+    <ul>
+      <li><code>Event</code>: Event document with name, description, venue coordinates, dates, categories, capacity, custom questions, status (<code>draft | published</code>), admission tier (<code>isPaid</code>, <code>price</code>, <code>currency</code>).</li>
+      <li><code>SubEvent</code>: Scheduled sessions, workshops, and multi-track timelines nested within a parent event.</li>
+      <li><code>Registration</code>: Attendee registrations tracking unique ticket codes, QR payloads, check-in status (<code>checkedInAt</code>), custom question answers, and payment status (<code>paymentStatus: 'free' | 'completed'</code>, <code>paymentId</code>, <code>amountPaid</code>).</li>
+      <li><code>EventAccess</code>: Privacy scopes (Public, Internal, College-Affiliated, or Restricted).</li>
+    </ul>
+  </div>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 3: Operations, Incidents & Safety</div>
+    <ul>
+      <li><code>Incident</code>: Safety and operational dispatch records (title, priority: <code>low | medium | high | urgent</code>, status: <code>reported | investigating | resolved</code>, coordinates, dispatcher notes).</li>
+      <li><code>Volunteer</code> / <code>EventStaff</code>: Staff credentials, assigned operational roles (<code>checkin:scan</code>, <code>notify:send</code>, <code>ops:manage</code>), and activity tracking.</li>
+      <li><code>Zone</code>: Geofenced operational zones within venues for crowd management and perimeter staff assignment.</li>
+    </ul>
+  </div>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 4: Notifications, Messaging & Web Push</div>
+    <ul>
+      <li><code>Notification</code>: Broadcast announcements, schedule changes, and emergency notifications.</li>
+      <li><code>UserNotification</code>: Recipient fan-out delivery state (delivery state, <code>readAt</code> timestamp, push delivery status).</li>
+      <li><code>NotificationPreference</code>: User preference matrix (category opt-outs, quiet hour schedules with timezone support).</li>
+      <li><code>PushSubscription</code>: Browser Web Push API VAPID endpoints, authentication keys (<code>p256dh</code>, <code>auth</code>), and usage history.</li>
+    </ul>
+  </div>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 5: Wayfinding, Nodes & Overlays</div>
+    <ul>
+      <li><code>Place</code>: POIs, amenities, emergency exits, registration desks, and stage locations.</li>
+      <li><code>MapNode</code> / <code>MapEdge</code>: Graph wayfinding coordinates and navigable pedestrian path segments.</li>
+      <li><code>MapOverlay</code>: GeoJSON polygon boundaries, floor plans, and venue area partitions.</li>
+    </ul>
+  </div>
+
+  <div class="domain-card">
+    <div class="domain-title">Domain 6: Platform Configuration, Offline Sync & Audit</div>
+    <ul>
+      <li><code>PlatformSettings</code>: Singleton system configuration storing platform Stripe credentials, Zoho/SMTP mail server credentials, and customizable email templates.</li>
+      <li><code>AuditLog</code>: Immutable audit log storing actor IDs, action types, entity references, IP addresses, and before/after diffs.</li>
+      <li><code>SyncOperation</code>: Idempotent synchronization ledger for offline-first client operations.</li>
+      <li><code>EventDocument</code> / <code>Announcement</code> / <code>Contact</code> / <code>Faq</code> / <code>EventUpdate</code>: Supplementary event resources, FAQs, downloadable guides, and timeline feeds.</li>
+      <li><code>PackDownload</code> / <code>UserAgendaItem</code> / <code>AssistantFeedback</code>: Offline pack telemetry, personal attendee schedules, and feedback logs.</li>
+    </ul>
+  </div>
+
+  <h2>7. Mail Server & Zoho Mail Integration Summary</h2>
+  <div class="callout">
+    <strong>Unified Mail Gateway:</strong> All transactional communications (account verification, password reset, ticket QR issuance, organizer team invites, and incident alerts) route through a dynamically resolved SMTP gateway. One-click presets for <strong>Zoho Mail</strong> (Personal / Free on <code>smtp.zoho.in:465</code> SSL and Workplace on <code>smtppro.zoho.in:465</code> SSL) automatically align the authenticated sender address to prevent relay rejection.
+  </div>
+
+  <footer class="doc-footer">
+    <span>EventOS Platform Documentation &bull; Confidential & Proprietary</span>
+    <span>Generated November 2026</span>
+  </footer>
+
+</body>
+</html>
