@@ -3,7 +3,7 @@ import User from '../models/User.model.js';
 import EmailVerification from '../models/EmailVerification.model.js';
 import { generateToken } from '../middleware/auth.middleware.js';
 import { resolveCollegeAffiliation } from '../services/collegeResolver.service.js';
-import { sendVerificationEmail, getEffectiveSmtpConfig } from '../services/mailer.service.js';
+import { sendVerificationEmail, sendPasswordResetEmail, getEffectiveSmtpConfig } from '../services/mailer.service.js';
 import EventStaff from '../models/EventStaff.model.js';
 import Volunteer from '../models/Volunteer.model.js';
 import { recordAudit } from '../services/auditLog.service.js';
@@ -516,7 +516,7 @@ export const forgotPassword = async (req, res) => {
         expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
       });
 
-      await sendVerificationEmail(user.email, rawToken);
+      await sendPasswordResetEmail(user.email, rawToken, user.name);
     }
 
     res.json({

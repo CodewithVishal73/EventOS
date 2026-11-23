@@ -35,32 +35,32 @@ export default function DesignGallery() {
         <h2 style={{ fontSize: '23px', margin: '48px 0 12px' }}>Fields</h2>
         <Cluster gap="24" align="flex-start">
           <div style={{ width: '260px' }}>
-            <FormField label="Default" id="demo-default">
-              <input id="demo-default" className="ctl" placeholder="Placeholder" defaultValue="" />
+            <FormField label="Default" id="field-default">
+              <input id="field-default" className="ctl" placeholder="Placeholder" defaultValue="" />
             </FormField>
           </div>
           <div style={{ width: '260px' }}>
-            <FormField label="Focus" id="demo-focus">
-              <input id="demo-focus" className="ctl focus" defaultValue="Typing" />
+            <FormField label="Focus" id="field-focus">
+              <input id="field-focus" className="ctl focus" defaultValue="Typing" />
             </FormField>
           </div>
           <div style={{ width: '260px' }}>
-            <FormField label="Error" id="demo-err" error="Say what is wrong.">
-              <input id="demo-err" className="ctl" defaultValue="bad" />
+            <FormField label="Error" id="field-err" error="Say what is wrong.">
+              <input id="field-err" className="ctl" defaultValue="bad" />
             </FormField>
           </div>
           <div style={{ width: '260px' }}>
-            <FormField label="Disabled" id="demo-dis">
-              <input id="demo-dis" className="ctl dis" disabled defaultValue="Locked" />
+            <FormField label="Disabled" id="field-dis">
+              <input id="field-dis" className="ctl dis" disabled defaultValue="Locked" />
             </FormField>
           </div>
         </Cluster>
 
         <h2 style={{ fontSize: '23px', margin: '48px 0 12px' }}>Choices</h2>
         <Cluster gap="32" align="center">
-          <Checkbox id="demo-chk">Checkbox</Checkbox>
-          <Switch id="demo-sw-off" checked={false} />
-          <Switch id="demo-sw-on" checked={true} />
+          <Checkbox id="field-chk">Checkbox</Checkbox>
+          <Switch id="field-sw-off" checked={false} />
+          <Switch id="field-sw-on" checked={true} />
           <Pagination currentPage={2} totalPages={3} />
         </Cluster>
 
