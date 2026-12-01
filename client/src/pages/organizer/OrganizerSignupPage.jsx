@@ -128,9 +128,9 @@ export default function OrganizerSignupPage() {
           label="Email"
           helpText={
             isInstitutional
-              ? `Using institutional domain (@${domain}) — auto-affiliates with campus.`
+              ? `Using organization domain (@${domain}) — auto-affiliates with your organization.`
               : isFreeMail
-              ? 'Personal domain — creates an independent organizer account.'
+              ? 'Personal email (Gmail, Outlook, etc.) — creates an independent organizer account.'
               : undefined
           }
           required
@@ -140,7 +140,7 @@ export default function OrganizerSignupPage() {
             name="email"
             type="email"
             className="ctl"
-            placeholder="lead@institution.edu"
+            placeholder="name@example.com"
             value={form.email}
             onChange={handleChange}
             required
