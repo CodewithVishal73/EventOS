@@ -218,13 +218,6 @@ export const registerForEvent = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Authentication required' });
     }
 
-    if (!user.emailVerifiedAt) {
-      return res.status(403).json({
-        success: false,
-        message: 'Email verification required before registering for events',
-      });
-    }
-
     const event = await Event.findById(req.params.id);
     if (!event) {
       return res.status(404).json({ success: false, message: 'Event not found' });
@@ -233,6 +226,13 @@ export const registerForEvent = async (req, res) => {
     const visible = await canViewEvent(user, event);
     if (!visible) {
       return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+
+    if (!user.emailVerifiedAt && !(user.attendeeConfirmed && event.visibility === 'public')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Email verification required before registering for events',
+      });
     }
 
     // Check registration configuration

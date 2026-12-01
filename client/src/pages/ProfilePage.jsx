@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../lib/api';
-import { promptGoogleOAuth } from '../lib/googleAuth';
 import Container from '../ui/Container';
 import SettingsSection from '../ui/SettingsSection';
 import FormField from '../ui/FormField';
@@ -70,14 +69,11 @@ export default function ProfilePage() {
   const handleVerifyDirect = async () => {
     setVerifyingDirect(true);
     try {
-      const credentials = user.demoDirectVerification
-        ? {}
-        : await promptGoogleOAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID);
-      const res = await api.post('/auth/verify-direct', { access_token: credentials.access_token });
-      if (res.data.user?.emailVerifiedAt) {
+      const res = await api.post('/auth/verify-direct');
+      if (res.data.user?.attendeeConfirmed) {
         localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
         setUser(res.data.user);
-        toast.success('Email Verified', 'You can now register for eligible events.');
+        toast.success('Attendee Verified', 'You can now register for public events.');
       } else {
         toast.error('Verification Pending', 'Your account has not been verified yet.');
       }
@@ -168,13 +164,13 @@ export default function ProfilePage() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Pill variant={isVerified ? 'in' : 'danger'}>
-                {isVerified ? 'Verified' : 'Unverified'}
+              <Pill variant={isVerified || user.attendeeConfirmed ? 'in' : 'danger'}>
+                {isVerified ? 'Verified' : user.attendeeConfirmed ? 'Attendee verified' : 'Unverified'}
               </Pill>
               <span style={{ fontSize: '14px', color: 'var(--color-ink-2, #292929)' }}>
                 {isVerified
                   ? `Confirmed on ${new Date(user.emailVerifiedAt).toLocaleDateString()}`
-                  : 'Verification required to access event tickets.'}
+                  : user.attendeeConfirmed ? 'Public event registration enabled.' : 'Verification required to access event tickets.'}
               </span>
             </div>
 
@@ -191,6 +187,7 @@ export default function ProfilePage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  disabled={user.attendeeConfirmed}
                   onClick={handleVerifyDirect}
                   loading={verifyingDirect}
                 >

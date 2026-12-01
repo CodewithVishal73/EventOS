@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import User, { isDemoAttendee } from '../models/User.model.js';
+import User from '../models/User.model.js';
 import EmailVerification from '../models/EmailVerification.model.js';
 import { generateToken } from '../middleware/auth.middleware.js';
 import { resolveCollegeAffiliation } from '../services/collegeResolver.service.js';
@@ -208,43 +208,14 @@ export const resendVerification = async (req, res) => {
 // Instant self-verification for logged-in attendees (e.g. when SMTP is not configured or offline)
 export const verifyDirect = async (req, res) => {
   try {
-    if (!isDemoAttendee(req.user)) {
-      if (!process.env.GOOGLE_CLIENT_ID) {
-        return res.status(503).json({ success: false, message: 'Google verification is unavailable. Use email verification or contact the organizer.' });
-      }
-      const identity = await extractGoogleProfile(req);
-      if (!identity || identity.email !== req.user.email) {
-        return res.status(403).json({ success: false, message: 'Choose the Google account matching your attendee email address.' });
-      }
-    }
-    const user = await User.findById(req.user._id).populate('college');
+    const user = await User.findByIdAndUpdate(req.user._id, {
+      $set: { attendeeConfirmed: true },
+    }, { new: true }).populate('college');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    user.emailVerifiedAt = new Date();
-
-    const college = await resolveCollegeAffiliation(user.email);
-    user.college = college ? college._id : null;
-
-    await user.save();
-    await user.populate('college');
-
-    await recordAudit({
-      user,
-      action: 'auth:email_direct_verify',
-      entityType: 'User',
-      entityId: user._id,
-      summary: `User ${user.email} verified email address directly`,
-      req,
-    });
-
     res.json({
       success: true,
-      message: college
-        ? `Email verified! You are now affiliated with ${college.name}.`
-        : 'Email verified successfully!',
+      message: 'Attendee verified for public event registration.',
       user: user.toJSON(),
-      college: college ? { _id: college._id, name: college.name, slug: college.slug } : null,
-      token: generateToken(user, 'attendee'),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

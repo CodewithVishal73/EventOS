@@ -412,7 +412,7 @@ export default function EventDetailPage() {
     ['completed', 'cancelled'].includes(event.status)
   );
 
-  const userCanRegister = user && user.emailVerifiedAt;
+  const userCanRegister = user && (user.emailVerifiedAt || (user.attendeeConfirmed && event?.visibility === 'public'));
 
   // Filter pinned / changed announcements
   const urgentOrChanged = announcements.filter((a) =>
@@ -750,7 +750,7 @@ export default function EventDetailPage() {
                   <Button as={Link} to="/login" variant="primary" full>
                     Sign in to register
                   </Button>
-                ) : !user.emailVerifiedAt ? (
+                ) : !userCanRegister ? (
                   <div style={{ display: 'grid', gap: 'var(--space-sm)' }}>
                     <strong style={{ fontSize: 'var(--text-sm)', color: 'var(--color-danger)' }}>
                       Email Verification Required
