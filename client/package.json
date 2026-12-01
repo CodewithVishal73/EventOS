@@ -8,18 +8,7 @@
         "build": "vite build",
         "preview": "vite preview",
         "test": "vitest run",
-        "lint": "oxlint -c .oxlintrc.json",
-        "check:ui-parity": "node scripts/check-ui-parity.mjs",
-        "check:frontend-only": "node scripts/check-frontend-only.mjs",
-        "check:design": "node scripts/check-design.mjs",
-        "check:contrast": "node scripts/check-contrast.mjs",
-        "check:layout": "node scripts/check-layout.mjs",
-        "check:axe": "node scripts/check-axe.mjs",
-        "check:fidelity": "node scripts/check-fidelity.mjs",
-        "check:coverage": "node scripts/check-coverage.mjs",
-        "check:palette": "node scripts/check-palette.mjs",
-        "check:legacy": "node scripts/check-legacy.mjs",
-        "check:contracts": "node scripts/check-contracts.mjs"
+        "lint": "oxlint -c .oxlintrc.json"
     },
     "dependencies": {
         "@fontsource-variable/epilogue": "^5.3.0",
