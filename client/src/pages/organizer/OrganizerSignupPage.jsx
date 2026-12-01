@@ -1,16 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import api from '../../lib/api';
+import { loadGoogleScript, promptGoogleOAuth } from '../../lib/googleAuth';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import AuthLayout from '../../ui/AuthLayout';
 import Button from '../../ui/Button';
 import FormField from '../../ui/FormField';
+import Divider from '../../ui/Divider';
+import ProviderButton from '../../ui/ProviderButton';
 import Banner from '../../ui/Banner';
 
 export default function OrganizerSignupPage() {
-  const { setOrganizerFromInvite } = useAuth();
+  const { setOrganizerFromInvite, organizerGoogleLogin } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -23,12 +26,41 @@ export default function OrganizerSignupPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
   const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
     document.title = 'Create Organizer Account — EventOS';
+    loadGoogleScript().catch(() => {});
   }, []);
+
+  const handleGoogleOrgSignup = useCallback(async () => {
+    setError('');
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      setError('Google Client ID is not configured. Please add VITE_GOOGLE_CLIENT_ID to client/.env');
+      return;
+    }
+
+    setGoogleLoading(true);
+    try {
+      const tokenResponse = await promptGoogleOAuth(clientId);
+      const org = await organizerGoogleLogin(tokenResponse);
+      toast.success('Welcome!', `Signed in as ${org.name}`);
+      if (org.role === 'admin') navigate('/admin/settings');
+      else navigate('/organizer/dashboard');
+    } catch (err) {
+      if (err.response?.data?.pendingApproval) {
+        setPendingApproval(true);
+        toast.info('Application Submitted', err.response.data.message);
+      } else {
+        setError(err.response?.data?.message || err.message || 'Google sign-up failed. Please try again.');
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  }, [organizerGoogleLogin, navigate, toast]);
 
   const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
@@ -230,6 +262,15 @@ export default function OrganizerSignupPage() {
           </Button>
         </div>
       </form>
+
+      <Divider>or</Divider>
+
+      <ProviderButton
+        id="google-signup-btn-org"
+        provider="google"
+        onClick={handleGoogleOrgSignup}
+        loading={googleLoading}
+      />
     </AuthLayout>
   );
 }
