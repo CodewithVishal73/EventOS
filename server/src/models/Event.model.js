@@ -78,7 +78,7 @@ const eventSchema = new mongoose.Schema(
     },
     eventType: {
       type: String,
-      enum: ['fest', 'hackathon', 'workshop', 'conference', 'exhibition', 'sports', 'other'],
+      enum: ['fest', 'concert', 'hackathon', 'workshop', 'conference', 'exhibition', 'sports', 'meetup', 'webinar', 'other'],
       default: 'fest',
     },
     tags: [{ type: String, trim: true }],

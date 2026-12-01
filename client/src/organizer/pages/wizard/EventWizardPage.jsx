@@ -79,6 +79,39 @@ const SECTION_PRESETS = {
     incidents: true,
     volunteers: true,
   },
+  concert: {
+    schedule: true,
+    map: true,
+    rules: true,
+    faqs: true,
+    documents: false,
+    contacts: true,
+    announcements: true,
+    incidents: true,
+    volunteers: true,
+  },
+  meetup: {
+    schedule: true,
+    map: true,
+    rules: false,
+    faqs: true,
+    documents: false,
+    contacts: true,
+    announcements: true,
+    incidents: false,
+    volunteers: false,
+  },
+  webinar: {
+    schedule: true,
+    map: false,
+    rules: false,
+    faqs: true,
+    documents: true,
+    contacts: true,
+    announcements: true,
+    incidents: false,
+    volunteers: false,
+  },
   other: {
     schedule: true,
     map: true,
@@ -469,11 +502,14 @@ export default function EventWizardPage() {
                 <div className={styles.categoryPicker} aria-label="Visual Category Selector">
                   {[
                     { type: 'fest', label: 'Fest', color: '#FF9A2E' },
+                    { type: 'concert', label: 'Music / Concert', color: '#FF9BC2' },
                     { type: 'conference', label: 'Conference', color: '#2F5BFF' },
                     { type: 'hackathon', label: 'Hackathon', color: '#FF6B4A' },
                     { type: 'workshop', label: 'Workshop', color: '#FFC932' },
                     { type: 'sports', label: 'Sports', color: '#C6E64A' },
                     { type: 'exhibition', label: 'Exhibition', color: '#7CC8FF' },
+                    { type: 'meetup', label: 'Meetup', color: '#9AE6B4' },
+                    { type: 'webinar', label: 'Webinar', color: '#A78BFA' },
                     { type: 'other', label: 'Other', color: '#E2DDCF' },
                   ].map((c) => (
                     <div
@@ -497,11 +533,14 @@ export default function EventWizardPage() {
                 hint="Controls section presets and default features"
               >
               <option value="fest">Fest / Festival (Multi-activity)</option>
+              <option value="concert">Music / Concert / Live Show</option>
               <option value="hackathon">Hackathon</option>
               <option value="workshop">Hands-on Workshop</option>
               <option value="conference">Conference</option>
               <option value="exhibition">Exhibition / Product Showcase</option>
               <option value="sports">Sports Tournament</option>
+              <option value="meetup">Community Meetup / Networking</option>
+              <option value="webinar">Webinar / Online Session</option>
               <option value="other">Other Event</option>
             </FormField>
 
