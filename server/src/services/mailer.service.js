@@ -100,9 +100,7 @@ export async function getTransporter(overrideConfig = null) {
       connectionTimeout: 10000,
       greetingTimeout: 10000,
       socketTimeout: 15000,
-      tls: {
-        rejectUnauthorized: false,
-      },
+      requireTLS: !isSecure,
     });
   }
 
@@ -127,9 +125,7 @@ export async function getTransporter(overrideConfig = null) {
       connectionTimeout: 10000,
       greetingTimeout: 10000,
       socketTimeout: 15000,
-      tls: {
-        rejectUnauthorized: false,
-      },
+      requireTLS: !isSecure,
     });
     lastLoadedConfig = configHash;
   }
@@ -148,11 +144,17 @@ export function invalidateTransporterCache() {
 /**
  * Helper to dispatch email via transporter or dev fallback
  */
+function senderAddress(config) {
+  const address = config.fromEmail || config.user;
+  return address.includes('<') ? address : { name: config.fromName || 'EventOS', address };
+}
+
 async function dispatchEmail({ to, subject, html, text, verifyUrl = null }) {
   const config = await getEffectiveSmtpConfig();
   const transporter = await getTransporter();
 
   if (!transporter) {
+    if (process.env.NODE_ENV === 'production') throw new Error('SMTP is not configured');
     if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
       console.log(`\n========================================================`);
       console.log(`✉️  [DEV MAIL FALLBACK - NO SMTP CONFIGURED]`);
@@ -167,7 +169,7 @@ async function dispatchEmail({ to, subject, html, text, verifyUrl = null }) {
     return { dev: true, to, subject, verifyUrl };
   }
 
-  const from = `"${config.fromName}" <${config.fromEmail}>`;
+  const from = senderAddress(config);
   return transporter.sendMail({
     from,
     to,
@@ -185,12 +187,6 @@ export async function sendVerificationEmail(to, token, name = 'Attendee') {
   const config = await getEffectiveSmtpConfig();
   const tpl = config.templates?.verification;
 
-  console.log(`\n========================================================`);
-  console.log(`✉️  [EventOS Verification Dispatch]`);
-  console.log(`   Recipient: ${to}`);
-  console.log(`   🔗 Direct Verification Link: ${verifyUrl}`);
-  console.log(`   SMTP Status: ${config.isConfigured ? '🟢 Live SMTP Relay' : '🟡 Dev Fallback (Configure SMTP in Master Admin)'}`);
-  console.log(`========================================================\n`);
 
   const vars = {
     name,
@@ -221,12 +217,6 @@ export async function sendPasswordResetEmail(to, token, name = 'Attendee') {
   const config = await getEffectiveSmtpConfig();
   const tpl = config.templates?.passwordReset;
 
-  console.log(`\n========================================================`);
-  console.log(`✉️  [EventOS Password Reset Dispatch]`);
-  console.log(`   Recipient: ${to}`);
-  console.log(`   🔗 Direct Reset Link: ${resetUrl}`);
-  console.log(`   SMTP Status: ${config.isConfigured ? '🟢 Live SMTP Relay' : '🟡 Dev Fallback (Configure SMTP in Master Admin)'}`);
-  console.log(`========================================================\n`);
 
   const vars = {
     name,
@@ -399,12 +389,12 @@ export async function testSmtpConnection(customConfig, testRecipient) {
   await testTransporter.verify();
 
   // 2. Send test email
-  const from = `"${customConfig.fromName || 'EventOS Test'}" <${customConfig.fromEmail || customConfig.user}>`;
+  const from = senderAddress(customConfig);
   const info = await testTransporter.sendMail({
     from,
     to: testRecipient || customConfig.user,
     subject: '🧪 EventOS SMTP Connection Test Successful',
-    text: `Your SMTP configuration for EventOS is functioning properly!\n\nHost: ${customConfig.host}\nPort: ${customConfig.port}\nSender: ${from}\nTimestamp: ${new Date().toISOString()}`,
+    text: `Your SMTP configuration for EventOS is functioning properly!\n\nHost: ${customConfig.host}\nPort: ${customConfig.port}\nSender: ${customConfig.fromEmail || customConfig.user}\nTimestamp: ${new Date().toISOString()}`,
     html: `
       <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #059669; margin-top: 0;">✅ SMTP Connection Test Successful</h2>
@@ -413,7 +403,7 @@ export async function testSmtpConnection(customConfig, testRecipient) {
           <tr><td style="padding: 6px; color: #64748b;">Host</td><td style="padding: 6px; font-weight: bold;">${customConfig.host}</td></tr>
           <tr><td style="padding: 6px; color: #64748b;">Port</td><td style="padding: 6px; font-weight: bold;">${customConfig.port} (${customConfig.secure ? 'SSL/TLS' : 'STARTTLS'})</td></tr>
           <tr><td style="padding: 6px; color: #64748b;">User</td><td style="padding: 6px; font-weight: bold;">${customConfig.user}</td></tr>
-          <tr><td style="padding: 6px; color: #64748b;">Sender</td><td style="padding: 6px; font-weight: bold;">${from}</td></tr>
+          <tr><td style="padding: 6px; color: #64748b;">Sender</td><td style="padding: 6px; font-weight: bold;">${customConfig.fromEmail || customConfig.user}</td></tr>
           <tr><td style="padding: 6px; color: #64748b;">Timestamp</td><td style="padding: 6px;">${new Date().toLocaleString()}</td></tr>
         </table>
       </div>

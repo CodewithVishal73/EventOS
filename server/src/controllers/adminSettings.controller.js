@@ -22,13 +22,13 @@ export const getSmtpSettings = async (req, res) => {
     res.json({
       success: true,
       data: {
-        host: settings.smtp?.host || process.env.SMTP_HOST || '',
-        port: settings.smtp?.port || Number(process.env.SMTP_PORT) || 587,
-        secure: settings.smtp?.secure ?? (Number(process.env.SMTP_PORT) === 465),
-        user: settings.smtp?.user || process.env.SMTP_USER || '',
+        host: effectiveConfig.isConfigured ? effectiveConfig.host : settings.smtp?.host || process.env.SMTP_HOST || '',
+        port: effectiveConfig.isConfigured ? effectiveConfig.port : settings.smtp?.port || Number(process.env.SMTP_PORT) || 587,
+        secure: effectiveConfig.isConfigured ? effectiveConfig.secure : settings.smtp?.secure ?? (Number(process.env.SMTP_PORT) === 465),
+        user: effectiveConfig.isConfigured ? effectiveConfig.user : settings.smtp?.user || process.env.SMTP_USER || '',
         hasPassword: Boolean(settings.smtp?.pass || process.env.SMTP_PASS),
-        fromName: settings.smtp?.fromName || 'EventOS',
-        fromEmail: settings.smtp?.fromEmail || process.env.MAIL_FROM || 'no-reply@eventos.io',
+        fromName: effectiveConfig.isConfigured ? effectiveConfig.fromName : settings.smtp?.fromName || 'EventOS',
+        fromEmail: effectiveConfig.isConfigured ? effectiveConfig.fromEmail : settings.smtp?.fromEmail || process.env.MAIL_FROM || 'no-reply@eventos.io',
         isConfigured: effectiveConfig.isConfigured,
         source: effectiveConfig.source,
         templates: settings.templates,
@@ -63,6 +63,11 @@ export const updateSmtpSettings = async (req, res) => {
     }
 
     const beforeState = settings.toObject();
+    const changingMailbox = (host !== undefined && String(host).trim() !== settings.smtp.host) ||
+      (user !== undefined && String(user).trim() !== settings.smtp.user);
+    if (settings.smtp.pass && changingMailbox && (!pass?.trim() || pass.includes('••••'))) {
+      return res.status(400).json({ success: false, message: 'Enter the SMTP password for the new host or username.' });
+    }
 
     if (host !== undefined) settings.smtp.host = String(host).trim();
     if (port !== undefined) settings.smtp.port = Number(port) || 587;
@@ -138,8 +143,8 @@ export const testSmtpSettings = async (req, res) => {
     const { host, port, secure, user, pass, fromName, fromEmail, testRecipient } = req.body;
 
     let effectiveHost = host;
-    let effectivePort = Number(port) || 587;
-    let effectiveSecure = effectivePort === 465 ? true : Boolean(secure);
+    let effectivePort = Number(port);
+    let effectiveSecure = secure;
     let effectiveUser = user;
     let effectivePass = pass;
     let effectiveFromName = fromName;
@@ -147,12 +152,17 @@ export const testSmtpSettings = async (req, res) => {
 
     // If password was omitted or masked, read current password from DB or env
     if (!effectivePass || effectivePass.includes('••••')) {
-      const settings = await PlatformSettings.findOne({ key: 'system_settings' });
-      effectivePass = settings?.smtp?.pass || process.env.SMTP_PASS;
-      if (!effectiveHost) effectiveHost = settings?.smtp?.host || process.env.SMTP_HOST;
-      if (!effectiveUser) effectiveUser = settings?.smtp?.user || process.env.SMTP_USER;
-      if (!effectivePort) effectivePort = Number(settings?.smtp?.port || process.env.SMTP_PORT) || 587;
-      if (effectiveSecure === undefined) effectiveSecure = effectivePort === 465 ? true : settings?.smtp?.secure;
+      const saved = await getEffectiveSmtpConfig();
+      if ((host && host !== saved.host) || (user && user !== saved.user)) {
+        return res.status(400).json({ success: false, message: 'Enter the SMTP password for the new host or username.' });
+      }
+      effectivePass = saved.pass;
+      effectiveHost ||= saved.host;
+      effectiveUser ||= saved.user;
+      effectivePort ||= saved.port;
+      effectiveSecure ??= saved.secure;
+      effectiveFromName ||= saved.fromName;
+      effectiveFromEmail ||= saved.fromEmail;
     }
 
     if (!effectiveHost || !effectiveUser || !effectivePass) {

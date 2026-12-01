@@ -93,11 +93,12 @@ Event Staff Permissions:
 | `JWT_EXPIRES_IN` | Token expiration duration | `7d` |
 | `CLIENT_URL` | Allowed origin for CORS & WebSockets | `http://localhost:5173` |
 | `APP_BASE_URL` | Application root URL for email verification links | `http://localhost:5173` |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID matching frontend `VITE_GOOGLE_CLIENT_ID` | Set when Google sign-in is enabled |
 | `SMTP_HOST` | Outgoing SMTP mail server | `smtp.example.com` |
-| `SMTP_PORT` | SMTP port | `587` |
+| `SMTP_PORT` | SMTP port supported by both host and provider (Render Free blocks 25, 465 and 587; use a provider-supported alternate STARTTLS port such as 2525) | `587` |
 | `SMTP_USER` | SMTP username | `<your-smtp-user>` |
 | `SMTP_PASS` | SMTP password | `<your-smtp-password>` |
-| `MAIL_FROM` | Sender address for platform emails | `"EventOS <no-reply@eventos.local>"` |
+| `MAIL_FROM` | Provider-verified sender address for platform emails | `"EventOS <no-reply@eventos.local>"` |
 | `EVENT_SIGNING_PRIVATE_KEY`| PEM ECDSA P-256 private key for signing packs and QR | *(Generated via `npm run gen:keys`)* |
 | `EVENT_SIGNING_PUBLIC_KEY` | PEM ECDSA P-256 public key for verification | *(Generated via `npm run gen:keys`)* |
 | `EVENT_SIGNING_KEY_ID` | Identifier for current signing key | `key-2026-v1` |

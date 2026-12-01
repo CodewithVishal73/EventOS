@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { startDb, stopDb, clearDb } from './helpers/setup.js';
 import { createUser, tokenFor } from './helpers/factories.js';
@@ -209,19 +209,34 @@ describe('Paid Events, Stripe Integration & Organizer Event Visibility Suite', (
       registration: { mode: 'internal', maxAttendees: 100 },
     });
 
-    const regRes = await request(app)
-      .post(`/api/events/${paidEvent._id}/register`)
-      .set('Authorization', `Bearer ${attendeeToken}`)
-      .send({
-        paymentId: 'PAY-ORD-TEST-123456',
-        paymentMethod: 'stripe',
+    // Exercise the configured-provider branch using isolated Stripe responses.
+    vi.stubEnv('STRIPE_SECRET_KEY', 'test-fixture');
+    const intent = {
+      id: 'pi_fixture', currency: 'usd', amount: 4000,
+      metadata: { eventId: String(paidEvent._id), userId: String(attendeeUser._id) },
+    };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ id: intent.id, client_secret: 'fixture-secret' }))
+      .mockResolvedValueOnce(Response.json({ ...intent, status: 'processing', amount_received: 0 }))
+      .mockResolvedValueOnce(Response.json({ ...intent, status: 'succeeded', amount_received: 4000 }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const started = await request(app).post('/api/events/' + paidEvent._id + '/create-payment-intent')
+        .set('Authorization', 'Bearer ' + attendeeToken);
+      expect(started.body.paymentId).toBe(intent.id);
+      const register = () => request(app).post('/api/events/' + paidEvent._id + '/register')
+        .set('Authorization', 'Bearer ' + attendeeToken).send({ paymentId: intent.id });
+      expect((await register()).status).toBe(400);
+      expect(await Registration.countDocuments({ event: paidEvent._id })).toBe(0);
+      const completed = await register();
+      expect(completed.status).toBe(201);
+      expect(completed.body.registration).toMatchObject({
+        paymentStatus: 'completed', paymentId: intent.id, amountPaid: 40,
       });
-
-    expect(regRes.status).toBe(201);
-    expect(regRes.body.success).toBe(true);
-    expect(regRes.body.registration.paymentStatus).toBe('completed');
-    expect(regRes.body.registration.paymentId).toBe('PAY-ORD-TEST-123456');
-    expect(regRes.body.registration.amountPaid).toBe(40);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('6. Admin can retrieve and update platform Stripe credentials', async () => {

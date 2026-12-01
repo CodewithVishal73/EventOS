@@ -8,6 +8,7 @@ const emailVerificationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    purpose: { type: String, enum: ['verification', 'password_reset'], default: 'verification', required: true },
     tokenHash: {
       type: String,
       required: true,

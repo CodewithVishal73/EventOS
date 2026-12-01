@@ -62,11 +62,14 @@ export const organizerRegister = async (req, res) => {
       if (['organizer', 'admin'].includes(user.role)) {
         return res.status(400).json({ success: false, message: 'An organizer account with this email already exists' });
       }
+      if (!user.isActive || !(await user.comparePassword(password))) {
+        return res.status(400).json({ success: false, message: 'Please sign in with your existing attendee account to upgrade.' });
+      }
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
       user.role = 'organizer';
       user.organizerStatus = organizerStatus;
       if (college && !user.college) user.college = college._id;
       user.name = name || user.name;
-      user.password = password; // Pre-save bcrypt rehash
       if (isDev && !user.emailVerifiedAt) user.emailVerifiedAt = new Date();
       await user.save();
     } else {

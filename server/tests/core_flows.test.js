@@ -246,6 +246,7 @@ describe('Core Flows: Organizer Accounts & Enhanced Registration Suite', () => {
       const crypto = await import('crypto');
       const hash = crypto.createHash('sha256').update(rawToken).digest('hex');
       await EmailVerification.create({
+        purpose: 'password_reset',
         user: attendeeUser._id,
         tokenHash: hash,
         expiresAt: new Date(Date.now() + 3600000),
