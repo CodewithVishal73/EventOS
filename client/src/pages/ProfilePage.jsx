@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../lib/api';
+import { promptGoogleOAuth } from '../lib/googleAuth';
 import Container from '../ui/Container';
 import SettingsSection from '../ui/SettingsSection';
 import FormField from '../ui/FormField';
@@ -11,7 +12,7 @@ import Pill from '../ui/Pill';
 import Banner from '../ui/Banner';
 
 export default function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, setUser, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -69,15 +70,17 @@ export default function ProfilePage() {
   const handleVerifyDirect = async () => {
     setVerifyingDirect(true);
     try {
-      const res = await api.post('/auth/verify-direct');
-      if (res.data.smtpConfigured) {
-        toast.success('Verification Email Sent', res.data.message);
-      } else if (res.data.success) {
-        toast.success('Email Verified', 'Your email has been verified successfully.');
-        window.location.reload();
+      const { access_token } = await promptGoogleOAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+      const res = await api.post('/auth/verify-direct', { access_token });
+      if (res.data.user?.emailVerifiedAt) {
+        localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
+        setUser(res.data.user);
+        toast.success('Email Verified', 'You can now register for eligible events.');
+      } else {
+        toast.error('Verification Pending', 'Your account has not been verified yet.');
       }
     } catch (err) {
-      toast.error('Verification Failed', err.response?.data?.message || 'Could not verify email directly.');
+      toast.error('Verification Failed', err.response?.data?.message || err.message || 'Could not verify email directly.');
     } finally {
       setVerifyingDirect(false);
     }

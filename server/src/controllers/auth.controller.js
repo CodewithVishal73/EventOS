@@ -207,11 +207,14 @@ export const resendVerification = async (req, res) => {
 // POST /api/auth/verify-direct
 // Instant self-verification for logged-in attendees (e.g. when SMTP is not configured or offline)
 export const verifyDirect = async (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
-    req.body = { email: req.user.email };
-    return resendVerification(req, res);
-  }
   try {
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res.status(503).json({ success: false, message: 'Google verification is unavailable. Use email verification or contact the organizer.' });
+    }
+    const identity = await extractGoogleProfile(req);
+    if (!identity || identity.email !== req.user.email) {
+      return res.status(403).json({ success: false, message: 'Choose the Google account matching your attendee email address.' });
+    }
     const user = await User.findById(req.user._id).populate('college');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 

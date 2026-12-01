@@ -64,6 +64,7 @@ export async function promptGoogleOAuth(clientId) {
         const client = google.accounts.oauth2.initTokenClient({
           client_id: clientId,
           scope: 'email profile openid',
+          error_callback: () => reject(new Error('Google verification did not finish. Please try again.')),
           callback: async (tokenResponse) => {
             if (tokenResponse.error) {
               reject(new Error(tokenResponse.error_description || 'Google sign-in was cancelled.'));
