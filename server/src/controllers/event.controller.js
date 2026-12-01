@@ -337,46 +337,59 @@ export const registerForEvent = async (req, res) => {
     }
 
     const isPaidEvent = Boolean(event.isPaid || regConfig.isPaid) && (Number(event.price ?? regConfig.price ?? 0) > 0);
-    let paymentId = req.body.paymentId || (isPaidEvent ? `PAY-${crypto.randomBytes(8).toString('hex').toUpperCase()}` : null);
+    const paymentId = req.body.paymentId || (isPaidEvent ? `PAY-${crypto.randomBytes(8).toString('hex').toUpperCase()}` : null);
     const amountPaid = isPaidEvent ? Number(event.price ?? regConfig.price ?? 0) : 0;
     const paymentCurrency = String(event.currency || regConfig.currency || 'USD').toUpperCase();
     const paymentMethod = req.body.paymentMethod || (isPaidEvent ? 'stripe' : 'free');
 
-    // If live Stripe is configured and card details were provided for a Stripe payment intent, confirm with Stripe API
-    if (isPaidEvent && paymentId?.startsWith('pi_') && req.body.cardDetails) {
-      try {
-        const settings = await PlatformSettings.findOne({ key: 'system_settings' });
-        const secretKey = settings?.stripe?.secretKey || process.env.STRIPE_SECRET_KEY;
-        if (secretKey && !secretKey.includes('••••')) {
-          const { number, exp, cvc } = req.body.cardDetails;
-          const [exp_month, exp_year] = (exp || '').split('/');
-          if (number && exp_month && exp_year && cvc) {
-            const expYearFull = exp_year.trim().length === 2 ? `20${exp_year.trim()}` : exp_year.trim();
-            const stripeConfirmRes = await fetch(`https://api.stripe.com/v1/payment_intents/${paymentId}/confirm`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${secretKey.trim()}`,
-                'Content-Type': 'application/x-www-form-urlencoded',
-              },
+    if (isPaidEvent) {
+      const settings = await PlatformSettings.findOne({ key: 'system_settings' });
+      const key = settings?.stripe?.secretKey || process.env.STRIPE_SECRET_KEY;
+      if (!key && process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Paid checkout is unavailable.' });
+      }
+      if (key) {
+        if (!/^pi_[A-Za-z0-9]+$/.test(paymentId) || existing?.paymentId === paymentId) {
+          return res.status(400).json({ success: false, message: 'A new Stripe payment is required.' });
+        }
+        const url = 'https://api.stripe.com/v1/payment_intents/' + paymentId;
+        const headers = { Authorization: 'Bearer ' + key.trim() };
+        try {
+          const lookup = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+          let intent = await lookup.json();
+          const amount = Math.round(amountPaid * 100);
+          if (!lookup.ok || intent.metadata?.eventId !== String(event._id) ||
+              intent.metadata?.userId !== String(user._id) || intent.amount !== amount ||
+              intent.currency !== paymentCurrency.toLowerCase()) {
+            return res.status(400).json({ success: false, message: 'Payment does not match this registration.' });
+          }
+          if (intent.status === 'requires_payment_method' && req.body.cardDetails) {
+            const { number, exp, cvc } = req.body.cardDetails;
+            const [month, year] = String(exp || '').split('/').map(part => part.trim());
+            if (!number || !month || !year || !cvc) {
+              return res.status(400).json({ success: false, message: 'Complete card details are required.' });
+            }
+            const confirmation = await fetch(url + '/confirm', {
+              method: 'POST', headers, signal: AbortSignal.timeout(15000),
               body: new URLSearchParams({
                 'payment_method_data[type]': 'card',
-                'payment_method_data[card][number]': number.replace(/\s+/g, ''),
-                'payment_method_data[card][exp_month]': exp_month.trim(),
-                'payment_method_data[card][exp_year]': expYearFull,
-                'payment_method_data[card][cvc]': cvc.trim(),
+                'payment_method_data[card][number]': String(number).replace(/\s+/g, ''),
+                'payment_method_data[card][exp_month]': month,
+                'payment_method_data[card][exp_year]': year.length === 2 ? '20' + year : year,
+                'payment_method_data[card][cvc]': cvc,
               }),
             });
-            const stripeConfirmData = await stripeConfirmRes.json();
-            if (!stripeConfirmRes.ok) {
-              return res.status(400).json({
-                success: false,
-                message: stripeConfirmData.error?.message || 'Payment confirmation failed with Stripe',
-              });
+            intent = await confirmation.json();
+            if (!confirmation.ok) {
+              return res.status(400).json({ success: false, message: intent.error?.message || 'Payment confirmation failed.' });
             }
           }
+          if (intent.status !== 'succeeded' || intent.amount_received !== amount) {
+            return res.status(400).json({ success: false, message: 'Stripe has not confirmed this payment.' });
+          }
+        } catch {
+          return res.status(502).json({ success: false, message: 'Could not verify payment with Stripe. Please retry.' });
         }
-      } catch (stripeErr) {
-        console.error('[Stripe Confirmation Error]:', stripeErr.message);
       }
     }
 
@@ -532,17 +545,22 @@ export const createPaymentIntent = async (req, res) => {
     const settings = await PlatformSettings.findOne({ key: 'system_settings' });
     const stripeConfig = settings?.stripe || {};
 
-    const paymentOrderId = `PAY-EVT-${event._id.toString().slice(-6).toUpperCase()}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    let paymentOrderId = `PAY-EVT-${event._id.toString().slice(-6).toUpperCase()}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
     let clientSecret = null;
     let stripeActive = false;
 
-    if (stripeConfig.secretKey && !stripeConfig.secretKey.includes('••••')) {
+    const secretKey = stripeConfig.secretKey || process.env.STRIPE_SECRET_KEY;
+    if (!secretKey && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, message: 'Paid checkout is unavailable.' });
+    }
+    if (secretKey) {
       try {
         const stripeRes = await fetch('https://api.stripe.com/v1/payment_intents', {
           method: 'POST',
+          signal: AbortSignal.timeout(15000),
           headers: {
-            Authorization: `Bearer ${stripeConfig.secretKey}`,
+            Authorization: `Bearer ${secretKey.trim()}`,
             'Content-Type': 'application/x-www-form-urlencoded',
           },
           body: new URLSearchParams({
@@ -559,13 +577,14 @@ export const createPaymentIntent = async (req, res) => {
         });
 
         const stripeData = await stripeRes.json();
-        if (stripeData.id && stripeData.client_secret) {
-          paymentOrderId = stripeData.id;
-          clientSecret = stripeData.client_secret;
-          stripeActive = true;
+        if (!stripeRes.ok || !stripeData.id || !stripeData.client_secret) {
+          return res.status(502).json({ success: false, message: 'Stripe could not start checkout.' });
         }
+        paymentOrderId = stripeData.id;
+        clientSecret = stripeData.client_secret;
+        stripeActive = true;
       } catch (stripeErr) {
-        console.error('[Stripe Payment Intent Error]:', stripeErr.message);
+        return res.status(502).json({ success: false, message: 'Stripe is unavailable. Please retry.' });
       }
     }
 
@@ -574,7 +593,7 @@ export const createPaymentIntent = async (req, res) => {
       paymentId: paymentOrderId,
       clientSecret,
       stripeActive,
-      publishableKey: stripeConfig.publishableKey || '',
+      publishableKey: stripeConfig.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY || '',
       amount: price,
       currency: currency.toUpperCase(),
       eventName: event.name,

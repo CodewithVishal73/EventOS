@@ -70,7 +70,9 @@ export default function ProfilePage() {
     setVerifyingDirect(true);
     try {
       const res = await api.post('/auth/verify-direct');
-      if (res.data.success) {
+      if (res.data.smtpConfigured) {
+        toast.success('Verification Email Sent', res.data.message);
+      } else if (res.data.success) {
         toast.success('Email Verified', 'Your email has been verified successfully.');
         window.location.reload();
       }

@@ -40,6 +40,7 @@ export const register = async (req, res) => {
     const tokenHash = hashToken(rawToken);
 
     await EmailVerification.create({
+      purpose: 'verification',
       user: user._id,
       tokenHash,
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -68,11 +69,12 @@ export const verifyEmail = async (req, res) => {
     const { token } = req.body;
     const tokenHash = hashToken(token);
 
-    const record = await EmailVerification.findOne({
+    const record = await EmailVerification.findOneAndUpdate({
+      purpose: 'verification',
       tokenHash,
       usedAt: null,
       expiresAt: { $gt: new Date() },
-    });
+    }, { $set: { usedAt: new Date() } });
 
     if (!record) {
       return res.status(400).json({
@@ -80,10 +82,6 @@ export const verifyEmail = async (req, res) => {
         message: 'Invalid, expired, or already-used verification token',
       });
     }
-
-    // Mark token as used
-    record.usedAt = new Date();
-    await record.save();
 
     const user = await User.findById(record.user);
     if (!user) {
@@ -117,81 +115,41 @@ export const verifyEmail = async (req, res) => {
 
 // Helper to parse Google OAuth credential (JWT) or direct profile
 export async function extractGoogleProfile(req) {
-  const { credential, profile, access_token, token } = req.body;
+  const { credential, access_token, token } = req.body;
+  const candidate = credential || token;
+  const idToken = typeof candidate === 'string' && candidate.split('.').length === 3;
+  const value = idToken ? candidate : access_token || candidate;
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId || typeof value !== 'string' || !value) return null;
 
-  if (profile && profile.email) {
-    return {
-      email: profile.email.toLowerCase().trim(),
-      name: profile.name || 'Google User',
-      picture: profile.picture || profile.avatar || null,
-      googleId: profile.sub || profile.id || profile.googleId || null,
-    };
-  }
-
-  // 1. Try decoding standard JWT ID token
-  const idToken = credential || token;
-  if (idToken && typeof idToken === 'string' && idToken.includes('.')) {
-    try {
-      const parts = idToken.split('.');
-      if (parts.length === 3) {
-        const payloadBuf = Buffer.from(parts[1], 'base64');
-        const payload = JSON.parse(payloadBuf.toString('utf8'));
-        if (payload.email) {
-          return {
-            email: payload.email.toLowerCase().trim(),
-            name: payload.name || payload.given_name || 'Google User',
-            picture: payload.picture || null,
-            googleId: payload.sub || null,
-          };
-        }
-      }
-    } catch {
-      // Fall through to tokeninfo check if needed
-    }
-
-    // Fallback to Google tokeninfo API
-    try {
-      const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.email) {
-          return {
-            email: data.email.toLowerCase().trim(),
-            name: data.name || 'Google User',
-            picture: data.picture || null,
-            googleId: data.sub || null,
-          };
-        }
-      }
-    } catch {
-      // Ignore network errors
-    }
-  }
-
-  // 2. Try Google OAuth 2.0 Access Token
-  const oauthAccessToken = access_token || (idToken && !idToken.includes('.') ? idToken : null);
-  if (oauthAccessToken && typeof oauthAccessToken === 'string') {
-    try {
-      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${oauthAccessToken}` },
+  try {
+    const url = new URL('https://oauth2.googleapis.com/tokeninfo');
+    url.searchParams.set(idToken ? 'id_token' : 'access_token', value);
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const claims = await response.json();
+    if ((claims.aud || claims.audience) !== clientId) return null;
+    let identity = claims;
+    if (idToken) {
+      if (!['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
+          !(Number(claims.exp) > Date.now() / 1000)) return null;
+    } else {
+      const info = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: 'Bearer ' + value }, signal: AbortSignal.timeout(8000),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.email) {
-          return {
-            email: data.email.toLowerCase().trim(),
-            name: data.name || data.given_name || 'Google User',
-            picture: data.picture || null,
-            googleId: data.sub || null,
-          };
-        }
-      }
-    } catch {
-      // Ignore network errors
+      if (!info.ok) return null;
+      identity = await info.json();
     }
+    if (!identity.sub || !identity.email || String(identity.email_verified) !== 'true') return null;
+    return {
+      email: identity.email.toLowerCase().trim(),
+      name: identity.name || identity.given_name || 'Google User',
+      picture: identity.picture || null,
+      googleId: identity.sub,
+    };
+  } catch {
+    return null;
   }
-
-  return null;
 }
 
 // POST /api/auth/resend-verification
@@ -202,6 +160,10 @@ export const resendVerification = async (req, res) => {
 
     const user = await User.findOne({ email: cleanEmail });
 
+    const config = await getEffectiveSmtpConfig();
+    if (!config.isConfigured && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, message: 'Email service is unavailable. Please try again later.' });
+    }
     let rawToken = null;
     let verifyUrl = null;
 
@@ -209,7 +171,7 @@ export const resendVerification = async (req, res) => {
     if (user && !user.emailVerifiedAt) {
       // Invalidate existing active tokens
       await EmailVerification.updateMany(
-        { user: user._id, usedAt: null },
+        { user: user._id, purpose: "verification", usedAt: null },
         { usedAt: new Date() }
       );
 
@@ -217,6 +179,7 @@ export const resendVerification = async (req, res) => {
       const tokenHash = hashToken(rawToken);
 
       await EmailVerification.create({
+        purpose: 'verification',
         user: user._id,
         tokenHash,
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -228,16 +191,13 @@ export const resendVerification = async (req, res) => {
       });
     }
 
-    const config = await getEffectiveSmtpConfig();
-
     res.json({
       success: true,
-      message: config.isConfigured
+      message: config.isConfigured || process.env.NODE_ENV === 'production'
         ? 'If an account exists with this email address, a verification link has been sent.'
         : 'Verification link generated (SMTP not configured). You can verify directly below!',
       smtpConfigured: Boolean(config.isConfigured),
-      verifyUrl,
-      token: rawToken,
+      ...(process.env.NODE_ENV !== 'production' && !config.isConfigured ? { verifyUrl, token: rawToken } : {}),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -247,6 +207,10 @@ export const resendVerification = async (req, res) => {
 // POST /api/auth/verify-direct
 // Instant self-verification for logged-in attendees (e.g. when SMTP is not configured or offline)
 export const verifyDirect = async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    req.body = { email: req.user.email };
+    return resendVerification(req, res);
+  }
   try {
     const user = await User.findById(req.user._id).populate('college');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
@@ -507,7 +471,7 @@ export const forgotPassword = async (req, res) => {
 
     if (user) {
       await EmailVerification.updateMany(
-        { user: user._id, usedAt: null },
+        { user: user._id, purpose: "password_reset", usedAt: null },
         { usedAt: new Date() }
       );
 
@@ -515,6 +479,7 @@ export const forgotPassword = async (req, res) => {
       const tokenHash = hashToken(rawToken);
 
       await EmailVerification.create({
+        purpose: 'password_reset',
         user: user._id,
         tokenHash,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
@@ -546,11 +511,12 @@ export const resetPassword = async (req, res) => {
     }
 
     const tokenHash = hashToken(token);
-    const record = await EmailVerification.findOne({
+    const record = await EmailVerification.findOneAndUpdate({
+      purpose: 'password_reset',
       tokenHash,
       usedAt: null,
       expiresAt: { $gt: new Date() },
-    });
+    }, { $set: { usedAt: new Date() } });
 
     if (!record) {
       return res.status(400).json({
@@ -565,9 +531,6 @@ export const resetPassword = async (req, res) => {
     user.password = password;
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
-
-    record.usedAt = new Date();
-    await record.save();
 
     res.json({
       success: true,

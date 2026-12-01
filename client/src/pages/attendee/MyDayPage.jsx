@@ -10,6 +10,7 @@ import {
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToast } from '../../context/ToastContext';
 import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
 import EmptyTicket from '../../ui/EmptyTicket';
 import Button from '../../ui/Button';
 import Pill from '../../ui/Pill';

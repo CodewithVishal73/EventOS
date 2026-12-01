@@ -3,12 +3,6 @@
  * Automated persona-based crawler and route verification suite.
  * Enforces G4: Runs exclusively against mongodb-memory-server, stripping MONGODB_URI.
  */
-import path from 'path';
-import os from 'os';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // Strip MONGODB_URI immediately
 delete process.env.MONGODB_URI;
@@ -19,7 +13,7 @@ import { MongoMemoryServer } from '../server/node_modules/mongodb-memory-server/
 import mongoose from '../server/node_modules/mongoose/index.js';
 import bcrypt from '../server/node_modules/bcryptjs/index.js';
 import jwt from '../server/node_modules/jsonwebtoken/index.js';
-import { app, httpServer } from '../server/src/app.js';
+
 import User from '../server/src/models/User.model.js';
 import College from '../server/src/models/College.model.js';
 import Event from '../server/src/models/Event.model.js';
@@ -33,24 +27,16 @@ async function main() {
   console.log('EventOS Persona-Based E2E Crawler & Route Verification');
   console.log('='.repeat(60));
 
-  const localMongodPath = path.join(
-    os.homedir(),
-    '.cache',
-    'mongodb-binaries',
-    'mongodb-win32-x86_64-windows-7.0.14',
-    'bin',
-    'mongod.exe'
-  );
-
   console.log('📦 Starting in-memory MongoDB server...');
   const mongod = await MongoMemoryServer.create({
     binary: {
       version: '7.0.14',
-      systemBinary: localMongodPath,
     },
   });
 
   const uri = mongod.getUri();
+  process.env.MONGODB_URI = uri;
+  const { httpServer } = await import('../server/src/app.js');
   await mongoose.connect(uri);
   console.log('✅ In-memory database connected.');
 
