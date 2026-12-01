@@ -33,12 +33,13 @@ export function validateEnv() {
     }
   }
 
-  // In production, check SMTP setup (can be set via env or configured via Master Admin Settings)
+  // In production, check email transport (Brevo HTTPS API preferred on Render, or SMTP)
   if (process.env.NODE_ENV === 'production') {
+    const hasBrevo = Boolean(process.env.BREVO_API_KEY?.trim());
     const missingSmtp = SMTP_REQUIRED.filter((key) => !process.env[key]);
-    if (missingSmtp.length > 0) {
-      console.warn(`\n⚠️  WARNING: SMTP environment variables not set: ${missingSmtp.join(', ')}`);
-      console.warn('   Emails will use dev fallback or PlatformSettings configured in Master Admin.\n');
+    if (!hasBrevo && missingSmtp.length > 0) {
+      console.warn(`\n⚠️  WARNING: BREVO_API_KEY is not set and SMTP variables are missing (${missingSmtp.join(', ')}).`);
+      console.warn('   Configure BREVO_API_KEY (+ BREVO_SENDER_EMAIL) for production email delivery.\n');
     }
   }
 }

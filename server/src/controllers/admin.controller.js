@@ -122,7 +122,9 @@ export const createOrganizerInvite = async (req, res) => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
     });
 
-    await sendOrganizerInviteEmail(email, rawToken, college.name, eventDoc?.name);
+    sendOrganizerInviteEmail(email, rawToken, college.name, eventDoc?.name).catch((mailErr) => {
+      console.error('[Organizer Invite Email Error]:', mailErr.message);
+    });
 
     await recordAudit({
       event: eventDoc?._id || null,

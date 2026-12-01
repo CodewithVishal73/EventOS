@@ -1,7 +1,35 @@
 import nodemailer from 'nodemailer';
 import PlatformSettings from '../models/PlatformSettings.model.js';
 
-const getBaseUrl = () => process.env.APP_BASE_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+
+export const getBaseUrl = () => {
+  const raw = process.env.APP_BASE_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+  const firstOrigin = String(raw)
+    .split(',')
+    .map((s) => s.trim())
+    .find(Boolean);
+  return (firstOrigin || 'http://localhost:5173').replace(/\/+$/, '');
+};
+
+function parseSender(config) {
+  const envSenderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
+  const envSenderName = process.env.BREVO_SENDER_NAME?.trim();
+
+  let fallbackName = config?.fromName || 'EventOS';
+  let fallbackEmail = config?.fromEmail || 'no-reply@eventos.io';
+
+  const match = String(fallbackEmail).match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>\s*$/);
+  if (match) {
+    fallbackName = match[1].trim() || fallbackName;
+    fallbackEmail = match[2].trim();
+  }
+
+  return {
+    name: envSenderName || fallbackName,
+    email: envSenderEmail || fallbackEmail,
+  };
+}
 
 let cachedTransporter = null;
 let lastLoadedConfig = null;
@@ -48,22 +76,41 @@ export async function getEffectiveSmtpConfig() {
     // Database lookup might fail if running before DB connect or in offline test
   }
 
-  // Fallback to process.env
+  // Fallback to Brevo HTTPS API or SMTP in process.env
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
     let fromEmail = process.env.MAIL_FROM;
     if ((!fromEmail || fromEmail === 'no-reply@eventos.io') && process.env.SMTP_HOST.toLowerCase().includes('zoho')) {
       fromEmail = process.env.SMTP_USER;
     }
     return {
-      source: 'environment',
+      source: brevoApiKey ? 'brevo+environment' : 'environment',
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT) || 587,
       secure: Number(process.env.SMTP_PORT) === 465,
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
-      fromName: 'EventOS',
-      fromEmail: fromEmail || process.env.SMTP_USER || 'no-reply@eventos.io',
+      fromName: process.env.BREVO_SENDER_NAME?.trim() || 'EventOS',
+      fromEmail: process.env.BREVO_SENDER_EMAIL?.trim() || fromEmail || process.env.SMTP_USER || 'no-reply@eventos.io',
       isConfigured: true,
+      brevoConfigured: Boolean(brevoApiKey),
+      templates: null,
+    };
+  }
+
+  if (brevoApiKey) {
+    return {
+      source: 'brevo',
+      host: 'api.brevo.com',
+      port: 443,
+      secure: true,
+      user: '',
+      pass: '',
+      fromName: process.env.BREVO_SENDER_NAME?.trim() || 'EventOS',
+      fromEmail: process.env.BREVO_SENDER_EMAIL?.trim() || process.env.MAIL_FROM || 'no-reply@eventos.io',
+      isConfigured: true,
+      brevoConfigured: true,
       templates: null,
     };
   }
@@ -78,6 +125,7 @@ export async function getEffectiveSmtpConfig() {
     fromName: 'EventOS',
     fromEmail: 'no-reply@eventos.io',
     isConfigured: false,
+    brevoConfigured: false,
     templates: null,
   };
 }
@@ -142,7 +190,61 @@ export function invalidateTransporterCache() {
 }
 
 /**
- * Helper to dispatch email via transporter or dev fallback
+ * Send transactional email via Brevo HTTPS API (POST /v3/smtp/email).
+ * Works on Render free tier where outbound SMTP ports (25/465/587) are blocked.
+ */
+export async function sendViaBrevoApi({ to, subject, html, text, sender }) {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('BREVO_API_KEY is not configured');
+  }
+
+  const plainText = text || html?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || subject;
+
+  const response = await fetch(BREVO_API_URL, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey,
+    },
+    body: JSON.stringify({
+      sender: {
+        name: sender.name,
+        email: sender.email,
+      },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: plainText,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  const rawBody = await response.text();
+  let parsedBody = null;
+  try {
+    parsedBody = rawBody ? JSON.parse(rawBody) : null;
+  } catch {
+    parsedBody = null;
+  }
+
+  if (!response.ok) {
+    const errMsg = parsedBody?.message || parsedBody?.code || rawBody || `HTTP ${response.status}`;
+    throw new Error(`Brevo API error (${response.status}): ${errMsg}`);
+  }
+
+  console.log(`[Brevo] Accepted email to ${to} (messageId: ${parsedBody?.messageId || 'n/a'})`);
+  return {
+    provider: 'brevo',
+    accepted: true,
+    messageId: parsedBody?.messageId || null,
+    to,
+  };
+}
+
+/**
+ * Helper to dispatch email via Brevo HTTPS API, SMTP transporter, or dev fallback
  */
 function senderAddress(config) {
   const address = config.fromEmail || config.user;
@@ -151,13 +253,24 @@ function senderAddress(config) {
 
 async function dispatchEmail({ to, subject, html, text, verifyUrl = null }) {
   const config = await getEffectiveSmtpConfig();
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+
+  // 1. Prefer Brevo HTTPS API when configured (safe on Render free plan)
+  if (brevoApiKey) {
+    const sender = parseSender(config);
+    return sendViaBrevoApi({ to, subject, html, text, sender });
+  }
+
+  // 2. Fallback to configured SMTP transporter (local or paid host)
   const transporter = await getTransporter();
 
   if (!transporter) {
-    if (process.env.NODE_ENV === 'production') throw new Error('SMTP is not configured');
-    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('No email transport configured (set BREVO_API_KEY or SMTP settings)');
+    }
+    if (process.env.NODE_ENV !== 'test') {
       console.log(`\n========================================================`);
-      console.log(`✉️  [DEV MAIL FALLBACK - NO SMTP CONFIGURED]`);
+      console.log(`✉️  [DEV MAIL FALLBACK - NO EMAIL TRANSPORT CONFIGURED]`);
       console.log(`   To: ${to}`);
       console.log(`   Subject: ${subject}`);
       if (verifyUrl) {
@@ -206,7 +319,7 @@ export async function sendVerificationEmail(to, token, name = 'Attendee') {
     vars
   );
 
-  return dispatchEmail({ to, subject, html });
+  return dispatchEmail({ to, subject, html, verifyUrl });
 }
 
 /**
@@ -268,7 +381,7 @@ export async function sendOrganizerInviteEmail(to, token, collegeName = 'your co
     vars
   );
 
-  return dispatchEmail({ to, subject, html });
+  return dispatchEmail({ to, subject, html, verifyUrl: inviteUrl });
 }
 
 /**
