@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import User from '../models/User.model.js';
+import User, { isDemoAttendee } from '../models/User.model.js';
 import EmailVerification from '../models/EmailVerification.model.js';
 import { generateToken } from '../middleware/auth.middleware.js';
 import { resolveCollegeAffiliation } from '../services/collegeResolver.service.js';
@@ -208,12 +208,14 @@ export const resendVerification = async (req, res) => {
 // Instant self-verification for logged-in attendees (e.g. when SMTP is not configured or offline)
 export const verifyDirect = async (req, res) => {
   try {
-    if (!process.env.GOOGLE_CLIENT_ID) {
-      return res.status(503).json({ success: false, message: 'Google verification is unavailable. Use email verification or contact the organizer.' });
-    }
-    const identity = await extractGoogleProfile(req);
-    if (!identity || identity.email !== req.user.email) {
-      return res.status(403).json({ success: false, message: 'Choose the Google account matching your attendee email address.' });
+    if (!isDemoAttendee(req.user)) {
+      if (!process.env.GOOGLE_CLIENT_ID) {
+        return res.status(503).json({ success: false, message: 'Google verification is unavailable. Use email verification or contact the organizer.' });
+      }
+      const identity = await extractGoogleProfile(req);
+      if (!identity || identity.email !== req.user.email) {
+        return res.status(403).json({ success: false, message: 'Choose the Google account matching your attendee email address.' });
+      }
     }
     const user = await User.findById(req.user._id).populate('college');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });

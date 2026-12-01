@@ -24,3 +24,15 @@ it.each([true, false])('checks that Google verified the signed-in mailbox (match
     expect(user.save).not.toHaveBeenCalled();
   }
 });
+
+it('verifies the configured demo attendee without external credentials', async () => {
+  vi.stubEnv('DEMO_ATTENDEE_ID', 'fixture');
+  vi.stubEnv('GOOGLE_CLIENT_ID', '');
+  const user = { _id: 'fixture', role: 'attendee', email: 'demo@example.test', save: vi.fn(), populate: vi.fn(), toJSON: () => ({}) };
+  vi.spyOn(User, 'findById').mockReturnValue({ populate: async () => user });
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+  await verifyDirect({ user, body: {} }, res);
+  expect(user.emailVerifiedAt).toBeInstanceOf(Date);
+  expect(user.save).toHaveBeenCalledOnce();
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+});

@@ -70,8 +70,10 @@ export default function ProfilePage() {
   const handleVerifyDirect = async () => {
     setVerifyingDirect(true);
     try {
-      const { access_token } = await promptGoogleOAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID);
-      const res = await api.post('/auth/verify-direct', { access_token });
+      const credentials = user.demoDirectVerification
+        ? {}
+        : await promptGoogleOAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+      const res = await api.post('/auth/verify-direct', { access_token: credentials.access_token });
       if (res.data.user?.emailVerifiedAt) {
         localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
         setUser(res.data.user);

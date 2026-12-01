@@ -85,10 +85,16 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
+export function isDemoAttendee(user) {
+  return user.role === 'attendee' && Boolean(process.env.DEMO_ATTENDEE_ID) &&
+    String(user._id) === process.env.DEMO_ATTENDEE_ID.trim();
+}
+
 // Remove password from JSON output
 userSchema.methods.toJSON = function () {
   const user = this.toObject();
   delete user.password;
+  if (isDemoAttendee(this)) user.demoDirectVerification = true;
   return user;
 };
 
