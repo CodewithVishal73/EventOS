@@ -160,6 +160,7 @@ export function AuthProvider({ children }) {
         user,
         setUser,
         organizerUser,
+        setOrganizerUser,
         loading,
         login,
         register,

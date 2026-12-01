@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    organizerConfirmed: { type: Boolean, default: false },
     attendeeConfirmed: { type: Boolean, default: false },
     emailVerifiedAt: {
       type: Date,

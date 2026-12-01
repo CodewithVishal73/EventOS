@@ -378,3 +378,15 @@ export const googleAuthOrganizer = async (req, res) => {
   }
 };
 
+
+export const confirmOrganizer = async (req, res, next) => {
+  try {
+    const user = await User.findOneAndUpdate({
+      _id: req.user._id, role: 'organizer', organizerStatus: 'approved', isActive: true,
+    }, { $set: { organizerConfirmed: true } }, { new: true }).populate('college');
+    if (!user) return res.status(403).json({ success: false, message: 'Organizer approval is required.' });
+    res.json({ success: true, user: user.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};

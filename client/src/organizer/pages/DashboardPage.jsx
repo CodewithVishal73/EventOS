@@ -13,12 +13,26 @@ import Pill from '../../ui/Pill';
 import { StatFigures } from '../../ui/DashboardPieces';
 
 export default function DashboardPage() {
-  const { organizerUser } = useAuth();
+  const { organizerUser, setOrganizerUser } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [confirming, setConfirming] = useState(false);
+  async function confirmOrganizer() {
+    setConfirming(true);
+    try {
+      const { data } = await api.post('/organizer/auth/verify-direct');
+      localStorage.setItem('eventos_organizer_user', JSON.stringify(data.user));
+      setOrganizerUser(data.user);
+    } catch (err) {
+      toast.error('Verification failed', err.response?.data?.message || 'Please try again.');
+    } finally {
+      setConfirming(false);
+    }
+  }
 
   // Filters
   const [search, setSearch] = useState('');
@@ -146,6 +160,11 @@ export default function DashboardPage() {
             <div style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
               {organizerUser?.college ? `Affiliated with ${organizerUser.college.name}` : 'Independent Host Account'}
             </div>
+            {organizerUser?.role === 'organizer' && (
+              organizerUser.organizerConfirmed || organizerUser.emailVerifiedAt
+                ? <Pill variant="in">Organizer verified</Pill>
+                : <Button size="sm" variant="secondary" onClick={confirmOrganizer} loading={confirming}>Verify directly</Button>
+            )}
           </div>
 
           <div style={{ background: 'var(--color-paper)', padding: 'var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)' }}>
