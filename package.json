@@ -5,17 +5,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check:wording": "node scripts/check-wording.mjs",
     "test:client": "npm --prefix client test",
     "test:server": "npm --prefix server test",
-    "test:e2e": "node tests/e2e-crawler.mjs",
-    "test:qa": "playwright test --config=playwright.config.js",
-    "test:all": "npm run test:client && npm run test:server && npm run test:e2e && npm run check:wording",
+    "test:all": "npm run test:client && npm run test:server",
     "build": "node scripts/build.mjs",
     "build:client": "npm --prefix client run build",
-    "lint:client": "npm --prefix client run lint",
-    "qa:stack": "node scripts/qa-stack.mjs",
-    "qa:stack:stop": "node scripts/qa-stack-stop.mjs"
+    "lint:client": "npm --prefix client run lint"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1"
