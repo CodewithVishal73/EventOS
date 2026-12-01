@@ -91,7 +91,9 @@ export const organizerRegister = async (req, res) => {
           tokenHash,
           expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
         });
-        await sendVerificationEmail(user.email, rawToken);
+        sendVerificationEmail(user.email, rawToken, user.name).catch((mailErr) => {
+          console.error('[Organizer Verification Email Error]:', mailErr.message);
+        });
       }
     }
 
