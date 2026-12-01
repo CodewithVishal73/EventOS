@@ -45,8 +45,10 @@ export const register = async (req, res) => {
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
 
-    // Send or log verification email
-    await sendVerificationEmail(user.email, rawToken);
+    // Send or log verification email asynchronously so slow/blocked SMTP never times out signup
+    sendVerificationEmail(user.email, rawToken, user.name).catch((mailErr) => {
+      console.error('[Verification Email Error]:', mailErr.message);
+    });
 
     res.status(201).json({
       success: true,
@@ -221,7 +223,9 @@ export const resendVerification = async (req, res) => {
       });
 
       verifyUrl = `${process.env.APP_BASE_URL || process.env.CLIENT_URL || 'http://localhost:5173'}/verify-email?token=${rawToken}`;
-      await sendVerificationEmail(user.email, rawToken);
+      sendVerificationEmail(user.email, rawToken, user.name).catch((mailErr) => {
+        console.error('[Resend Verification Email Error]:', mailErr.message);
+      });
     }
 
     const config = await getEffectiveSmtpConfig();
@@ -516,7 +520,9 @@ export const forgotPassword = async (req, res) => {
         expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
       });
 
-      await sendPasswordResetEmail(user.email, rawToken, user.name);
+      sendPasswordResetEmail(user.email, rawToken, user.name).catch((mailErr) => {
+        console.error('[Password Reset Email Error]:', mailErr.message);
+      });
     }
 
     res.json({
