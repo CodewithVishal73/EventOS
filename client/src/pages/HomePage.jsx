@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
+import { formatMoney } from '../lib/currency';
 import { useAuth } from '../context/AuthContext';
 import EventCard from '../ui/EventCard';
 import Pill from '../ui/Pill';
@@ -264,7 +265,7 @@ export default function HomePage() {
                         ev.status === 'live' ? (
                           <Pill variant="live">Live now</Pill>
                         ) : ev.isPaid && ev.price > 0 ? (
-                          <Pill variant="neutral">{`$${ev.price}`}</Pill>
+                          <Pill variant="neutral">{formatMoney(ev.price, ev.currency)}</Pill>
                         ) : (
                           <Pill variant="in">Free</Pill>
                         )

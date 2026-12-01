@@ -167,7 +167,7 @@ export default function TabDocuments({ event, permissions = [], userRole = '', o
             Event Documents & Rulebooks
           </h2>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Attach brochures, rulebooks, problem statements, and campus permission letters.
+            Attach brochures, rulebooks, problem statements, and venue permission letters.
           </p>
         </div>
 

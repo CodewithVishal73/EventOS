@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
+import { formatMoney } from '../../../lib/currency';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import FormField from '../../components/FormField';
@@ -495,13 +496,13 @@ export default function EventWizardPage() {
                 onChange={(e) => handleTypeChange(e.target.value)}
                 hint="Controls section presets and default features"
               >
-              <option value="fest">College Fest (Multi-activity)</option>
+              <option value="fest">Fest / Festival (Multi-activity)</option>
               <option value="hackathon">Hackathon</option>
               <option value="workshop">Hands-on Workshop</option>
-              <option value="conference">Academic Conference</option>
+              <option value="conference">Conference</option>
               <option value="exhibition">Exhibition / Product Showcase</option>
               <option value="sports">Sports Tournament</option>
-              <option value="other">Other Campus Event</option>
+              <option value="other">Other Event</option>
             </FormField>
 
             <FormField
@@ -987,7 +988,7 @@ export default function EventWizardPage() {
             <div className={styles.sectionGrid}>
               {[
                 { key: 'schedule', label: '📅 Detailed Schedule', desc: 'Sub-events, tracks & sessions' },
-                { key: 'map', label: '🗺️ Map & Zones', desc: 'Campus map pins and zone markers' },
+                { key: 'map', label: '🗺️ Map & Zones', desc: 'Venue map pins and zone markers' },
                 { key: 'faqs', label: '❓ FAQs', desc: 'Frequently asked questions' },
                 { key: 'rules', label: '📜 Rules & Guidelines', desc: 'Official event guidelines' },
                 { key: 'documents', label: '📁 Documents & Rulebooks', desc: 'PDF rulebooks and brochures' },
@@ -1128,7 +1129,7 @@ export default function EventWizardPage() {
               venue={formData.venueName.trim() || 'Venue not set yet'}
               pill={
                 formData.isPaid && formData.price > 0 ? (
-                  <Pill variant="neutral">{`$${formData.price}`}</Pill>
+                  <Pill variant="neutral">{formatMoney(formData.price, formData.currency)}</Pill>
                 ) : (
                   <Pill variant="in">Free</Pill>
                 )
