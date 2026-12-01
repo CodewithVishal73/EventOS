@@ -225,11 +225,14 @@ export default function TabDetails({ event, permissions = [], userRole = '', onR
             onChange={(e) => update('eventType', e.target.value)}
           >
             <option value="fest">Fest / Festival</option>
+            <option value="concert">Music / Concert</option>
             <option value="hackathon">Hackathon</option>
             <option value="workshop">Workshop</option>
             <option value="conference">Conference</option>
             <option value="exhibition">Exhibition</option>
             <option value="sports">Sports</option>
+            <option value="meetup">Meetup</option>
+            <option value="webinar">Webinar</option>
             <option value="other">Other</option>
           </FormField>
 
