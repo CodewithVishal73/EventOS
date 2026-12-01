@@ -564,7 +564,8 @@ export const createPaymentIntent = async (req, res) => {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
           body: new URLSearchParams({
-            'payment_method_types[]': 'card',
+            'automatic_payment_methods[enabled]': 'true',
+            'automatic_payment_methods[allow_redirects]': 'never',
             amount: String(Math.round(price * 100)),
             currency,
             description: `Registration for ${event.name}`,
@@ -579,7 +580,13 @@ export const createPaymentIntent = async (req, res) => {
 
         const stripeData = await stripeRes.json();
         if (!stripeRes.ok || !stripeData.id || !stripeData.client_secret) {
-          return res.status(502).json({ success: false, message: 'Stripe could not start checkout.' });
+          const requestId = stripeRes.headers.get('request-id');
+          console.error('[Stripe checkout initialization]', {
+            status: stripeRes.status, requestId,
+            code: stripeData.error?.code, type: stripeData.error?.type, param: stripeData.error?.param,
+          });
+          const reference = requestId ? ' Reference: ' + requestId : '';
+          return res.status(502).json({ success: false, message: 'Stripe could not start checkout.' + reference });
         }
         paymentOrderId = stripeData.id;
         clientSecret = stripeData.client_secret;
