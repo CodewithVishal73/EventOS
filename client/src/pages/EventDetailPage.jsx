@@ -1,3 +1,4 @@
+import TicketPaymentForm from '../components/TicketPaymentForm';
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
@@ -43,7 +44,6 @@ export default function EventDetailPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentData, setPaymentData] = useState(null);
-  const [cardDetails, setCardDetails] = useState({ number: '', exp: '', cvc: '', name: '' });
 
   // Offline Pack state
   const [hasPack, setHasPack] = useState(false);
@@ -198,7 +198,7 @@ export default function EventDetailPage() {
       try {
         const intentRes = await api.post(`/events/${id}/create-payment-intent`);
         if (intentRes.data.success) {
-          setPaymentData(intentRes.data);
+          setPaymentData({ ...intentRes.data, displayAmount: formatMoney(intentRes.data.amount, intentRes.data.currency) });
           setShowPaymentModal(true);
         }
       } catch (err) {
@@ -213,14 +213,13 @@ export default function EventDetailPage() {
     await executeRegister(formattedAnswers, null);
   };
 
-  const executeRegister = async (formattedAnswers = [], paymentId = null, card = null) => {
+  const executeRegister = async (formattedAnswers = [], paymentId = null) => {
     setRegistering(true);
     try {
       const res = await api.post(`/events/${id}/register`, {
         answers: formattedAnswers,
         paymentId: paymentId || undefined,
         paymentMethod: paymentId ? 'stripe' : 'free',
-        cardDetails: card || undefined,
       });
 
       if (res.data.success) {
@@ -245,65 +244,6 @@ export default function EventDetailPage() {
       toast.error('Registration Failed', err.response?.data?.message || 'Could not complete registration.');
     } finally {
       setRegistering(false);
-      setPaymentLoading(false);
-    }
-  };
-
-  const handleProcessPayment = async (e) => {
-    e.preventDefault();
-    const cleanNumber = (cardDetails.number || '').replace(/\D/g, '');
-    if (!cleanNumber || cleanNumber.length < 13 || cleanNumber.length > 19) {
-      toast.warning('Invalid Card Number', 'Please enter a valid debit or credit card number.');
-      return;
-    }
-
-    // Luhn checksum algorithm (validates standard Visa, Mastercard, Amex, RuPay digits)
-    let sum = 0;
-    let shouldDouble = false;
-    for (let i = cleanNumber.length - 1; i >= 0; i--) {
-      let digit = parseInt(cleanNumber.charAt(i), 10);
-      if (shouldDouble) {
-        digit *= 2;
-        if (digit > 9) digit -= 9;
-      }
-      sum += digit;
-      shouldDouble = !shouldDouble;
-    }
-    if (sum % 10 !== 0) {
-      toast.error('Card Number Invalid', 'The card number you entered failed checksum validation. Please check your card number.');
-      return;
-    }
-
-    // Validate Expiry (MM/YY)
-    const expParts = (cardDetails.exp || '').split('/');
-    if (expParts.length !== 2) {
-      toast.warning('Invalid Expiry', 'Please enter expiration date as MM/YY.');
-      return;
-    }
-    const expMonth = parseInt(expParts[0], 10);
-    const expYear = parseInt(expParts[1], 10);
-    if (isNaN(expMonth) || isNaN(expYear) || expMonth < 1 || expMonth > 12) {
-      toast.warning('Invalid Expiry Month', 'Expiration month must be between 01 and 12.');
-      return;
-    }
-    const fullExpYear = expYear < 100 ? 2000 + expYear : expYear;
-    if (new Date(fullExpYear, expMonth, 0) < new Date()) {
-      toast.error('Card Expired', 'This card has already expired. Please use a valid card.');
-      return;
-    }
-
-    // Validate CVC
-    const cleanCvc = (cardDetails.cvc || '').replace(/\D/g, '');
-    if (cleanCvc.length < 3 || cleanCvc.length > 4) {
-      toast.warning('Invalid CVC', 'Please enter a 3 or 4-digit security code (CVC/CVV).');
-      return;
-    }
-
-    setPaymentLoading(true);
-    try {
-      await executeRegister(pendingAnswers, paymentData?.paymentId || `PAY-${Date.now()}`, cardDetails);
-    } catch (err) {
-      toast.error('Payment Failed', err.message || 'Payment processing error.');
       setPaymentLoading(false);
     }
   };
@@ -924,6 +864,7 @@ export default function EventDetailPage() {
               </h3>
               <button
                 type="button"
+                disabled={paymentLoading}
                 onClick={() => setShowPaymentModal(false)}
                 style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: 'var(--color-muted)' }}
               >
@@ -949,84 +890,13 @@ export default function EventDetailPage() {
               </div>
             </div>
 
-            {/* Payment Form */}
-            <form onSubmit={handleProcessPayment} style={{ padding: '24px' }}>
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
-                  Name on card
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={cardDetails.name || user?.name || ''}
-                  onChange={(e) => setCardDetails({ ...cardDetails, name: e.target.value })}
-                  placeholder="Cardholder name"
-                  className="ctl"
-                />
-              </div>
-
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
-                  Card number
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength="19"
-                  value={cardDetails.number}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
-                    setCardDetails({ ...cardDetails, number: val });
-                  }}
-                  placeholder="4242 4242 4242 4242"
-                  className="ctl font-mono"
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
-                    Expires (MM/YY)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength="5"
-                    value={cardDetails.exp}
-                    onChange={(e) => {
-                      let val = e.target.value.replace(/\D/g, '');
-                      if (val.length > 2) val = val.slice(0, 2) + '/' + val.slice(2, 4);
-                      setCardDetails({ ...cardDetails, exp: val });
-                    }}
-                    placeholder="12/28"
-                    className="ctl font-mono"
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-ink)', marginBottom: '8px' }}>
-                    CVC
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    maxLength="4"
-                    value={cardDetails.cvc}
-                    onChange={(e) => setCardDetails({ ...cardDetails, cvc: e.target.value.replace(/\D/g, '') })}
-                    placeholder="123"
-                    className="ctl font-mono"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '24px' }}>
-                <Button type="button" variant="secondary" onClick={() => setShowPaymentModal(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={paymentLoading || registering}>
-                  {paymentLoading ? 'Authorizing...' : `Pay ${formatMoney(paymentData?.amount ?? event.price, paymentData?.currency || event.currency)}`}
-                </Button>
-              </div>
-            </form>
+            <TicketPaymentForm
+              order={paymentData}
+              name={user?.name || ''}
+              onRegister={(paymentId) => executeRegister(pendingAnswers, paymentId)}
+              onCancel={() => setShowPaymentModal(false)}
+              onBusy={setPaymentLoading}
+            />
           </div>
         </div>
       )}

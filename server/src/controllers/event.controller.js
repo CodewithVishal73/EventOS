@@ -356,33 +356,12 @@ export const registerForEvent = async (req, res) => {
         const headers = { Authorization: 'Bearer ' + key.trim() };
         try {
           const lookup = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
-          let intent = await lookup.json();
+          const intent = await lookup.json();
           const amount = Math.round(amountPaid * 100);
           if (!lookup.ok || intent.metadata?.eventId !== String(event._id) ||
               intent.metadata?.userId !== String(user._id) || intent.amount !== amount ||
               intent.currency !== paymentCurrency.toLowerCase()) {
             return res.status(400).json({ success: false, message: 'Payment does not match this registration.' });
-          }
-          if (intent.status === 'requires_payment_method' && req.body.cardDetails) {
-            const { number, exp, cvc } = req.body.cardDetails;
-            const [month, year] = String(exp || '').split('/').map(part => part.trim());
-            if (!number || !month || !year || !cvc) {
-              return res.status(400).json({ success: false, message: 'Complete card details are required.' });
-            }
-            const confirmation = await fetch(url + '/confirm', {
-              method: 'POST', headers, signal: AbortSignal.timeout(15000),
-              body: new URLSearchParams({
-                'payment_method_data[type]': 'card',
-                'payment_method_data[card][number]': String(number).replace(/\s+/g, ''),
-                'payment_method_data[card][exp_month]': month,
-                'payment_method_data[card][exp_year]': year.length === 2 ? '20' + year : year,
-                'payment_method_data[card][cvc]': cvc,
-              }),
-            });
-            intent = await confirmation.json();
-            if (!confirmation.ok) {
-              return res.status(400).json({ success: false, message: intent.error?.message || 'Payment confirmation failed.' });
-            }
           }
           if (intent.status !== 'succeeded' || intent.amount_received !== amount) {
             return res.status(400).json({ success: false, message: 'Stripe has not confirmed this payment.' });
