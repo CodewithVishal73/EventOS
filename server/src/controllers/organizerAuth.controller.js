@@ -14,7 +14,7 @@ import { sendVerificationEmail } from '../services/mailer.service.js';
 export const organizerRegister = async (req, res) => {
   try {
     const { name, email, password, phone, collegeName } = req.body;
-    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'open';
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
 
     if (mode === 'invite') {
       return res.status(403).json({
@@ -279,6 +279,15 @@ export const googleAuthOrganizer = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid Google OAuth profile or credential' });
     }
 
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
+    if (mode === 'invite') {
+      return res.status(403).json({
+        success: false,
+        message: 'Organizer registration is currently invite-only. Please contact an administrator.',
+      });
+    }
+    const defaultStatus = mode === 'approval' ? 'pending' : 'approved';
+
     let user = await User.findOne({ email: profile.email }).populate('college');
 
     if (!user) {
@@ -288,7 +297,7 @@ export const googleAuthOrganizer = async (req, res) => {
         email: profile.email,
         password: crypto.randomBytes(32).toString('hex'),
         role: 'organizer',
-        organizerStatus: 'approved',
+        organizerStatus: defaultStatus,
         college: college ? college._id : null,
         emailVerifiedAt: new Date(),
         avatar: profile.picture,
@@ -302,10 +311,10 @@ export const googleAuthOrganizer = async (req, res) => {
         return res.status(401).json({ success: false, message: 'Account is deactivated' });
       }
 
-      // Allow attendee to sign in to organizer portal if they choose Google OAuth
+      // Allow attendee to request organizer access via Google OAuth (subject to admin approval)
       if (user.role === 'attendee') {
         user.role = 'organizer';
-        user.organizerStatus = 'approved';
+        user.organizerStatus = defaultStatus;
       }
 
       if (!user.emailVerifiedAt) {
@@ -338,6 +347,21 @@ export const googleAuthOrganizer = async (req, res) => {
       summary: `Organizer ${user.email} signed in via Google OAuth`,
       req,
     });
+
+    if (user.role === 'organizer' && user.organizerStatus === 'pending') {
+      return res.status(403).json({
+        success: false,
+        pendingApproval: true,
+        message: 'Your organizer account application is currently pending administrator review.',
+      });
+    }
+
+    if (user.role === 'organizer' && user.organizerStatus === 'rejected') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your organizer account application was not approved.',
+      });
+    }
 
     const token = generateToken(user, 'organizer');
     res.json({

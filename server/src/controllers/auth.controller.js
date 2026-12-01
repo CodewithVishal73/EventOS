@@ -429,7 +429,7 @@ export const updateMe = async (req, res) => {
 // POST /api/auth/become-organizer
 export const becomeOrganizer = async (req, res) => {
   try {
-    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'open';
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
     if (mode === 'invite') {
       return res.status(403).json({
         success: false,

@@ -16,13 +16,22 @@ describe('Core Flows: Organizer Accounts & Enhanced Registration Suite', () => {
   let attendeeUser;
   let testEvent;
 
+  let prevSignupMode;
+
   beforeAll(async () => {
+    prevSignupMode = process.env.ORGANIZER_SIGNUP_MODE;
+    process.env.ORGANIZER_SIGNUP_MODE = 'open';
     await startDb();
     const mod = await import('../src/app.js');
     app = mod.app;
   });
 
   afterAll(async () => {
+    if (prevSignupMode === undefined) {
+      delete process.env.ORGANIZER_SIGNUP_MODE;
+    } else {
+      process.env.ORGANIZER_SIGNUP_MODE = prevSignupMode;
+    }
     await stopDb();
   });
 
@@ -198,6 +207,30 @@ describe('Core Flows: Organizer Accounts & Enhanced Registration Suite', () => {
         .post('/api/organizer/auth/login')
         .send({ email: 'student@apex.example', password: 'password123' });
       expect(orgLoginRes.status).toBe(200);
+    });
+
+    it('requires Master Admin approval by default when ORGANIZER_SIGNUP_MODE is unset', async () => {
+      const saved = process.env.ORGANIZER_SIGNUP_MODE;
+      delete process.env.ORGANIZER_SIGNUP_MODE;
+      try {
+        const regRes = await request(app)
+          .post('/api/organizer/auth/register')
+          .send({
+            name: 'Pending Lead',
+            email: 'pendinglead@gmail.com',
+            password: 'password123',
+          });
+        expect(regRes.status).toBe(201);
+        expect(regRes.body.pendingApproval).toBe(true);
+        expect(regRes.body.token).toBeUndefined();
+
+        const loginBefore = await request(app)
+          .post('/api/organizer/auth/login')
+          .send({ email: 'pendinglead@gmail.com', password: 'password123' });
+        expect(loginBefore.status).toBe(403);
+      } finally {
+        process.env.ORGANIZER_SIGNUP_MODE = saved;
+      }
     });
 
     it('executes password reset flow cleanly without leaking account existence', async () => {
