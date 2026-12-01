@@ -564,6 +564,7 @@ export const createPaymentIntent = async (req, res) => {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
           body: new URLSearchParams({
+            'payment_method_types[]': 'card',
             amount: String(Math.round(price * 100)),
             currency,
             description: `Registration for ${event.name}`,

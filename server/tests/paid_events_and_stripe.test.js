@@ -224,6 +224,7 @@ describe('Paid Events, Stripe Integration & Organizer Event Visibility Suite', (
       const started = await request(app).post('/api/events/' + paidEvent._id + '/create-payment-intent')
         .set('Authorization', 'Bearer ' + attendeeToken);
       expect(started.body.paymentId).toBe(intent.id);
+      expect(fetch.mock.calls[0][1].body.getAll('payment_method_types[]')).toEqual(['card']);
       const register = () => request(app).post('/api/events/' + paidEvent._id + '/register')
         .set('Authorization', 'Bearer ' + attendeeToken).send({ paymentId: intent.id });
       expect((await register()).status).toBe(400);
