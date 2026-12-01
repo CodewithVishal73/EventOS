@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Clock, MapPin, LayoutGrid, List as ListIcon } from 'lucide-react';
 import api from '../lib/api';
+import { formatMoney } from '../lib/currency';
 import { getAllEventPacks } from '../lib/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useAuth } from '../context/AuthContext';
@@ -452,7 +453,7 @@ export default function EventsPage() {
                           ) : ev.status === 'live' ? (
                             <Pill variant="live">Live now</Pill>
                           ) : ev.isPaid && ev.price > 0 ? (
-                            <Pill variant="neutral">{`$${ev.price}`}</Pill>
+                            <Pill variant="neutral">{formatMoney(ev.price, ev.currency)}</Pill>
                           ) : (
                             <Pill variant="in">Free</Pill>
                           )
@@ -498,7 +499,7 @@ export default function EventsPage() {
                             <Pill variant="in">Registered</Pill>
                           ) : (
                             <Pill variant={ev.isPaid && ev.price > 0 ? 'neutral' : 'in'}>
-                              {ev.isPaid && ev.price > 0 ? `$${ev.price}` : 'Free'}
+                              {ev.isPaid && ev.price > 0 ? formatMoney(ev.price, ev.currency) : 'Free'}
                             </Pill>
                           )}
                           <Link to={`/events/${ev._id}`} className="btn">

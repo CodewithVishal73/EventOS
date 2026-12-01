@@ -159,7 +159,7 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
             transition: 'all 0.15s ease',
           }}
         >
-          🗺️ Interactive Campus Map & Walkway Editor
+          🗺️ Interactive Venue Map & Walkway Editor
         </button>
         <button
           type="button"
@@ -176,7 +176,7 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
             transition: 'all 0.15s ease',
           }}
         >
-          🛡️ Campus Zones & Crowd Control ({zones.length})
+          🛡️ Venue Zones & Crowd Control ({zones.length})
         </button>
       </div>
 
@@ -203,10 +203,10 @@ export default function TabVenueZones({ event, permissions = [], userRole = '', 
           >
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
-                Venue & Campus Zones
+                Venue & Crowd Zones
               </h2>
               <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                Manage campus areas, crowd control points, and live zone statuses.
+                Manage venue areas, crowd control points, and live zone statuses.
               </p>
             </div>
 

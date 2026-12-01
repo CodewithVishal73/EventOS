@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
+import { formatMoney } from '../lib/currency';
 import { getEventPack, saveEventPack, deleteEventPack } from '../lib/db';
 import { verifyEventPack } from '../lib/verify';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -734,7 +735,7 @@ export default function EventDetailPage() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 'var(--space-xs)' }}>
                     <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>Ticket</span>
                     <strong style={{ fontSize: 'var(--text-xl)', fontFamily: 'var(--font-mono)' }}>
-                      ${event.price} {event.currency || 'USD'}
+                      {formatMoney(event.price, event.currency)} {event.currency || 'USD'}
                     </strong>
                   </div>
                 ) : (
@@ -773,7 +774,7 @@ export default function EventDetailPage() {
                       : isCapacityReached && regConfig.waitlistEnabled
                       ? 'Join waitlist'
                       : event.isPaid && event.price > 0
-                      ? `Pay $${event.price}`
+                      ? `Pay ${formatMoney(event.price, event.currency)}`
                       : 'Register for Event'}
                   </Button>
                 )}
@@ -943,7 +944,7 @@ export default function EventDetailPage() {
               <div className={styles.summaryTotal}>
                 <span style={{ fontWeight: 600, color: 'var(--color-ink)' }}>Total</span>
                 <span className={styles.totalAmount}>
-                  ${paymentData?.amount || event.price} {paymentData?.currency || event.currency || 'USD'}
+                  {formatMoney(paymentData?.amount ?? event.price, paymentData?.currency || event.currency)} {paymentData?.currency || event.currency || 'USD'}
                 </span>
               </div>
             </div>
@@ -1022,7 +1023,7 @@ export default function EventDetailPage() {
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={paymentLoading || registering}>
-                  {paymentLoading ? 'Authorizing...' : `Pay $${paymentData?.amount || event.price}`}
+                  {paymentLoading ? 'Authorizing...' : `Pay ${formatMoney(paymentData?.amount ?? event.price, paymentData?.currency || event.currency)}`}
                 </Button>
               </div>
             </form>

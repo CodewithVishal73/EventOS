@@ -64,9 +64,16 @@ function loadKeys() {
   let pubPem = process.env.EVENT_SIGNING_PUBLIC_KEY;
   let keyId = process.env.EVENT_SIGNING_KEY_ID;
 
-  // If PEMs are stored with escaped newlines in .env
-  if (privPem) privPem = privPem.replace(/\\n/g, '\n');
-  if (pubPem) pubPem = pubPem.replace(/\\n/g, '\n');
+  // Normalize PEMs (handle surrounding quotes, whitespace, and escaped newlines)
+  if (privPem) {
+    privPem = privPem.trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').trim();
+  }
+  if (pubPem) {
+    pubPem = pubPem.trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').trim();
+  }
+  if (keyId) {
+    keyId = keyId.trim().replace(/^["']|["']$/g, '');
+  }
 
   // Fallback: check local gitignored .keys directory
   if (!privPem || !pubPem) {

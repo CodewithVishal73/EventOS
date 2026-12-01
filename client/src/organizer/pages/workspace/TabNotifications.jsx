@@ -37,7 +37,7 @@ export default function TabNotifications({ event, permissions = [], userRole = '
   // Emergency Modal state
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [emergencyStep, setEmergencyStep] = useState(1); // 1 = input, 2 = confirm
-  const [emergencyForm, setEmergencyForm] = useState({ title: 'CAMPUS EMERGENCY BROADCAST', body: '' });
+  const [emergencyForm, setEmergencyForm] = useState({ title: 'EMERGENCY BROADCAST', body: '' });
   const [emergencyConfirmToken, setEmergencyConfirmToken] = useState('');
   const [emergencyRecipientCount, setEmergencyRecipientCount] = useState(0);
   const [emergencySubmitting, setEmergencySubmitting] = useState(false);
@@ -47,7 +47,7 @@ export default function TabNotifications({ event, permissions = [], userRole = '
     {
       label: 'Weather / Rain Advisory',
       title: 'Inclement Weather Advisory',
-      body: 'Due to current weather conditions, outdoor events are relocating to covered campus concourses.',
+      body: 'Due to current weather conditions, outdoor events are relocating to covered venue concourses.',
       kind: 'announcement',
     },
     {
@@ -59,7 +59,7 @@ export default function TabNotifications({ event, permissions = [], userRole = '
     {
       label: 'Room / Venue Relocation',
       title: 'Venue Change Alert',
-      body: 'This session has relocated. Please open the campus map for updated directions to the new venue.',
+      body: 'This session has relocated. Please open the venue map for updated directions to the new location.',
       kind: 'venue-change',
     },
     {

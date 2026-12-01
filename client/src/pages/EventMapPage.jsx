@@ -632,10 +632,10 @@ export default function EventMapPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 800, fontSize: '1rem' }}>
             <span>🚗</span>
-            <span>You appear to be outside the campus premises</span>
+            <span>You appear to be outside the venue premises</span>
           </div>
           <p style={{ fontSize: '0.88rem', color: '#78350f', margin: '6px 0 12px' }}>
-            Get external directions to the venue or arrive at designated campus gates and parking areas:
+            Get external directions to the venue or arrive at designated venue gates and parking areas:
           </p>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {buildExternalNavLinks(event.venue || event.map?.center || { lat: 28.545, lng: 77.192, name: event.name }).map((link, idx) => (
@@ -1104,7 +1104,7 @@ export default function EventMapPage() {
               Where are you starting from?
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
-              Select your current location on campus to compute walkway directions:
+              Select your current location at the venue to compute walkway directions:
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {places.map((p) => (
@@ -1177,10 +1177,10 @@ export default function EventMapPage() {
           >
             <div style={{ fontSize: '2.5rem', marginBottom: '8px' }}>🛰️</div>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
-              Enable Campus Geolocation
+              Enable Venue Geolocation
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.5, marginBottom: '1.25rem' }}>
-              EventOS uses your device GPS to locate you on campus and provide step-by-step walkway directions.
+              EventOS uses your device GPS to locate you at the venue and provide step-by-step walkway directions.
               <strong> Your location is computed 100% on your device and is never transmitted to our servers.</strong>
             </p>
             <div style={{ display: 'flex', gap: '8px' }}>

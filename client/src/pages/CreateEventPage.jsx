@@ -217,7 +217,7 @@ export default function CreateEventPage() {
                 type="text"
                 value={formData.venue}
                 onChange={e => setFormData({ ...formData, venue: e.target.value })}
-                placeholder="e.g. Campus Convention Center"
+                placeholder="e.g. Grand Convention Center"
                 style={inputStyle}
                 required
               />
