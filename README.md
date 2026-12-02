@@ -1,5 +1,6 @@
 # EventOS — Event Management & Operations Platform
 
+Website Link : https://eventoshub.netlify.app/
 EventOS is a full-stack MERN platform for organizing and running events of any scale—concerts, conferences, festivals, hackathons, workshops, sports tournaments, and meetups. It separates the **Attendee Portal**, **Organizer Command Center**, and **Master Admin Portal**, backed by ECDSA-signed QR passes, Stripe ticket checkout, Brevo transactional emails, Web Push notifications, and real-time Socket.IO incident dispatch.
 
 ---
