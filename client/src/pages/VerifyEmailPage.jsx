@@ -13,12 +13,13 @@ export default function VerifyEmailPage() {
   const token = searchParams.get('token');
   const toast = useToast();
   const navigate = useNavigate();
-  const { setUser } = useAuth();
+  const { setUser, setOrganizerUser } = useAuth();
 
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState('');
   const [affiliation, setAffiliation] = useState(null);
   const [verified, setVerified] = useState(false);
+  const [verifiedRole, setVerifiedRole] = useState('attendee');
 
   useEffect(() => {
     if (!token) return;
@@ -33,9 +34,18 @@ export default function VerifyEmailPage() {
       if (res.data.success) {
         setVerified(true);
         setAffiliation(res.data.affiliation);
+        const role = res.data.user?.role || 'attendee';
+        setVerifiedRole(role);
         if (res.data.user) {
-          setUser(res.data.user);
-          localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
+          if (role === 'organizer' || role === 'admin') {
+            if (localStorage.getItem('eventos_organizer_token')) {
+              setOrganizerUser(res.data.user);
+              localStorage.setItem('eventos_organizer_user', JSON.stringify(res.data.user));
+            }
+          } else {
+            setUser(res.data.user);
+            localStorage.setItem('eventos_user', JSON.stringify(res.data.user));
+          }
         }
         toast.success('Email Verified!', res.data.message);
       }
@@ -63,34 +73,49 @@ export default function VerifyEmailPage() {
   }
 
   if (verified) {
+    const isOrg = verifiedRole === 'organizer' || verifiedRole === 'admin';
+    const hasOrgSession = Boolean(localStorage.getItem('eventos_organizer_token'));
+    const orgTarget = hasOrgSession ? '/organizer/dashboard' : '/organizer/login';
+    const collegeLabel = affiliation?.name || affiliation?.collegeName;
+
     return (
       <AuthLayout
-        portal="attendee"
+        portal={isOrg ? 'organizer' : 'attendee'}
         title="Email verified"
         lead="Your email address has been confirmed."
         altLinks={
-          <p>
-            Ready to explore? <Link to="/events">Discover events</Link>
-          </p>
+          isOrg ? (
+            <p>
+              Ready to manage events? <Link to="/organizer/login">Organizer sign in</Link>
+            </p>
+          ) : (
+            <p>
+              Ready to explore? <Link to="/events">Discover events</Link>
+            </p>
+          )
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {affiliation ? (
-            <Banner variant="success" title={`Affiliated with ${affiliation.collegeName}`}>
-              Domain: {affiliation.domain}. You have access to restricted institution events.
+          {collegeLabel ? (
+            <Banner variant="success" title={`Affiliated with ${collegeLabel}`}>
+              {isOrg
+                ? 'Your organizer email is verified and linked to your institution.'
+                : 'You have access to restricted institution events.'}
             </Banner>
           ) : (
             <Banner variant="success">
-              Account verified. You can now register for all events and workshops.
+              {isOrg
+                ? 'Your organizer email is verified. You can now access the Organizer Portal.'
+                : 'Account verified. You can now register for all events and workshops.'}
             </Banner>
           )}
 
           <Button
             variant="primary"
-            onClick={() => navigate('/events')}
+            onClick={() => navigate(isOrg ? orgTarget : '/events')}
             full
           >
-            Discover events
+            {isOrg ? (hasOrgSession ? 'Go to Organizer Dashboard' : 'Sign in to Organizer Portal') : 'Discover events'}
           </Button>
         </div>
       </AuthLayout>

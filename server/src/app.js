@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -239,6 +240,32 @@ app.use('/api/zones', zoneRoutes);
 app.use('/api/volunteers', volunteerRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/qr', qrRoutes);
+
+// ── Frontend static serving (if built) or API root status ─────────────────────
+const clientDistCandidates = [
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(__dirname, '../../dist'),
+];
+const clientDistDir = clientDistCandidates.find((dir) =>
+  fs.existsSync(path.join(dir, 'index.html'))
+);
+
+if (clientDistDir) {
+  app.use(express.static(clientDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({
+      success: true,
+      service: 'EventOS API',
+      status: 'ok',
+      health: '/api/health',
+    });
+  });
+}
 
 // ── Global error handler ──────────────────────────────────────────────────────
 // eslint-disable-next-line no-unused-vars

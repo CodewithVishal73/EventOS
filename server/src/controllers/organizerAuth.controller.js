@@ -14,7 +14,7 @@ import { sendVerificationEmail } from '../services/mailer.service.js';
 export const organizerRegister = async (req, res) => {
   try {
     const { name, email, password, phone, collegeName } = req.body;
-    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'auto';
 
     if (mode === 'invite') {
       return res.status(403).json({
@@ -90,6 +90,7 @@ export const organizerRegister = async (req, res) => {
         const rawToken = crypto.randomBytes(32).toString('hex');
         const tokenHash = hashToken(rawToken);
         await EmailVerification.create({
+          purpose: 'verification',
           user: user._id,
           tokenHash,
           expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -282,7 +283,7 @@ export const googleAuthOrganizer = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid Google OAuth profile or credential' });
     }
 
-    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'auto';
     if (mode === 'invite') {
       return res.status(403).json({
         success: false,

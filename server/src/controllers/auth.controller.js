@@ -113,14 +113,14 @@ export const verifyEmail = async (req, res) => {
   }
 };
 
-// Helper to parse Google OAuth credential (JWT) or direct profile
+// Helper to parse Google OAuth credential (JWT) or access_token
 export async function extractGoogleProfile(req) {
   const { credential, access_token, token } = req.body;
   const candidate = credential || token;
   const idToken = typeof candidate === 'string' && candidate.split('.').length === 3;
   const value = idToken ? candidate : access_token || candidate;
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId || typeof value !== 'string' || !value) return null;
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  if (typeof value !== 'string' || !value) return null;
 
   try {
     const url = new URL('https://oauth2.googleapis.com/tokeninfo');
@@ -128,7 +128,12 @@ export async function extractGoogleProfile(req) {
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!response.ok) return null;
     const claims = await response.json();
-    if ((claims.aud || claims.audience) !== clientId) return null;
+    const tokenAud = claims.aud || claims.audience || claims.azp;
+    if (clientId) {
+      if (tokenAud !== clientId) return null;
+    } else {
+      console.warn('[Google OAuth] GOOGLE_CLIENT_ID is not set on server; skipping audience check.');
+    }
     let identity = claims;
     if (idToken) {
       if (!['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
@@ -369,7 +374,7 @@ export const updateMe = async (req, res) => {
 // POST /api/auth/become-organizer
 export const becomeOrganizer = async (req, res) => {
   try {
-    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'approval';
+    const mode = process.env.ORGANIZER_SIGNUP_MODE || 'auto';
     if (mode === 'invite') {
       return res.status(403).json({
         success: false,

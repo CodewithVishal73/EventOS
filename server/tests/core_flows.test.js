@@ -209,10 +209,22 @@ describe('Core Flows: Organizer Accounts & Enhanced Registration Suite', () => {
       expect(orgLoginRes.status).toBe(200);
     });
 
-    it('requires Master Admin approval by default when ORGANIZER_SIGNUP_MODE is unset', async () => {
+    it('auto-approves organizers by default when ORGANIZER_SIGNUP_MODE is unset, and requires approval when set to approval', async () => {
       const saved = process.env.ORGANIZER_SIGNUP_MODE;
       delete process.env.ORGANIZER_SIGNUP_MODE;
       try {
+        const autoRes = await request(app)
+          .post('/api/organizer/auth/register')
+          .send({
+            name: 'Auto Lead',
+            email: 'autolead@gmail.com',
+            password: 'password123',
+          });
+        expect(autoRes.status).toBe(201);
+        expect(autoRes.body.pendingApproval).toBeUndefined();
+        expect(autoRes.body.token).toBeDefined();
+
+        process.env.ORGANIZER_SIGNUP_MODE = 'approval';
         const regRes = await request(app)
           .post('/api/organizer/auth/register')
           .send({
